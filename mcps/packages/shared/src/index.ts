@@ -59,9 +59,25 @@ export function optionalInt(name: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export function toToolTextResult(data: unknown): { content: Array<{ type: "text"; text: string }> } {
+export function toToolTextResult(
+  data: unknown,
+  maxChars = optionalInt("MCP_MAX_OUTPUT_CHARS", 16000),
+): { content: Array<{ type: "text"; text: string }> } {
+  const serialized = JSON.stringify(data);
+  if (serialized.length <= maxChars) {
+    return {
+      content: [{ type: "text", text: serialized }],
+    };
+  }
+
+  const envelope = JSON.stringify({
+    truncated: true,
+    originalChars: serialized.length,
+    maxChars,
+    preview: serialized.slice(0, maxChars),
+  });
   return {
-    content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+    content: [{ type: "text", text: envelope }],
   };
 }
 

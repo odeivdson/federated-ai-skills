@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { parseContextYaml, checkAll } from "./check-context.mjs";
-import { resolveBody, exportArtifacts, exportMcpConfig } from "./export-ide.mjs";
+import { resolveBody, exportArtifacts, exportMcpConfig, exportTemplates } from "./export-ide.mjs";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "harness-test-"));
@@ -104,7 +104,12 @@ Orchestrates {{BROKER_TYPE}}.
         path.join(copilotOut, ".github/copilot-instructions.md"),
         "utf8"
       );
-      assert.ok(copilotFile.includes("Connect to RabbitMQ."));
+      assert.ok(copilotFile.includes("Modular export"));
+      const copilotSkill = fs.readFileSync(
+        path.join(copilotOut, ".github/instructions/sample-skill.instructions.md"),
+        "utf8"
+      );
+      assert.ok(copilotSkill.includes("Connect to RabbitMQ."));
 
       const cursorOut = path.join(tmp, "out-cursor");
       exportArtifacts("cursor", cursorOut, { BROKER_TYPE: "RabbitMQ" }, tmp);
@@ -129,6 +134,19 @@ Orchestrates {{BROKER_TYPE}}.
       const parsed = JSON.parse(fs.readFileSync(mcpPath, "utf8"));
       assert.ok(parsed.mcpServers);
       assert.ok(parsed.mcpServers["mcp-jira"]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("exports PR and squad templates when requested", () => {
+    const tmp = makeTempDir();
+    try {
+      const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+      const written = exportTemplates(tmp, repoRoot);
+      assert.ok(written.length >= 2);
+      assert.ok(fs.existsSync(path.join(tmp, ".github/pull_request_template.md")));
+      assert.ok(fs.existsSync(path.join(tmp, ".ai/templates/code-review-checklist.md")));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

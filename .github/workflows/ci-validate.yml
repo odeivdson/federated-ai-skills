@@ -23,6 +23,8 @@ jobs:
         run: node scripts/validate-repo.mjs
       - name: Run context readiness check
         run: node scripts/check-context.mjs
+      - name: Smoke test IDE exporter
+        run: node scripts/export-ide.mjs --target copilot --out-dir /tmp/export-smoke --include-mcp --include-templates
 
   build-and-test-mcps:
     name: Build & Test MCP Servers (Node 22)
@@ -39,3 +41,4 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run smoke
+      - run: npm run doctor

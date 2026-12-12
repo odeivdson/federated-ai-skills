@@ -41,6 +41,7 @@ Automate sprint/story kickoff by reading a Jira Epic & Story, mapping codebase i
    - Fetch the Story (`jira_get_issue`), parent Epic (`jira_get_epic_tree`), and existing Xray tests (`xray_get_tests_for_story`).
 2. **Draft Technical Plan & Subtasks:**
    - Structure technical notes following `templates/jira-story-template.md`.
-   - Propose Business (`templates/jira-task-business.md`) and Technical (`templates/jira-task-technical.md`) subtasks, plus Xray test cases (`templates/xray-test-cases.md`).
+   - Propose Business (`templates/jira-task-business.md`) and Technical (`templates/jira-task-technical.md`) subtasks, plus Xray base/test cases (`templates/xray-test-base.md`, `templates/xray-test-cases.md`).
+   - Persist a concise session handoff to `.ai/active-story.md` (Story key, acceptance criteria, and approved scope) so downstream skills (`test-edge-cases`, `jira-story-alignment`, `pr-reviewer`) reuse context without re-querying Jira.
 3. **Checkpoint & Optional Sync:**
    - Present the plan and `{{CMD_TEST}}` verification strategy for approval before creating subtasks/tests (`jira_create_issue`, `xray_create_test`, `jira_update_technical_notes`) or editing code.

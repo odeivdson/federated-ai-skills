@@ -45,7 +45,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Review Rubric
 
-Evaluate the diff strictly with exact `file:line` citations:
+Evaluate the diff against `templates/code-review-checklist.md` and `templates/pull_request_template.md` strictly with exact `file:line` citations:
 
 1. **Contracts, Story Alignment & Coupling (`{{CTX_CONTRACTS_DIR}}`, `{{PROJECT_ARCH_PATTERN}}`):**
    - Check for breaking schema changes (e.g., `OrderProcessing` or `NotificationDispatch` payloads) without versioning or consumer impact notes.

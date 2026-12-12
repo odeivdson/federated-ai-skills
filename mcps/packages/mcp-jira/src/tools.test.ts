@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { toToolTextResult } from "@dev-context-mcps/shared";
 import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription, textToAdfDocument } from "./jira-client.js";
 import { extractChecklistItems, formatXrayTestDescription, mergeTechnicalNotes } from "./tools.js";
 
@@ -84,4 +85,15 @@ test("formatXrayTestDescription appends manual steps and Gherkin", () => {
   );
   assert.match(out, /### Xray Manual Test Steps/);
   assert.match(out, /### Gherkin Scenario/);
+});
+
+test("toToolTextResult outputs compact JSON and truncates oversized payloads", () => {
+  const small = toToolTextResult({ ok: true, count: 2 }, 500);
+  assert.equal(small.content[0].text, '{"ok":true,"count":2}');
+
+  const oversized = toToolTextResult({ data: "x".repeat(200) }, 50);
+  const parsed = JSON.parse(oversized.content[0].text) as { truncated: boolean; originalChars: number; maxChars: number };
+  assert.equal(parsed.truncated, true);
+  assert.equal(parsed.maxChars, 50);
+  assert.ok(parsed.originalChars > 200);
 });

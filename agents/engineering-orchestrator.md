@@ -48,8 +48,8 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |
 | Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
-| Production / staging incident investigation | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
-| DLQ spike / poison-pill incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
+| Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
+| DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |

@@ -213,7 +213,7 @@ export class HttpJiraClient implements JiraClient {
     return (await response.json()) as T;
   }
 
-  private mapIssue(raw: Record<string, unknown>): JiraIssueSummary {
+  private mapIssue(raw: Record<string, unknown>, compact = false): JiraIssueSummary {
     const fields = (raw.fields ?? {}) as Record<string, unknown>;
     const issueTypeObj = (fields.issuetype ?? {}) as Record<string, unknown>;
     const statusObj = (fields.status ?? {}) as Record<string, unknown>;
@@ -221,6 +221,11 @@ export class HttpJiraClient implements JiraClient {
     const rawSubtasks = Array.isArray(fields.subtasks) ? fields.subtasks : [];
     const commentObj = (fields.comment ?? {}) as Record<string, unknown>;
     const rawComments = Array.isArray(commentObj.comments) ? commentObj.comments : [];
+    const fullDescription = extractTextFromDescription(fields.description);
+    const descriptionText =
+      compact && fullDescription.length > 300
+        ? `${fullDescription.slice(0, 300)}... [truncated; use jira_get_issue for full description]`
+        : fullDescription;
 
     return {
       key: String(raw.key ?? ""),
@@ -229,26 +234,31 @@ export class HttpJiraClient implements JiraClient {
       status: String(statusObj.name ?? "Unknown"),
       labels: Array.isArray(fields.labels) ? fields.labels.map(String) : [],
       parentKey: typeof parentObj.key === "string" ? parentObj.key : undefined,
-      descriptionText: extractTextFromDescription(fields.description),
-      subtasks: rawSubtasks.map((st) => {
-        const s = st as Record<string, unknown>;
-        const sf = (s.fields ?? {}) as Record<string, unknown>;
-        const ss = (sf.status ?? {}) as Record<string, unknown>;
-        return {
-          key: String(s.key ?? ""),
-          summary: String(sf.summary ?? ""),
-          status: String(ss.name ?? "Unknown"),
-        };
-      }),
-      recentComments: rawComments.slice(-5).map((c) => {
-        const cm = c as Record<string, unknown>;
-        const authorObj = (cm.author ?? {}) as Record<string, unknown>;
-        return {
-          author: String(authorObj.displayName ?? "Unknown"),
-          created: String(cm.created ?? ""),
-          bodyText: extractTextFromDescription(cm.body),
-        };
-      }),
+      descriptionText,
+      subtasks: compact
+        ? []
+        : rawSubtasks.map((st) => {
+            const s = st as Record<string, unknown>;
+            const sf = (s.fields ?? {}) as Record<string, unknown>;
+            const ss = (sf.status ?? {}) as Record<string, unknown>;
+            return {
+              key: String(s.key ?? ""),
+              summary: String(sf.summary ?? ""),
+              status: String(ss.name ?? "Unknown"),
+            };
+          }),
+      recentComments: compact
+        ? []
+        : rawComments.slice(-10).map((c) => {
+            const cm = c as Record<string, unknown>;
+            const authorObj = (cm.author ?? {}) as Record<string, unknown>;
+            const bodyText = extractTextFromDescription(cm.body);
+            return {
+              author: String(authorObj.displayName ?? "Unknown"),
+              created: String(cm.created ?? ""),
+              bodyText: bodyText.length > 800 ? `${bodyText.slice(0, 800)}...` : bodyText,
+            };
+          }),
     };
   }
 
@@ -265,11 +275,11 @@ export class HttpJiraClient implements JiraClient {
     const params = new URLSearchParams({
       jql,
       maxResults: String(capped),
-      fields: "summary,issuetype,status,labels,parent,description,subtasks",
+      fields: "summary,issuetype,status,labels,parent,description",
     });
     const path = this.apiVersion === "3" ? `/search/jql?${params.toString()}` : `/search?${params.toString()}`;
     const raw = await this.request<{ issues?: Array<Record<string, unknown>> }>(path);
-    return (raw.issues ?? []).map((issue) => this.mapIssue(issue));
+    return (raw.issues ?? []).map((issue) => this.mapIssue(issue, true));
   }
 
   async createIssue(input: CreateIssueInput): Promise<{ key: string }> {

@@ -131,8 +131,21 @@ export class HttpObservabilityClient implements ObservabilityClient {
       throw new Error("GRAFANA_URL and GRAFANA_API_TOKEN are required.");
     }
     const baseUrl = this.config.grafanaUrl.replace(/\/+$/, "");
-    return this.fetchJson<unknown[]>(`${baseUrl}/api/alertmanager/grafana/api/v2/alerts?active=true`, {
-      headers: { Authorization: `Bearer ${this.config.grafanaToken}` },
+    const raw = await this.fetchJson<Array<Record<string, unknown>>>(
+      `${baseUrl}/api/alertmanager/grafana/api/v2/alerts?active=true`,
+      { headers: { Authorization: `Bearer ${this.config.grafanaToken}` } },
+    );
+    return (raw ?? []).slice(0, 25).map((a) => {
+      const labels = (a.labels ?? {}) as Record<string, unknown>;
+      const annotations = (a.annotations ?? {}) as Record<string, unknown>;
+      const status = (a.status ?? {}) as Record<string, unknown>;
+      return {
+        alertname: String(labels.alertname ?? annotations.summary ?? "Unknown"),
+        severity: labels.severity ? String(labels.severity) : undefined,
+        state: String(status.state ?? "active"),
+        startsAt: a.startsAt ? String(a.startsAt) : undefined,
+        summary: String(annotations.summary ?? annotations.description ?? "").slice(0, 300),
+      };
     });
   }
 
@@ -164,8 +177,24 @@ export class HttpObservabilityClient implements ObservabilityClient {
     }
     const baseUrl = this.config.dynatraceUrl.replace(/\/+$/, "");
     const qs = new URLSearchParams({ metricSelector, from });
-    return this.fetchJson<unknown>(`${baseUrl}/api/v2/metrics/query?${qs.toString()}`, {
+    const raw = await this.fetchJson<{
+      result?: Array<{
+        metricId?: string;
+        data?: Array<{ dimensionMap?: Record<string, string>; timestamps?: number[]; values?: unknown[] }>;
+      }>;
+    }>(`${baseUrl}/api/v2/metrics/query?${qs.toString()}`, {
       headers: { Authorization: `Api-Token ${this.config.dynatraceToken}` },
     });
+    return {
+      result: (raw.result ?? []).slice(0, 10).map((r) => ({
+        metricId: r.metricId,
+        series: (r.data ?? []).slice(0, 10).map((s) => ({
+          dimensionMap: s.dimensionMap,
+          pointCount: s.values?.length ?? 0,
+          recentTimestamps: (s.timestamps ?? []).slice(-10),
+          recentValues: (s.values ?? []).slice(-10),
+        })),
+      })),
+    };
   }
 }
