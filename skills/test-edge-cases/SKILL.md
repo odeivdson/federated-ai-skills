@@ -1,0 +1,49 @@
+---
+name: test-edge-cases
+version: 1.0.0
+status: stable
+layer: public-core
+compatible_with:
+  - federated-ai-workspace
+context_contract:
+  required:
+    - key: PROJECT_STACK
+      description: Primary language, framework, and runtime of the repository
+    - key: CMD_TEST
+      description: Command to execute unit and integration tests
+  optional:
+    - key: PROJECT_NAME
+      default: "Infer service name from repository root or manifest"
+    - key: CMD_LINT
+      default: "Run repository formatter/linter if configured"
+    - key: CTX_INSTRUCTIONS_FILE
+      default: "AGENTS.md"
+    - key: CTX_DOMAIN_RULES
+      default: "Infer invariants from domain entities, validators, and existing tests"
+    - key: CTX_CONTRACTS_DIR
+      default: "contracts/"
+---
+
+# Test Edge Cases
+
+Design and implement high-signal unit and integration tests targeting failure modes, boundary values, concurrency, and idempotency.
+
+## Context Resolution Protocol
+
+1. Read `{{CTX_INSTRUCTIONS_FILE}}` and active `federated-ai-workspace` bindings.
+2. Apply `default` values for missing `optional` placeholders and list assumed defaults at the top of your response.
+3. Stop and ask the user **only** if `{{PROJECT_STACK}}` or `{{CMD_TEST}}` cannot be resolved or inferred from the repository.
+4. **Never** invent domain thresholds, regulatory rules, or broker topologies not present in `{{CTX_DOMAIN_RULES}}` or `{{CTX_CONTRACTS_DIR}}`.
+
+## Execution Steps
+
+1. **Identify High-Risk Paths:**
+   - Inspect target handlers in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`) for state mutations, external I/O, parsing, and arithmetic/rounding.
+2. **Cover Mandatory Edge-Case Categories:**
+   - **Boundary & Input Validation:** Empty/null values, zero/negative/overflow amounts, rounding-to-zero, malformed JSON/headers.
+   - **Idempotency & Duplicates:** Same key + same payload (replay without duplicate side effects); same key + different payload (conflict rejection).
+   - **Failure & Retry Semantics:** Transient downstream timeouts (retryable, message not acked) vs. poison pills (isolated to DLQ without crashing workers).
+   - **Concurrency & Ordering:** Partial batch failures and out-of-order event delivery (e.g., `InventoryReservation` or `NotificationDispatch`).
+3. **Execute & Verify:**
+   - Co-locate unit tests with the service source following repository conventions.
+   - Run `{{CMD_TEST}}` (and `{{CMD_LINT}}` if configured) and confirm all new and existing tests pass.

@@ -1,0 +1,54 @@
+---
+name: contract-driven-implementation
+version: 1.0.0
+status: stable
+layer: public-core
+compatible_with:
+  - federated-ai-workspace
+context_contract:
+  required:
+    - key: PROJECT_STACK
+      description: Primary language, framework, and runtime of the repository
+    - key: CMD_BUILD
+      description: Command to compile or type-check the project
+    - key: CMD_TEST
+      description: Command to run automated tests
+    - key: CTX_CONTRACTS_DIR
+      description: Directory holding API/event contracts (OpenAPI, AsyncAPI, JSON Schema)
+  optional:
+    - key: PROJECT_ARCH_PATTERN
+      default: "Follow existing layering and dependency direction in the repository"
+    - key: CMD_LINT
+      default: "Skip if no linter is configured; otherwise run repository formatter/linter"
+    - key: CTX_INSTRUCTIONS_FILE
+      default: "AGENTS.md"
+    - key: CTX_DOMAIN_RULES
+      default: "Infer invariants from existing domain models and tests"
+    - key: POL_OBSERVABILITY
+      default: "Emit structured logs with correlationId and avoid logging PII or secrets"
+---
+
+# Contract-Driven Implementation
+
+Implement features or bug fixes strictly guided by input/output contracts, architectural boundaries, and automated verification.
+
+## Context Resolution Protocol
+
+1. Read `{{CTX_INSTRUCTIONS_FILE}}` and active `federated-ai-workspace` context bindings (`.ai/workspace.context.yaml`).
+2. Apply `default` values for any missing `optional` placeholders and list them explicitly at the start of your response.
+3. Stop and ask the user **only** if a `required` placeholder (`{{PROJECT_STACK}}`, `{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CTX_CONTRACTS_DIR}}`) cannot be resolved or inferred safely.
+4. **Never** assume undocumented queues, topics, regulatory rules, or external APIs outside `{{CTX_DOMAIN_RULES}}` and `{{CTX_CONTRACTS_DIR}}`.
+
+## Execution Steps
+
+1. **Anchor on the Contract:**
+   - Inspect the target contract in `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` event schema or `CatalogSearch` API spec) before editing code.
+   - Verify request/event validation, required fields, and backward compatibility.
+2. **Implement Within Boundaries:**
+   - Follow `{{PROJECT_ARCH_PATTERN}}` and `{{PROJECT_STACK}}` idioms.
+   - Enforce domain invariants from `{{CTX_DOMAIN_RULES}}` using explicit, named error types/exceptions.
+   - Apply `{{POL_OBSERVABILITY}}` at service boundaries (structured logs, correlation propagation).
+   - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).
+3. **Verify Real Execution:**
+   - Run `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}`.
+   - Report only observed command outputs and file paths; never claim unexecuted checks passed.

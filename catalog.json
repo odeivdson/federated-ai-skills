@@ -1,0 +1,60 @@
+{
+  "catalogVersion": "1.0.0",
+  "layer": "public-core",
+  "compatibleWith": [
+    "federated-ai-workspace"
+  ],
+  "skills": [
+    {
+      "name": "spec-to-plan",
+      "path": "skills/spec-to-plan/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Transforms requirements and event/API contracts into an incremental, verifiable engineering plan."
+    },
+    {
+      "name": "contract-driven-implementation",
+      "path": "skills/contract-driven-implementation/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Implements changes strictly guided by input/output contracts, domain boundaries, and automated verification."
+    },
+    {
+      "name": "test-edge-cases",
+      "path": "skills/test-edge-cases/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Generates unit and integration tests targeting failure modes, concurrency, idempotency, and boundary conditions."
+    },
+    {
+      "name": "legacy-impact-map",
+      "path": "skills/legacy-impact-map/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code."
+    },
+    {
+      "name": "skill-scaffolder",
+      "path": "skills/skill-scaffolder/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Scaffolds new skills and agents compliant with the context-contract schema and placeholder taxonomy."
+    }
+  ],
+  "agents": [
+    {
+      "name": "pr-reviewer",
+      "path": "agents/pr-reviewer.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Reviews code diffs for contract safety, coupling, security, observability, and test coverage."
+    },
+    {
+      "name": "context-curator",
+      "path": "agents/context-curator.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise."
+    }
+  ]
+}

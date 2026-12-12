@@ -1,0 +1,23 @@
+# Example local context binding for federated-ai-workspace (.ai/workspace.context.yaml)
+# Copy into your local workspace (never commit internal company specifics to federated-ai-skills).
+
+project:
+  PROJECT_NAME: "order-processing-service"
+  PROJECT_STACK: ".NET 10 / C# + PostgreSQL"
+  PROJECT_ARCH_PATTERN: "Clean Architecture + DDD + Transactional Outbox"
+
+commands:
+  CMD_BUILD: "dotnet build src/OrderApi.slnx --configuration Release"
+  CMD_TEST: "dotnet test src/OrderApi.slnx"
+  CMD_LINT: "dotnet format --verify-no-changes"
+
+context:
+  CTX_INSTRUCTIONS_FILE: "AGENTS.md"
+  CTX_DOMAIN_RULES: "docs/services/order-processing-service.md"
+  CTX_CONTRACTS_DIR: "contracts/"
+  CTX_ADR_DIR: "docs/adr/"
+
+policies:
+  POL_SECURITY_CHECKLIST: "Enforce Idempotency-Key validation, least-privilege IAM, and zero PII in logs"
+  POL_OBSERVABILITY: "Propagate X-Correlation-Id across HTTP and messaging boundaries with structured JSON logs"
+  POL_PR_CHECKLIST: "All unit tests pass, contracts backward-compatible, and service-memory updated if boundaries changed"

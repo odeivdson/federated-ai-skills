@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://federated-ai-skills.dev/schemas/context-contract.schema.json",
+  "title": "Federated AI Skill & Agent Frontmatter Contract",
+  "description": "Validates YAML frontmatter metadata and official context placeholder declarations for skills and agents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "version",
+    "status",
+    "layer",
+    "compatible_with",
+    "context_contract"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "stable", "deprecated"]
+    },
+    "layer": {
+      "type": "string",
+      "const": "public-core"
+    },
+    "compatible_with": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "context_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "optional"],
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "description"],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/officialPlaceholderKey"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 5
+              }
+            }
+          }
+        },
+        "optional": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "default"],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/officialPlaceholderKey"
+              },
+              "default": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "officialPlaceholderKey": {
+      "type": "string",
+      "enum": [
+        "PROJECT_NAME",
+        "PROJECT_STACK",
+        "PROJECT_ARCH_PATTERN",
+        "CMD_BUILD",
+        "CMD_TEST",
+        "CMD_LINT",
+        "CTX_INSTRUCTIONS_FILE",
+        "CTX_DOMAIN_RULES",
+        "CTX_CONTRACTS_DIR",
+        "CTX_ADR_DIR",
+        "POL_SECURITY_CHECKLIST",
+        "POL_OBSERVABILITY",
+        "POL_PR_CHECKLIST"
+      ]
+    }
+  }
+}
