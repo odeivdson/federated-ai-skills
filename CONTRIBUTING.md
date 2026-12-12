@@ -12,14 +12,15 @@ Thank you for helping keep this catalog clean, modular, and domain-agnostic.
 
 ## Local Validation Before Committing
 
-Run the zero-dependency Python validator before opening a PR:
+Run the zero-dependency Node.js ESM validator and unit tests before opening a PR:
 
 ```bash
-python3 scripts/validate-repo.py
+node --test scripts/*.test.mjs
+node scripts/validate-repo.mjs
 ```
 
 To test against custom blocked terms locally:
 
 ```bash
-FORBIDDEN_TERMS_REGEX="term1|term2" python3 scripts/validate-repo.py
+FORBIDDEN_TERMS_REGEX="term1|term2" node scripts/validate-repo.mjs
 ```

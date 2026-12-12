@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+/**
+ * Deterministic context-binding checker for standalone and federated-ai-workspace usage.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { findSkillAndAgentFiles, parseFrontmatter, ROOT, stripQuotes } from "./validate-repo.mjs";
+
+export function parseContextYaml(path) {
+  const values = {};
+  for (const raw of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const stripped = raw.trim();
+    if (!stripped || stripped.startsWith("#") || !stripped.includes(":")) continue;
+    const colonIdx = stripped.indexOf(":");
+    const key = stripped.slice(0, colonIdx).trim();
+    const val = stripped.slice(colonIdx + 1).trim();
+    if (!val) continue;
+    values[key] = stripQuotes(val);
+  }
+  return values;
+}
+
+export function checkAll(contextValues, root = ROOT) {
+  let allReady = true;
+  const lines = [];
+
+  for (const { path } of findSkillAndAgentFiles(root)) {
+    const rel = relative(root, path).replaceAll("\\", "/");
+    const { fm } = parseFrontmatter(readFileSync(path, "utf8"));
+    const cc = fm.context_contract ?? { required: [], optional: [] };
+
+    const missingReq = (cc.required ?? [])
+      .map((i) => i.key)
+      .filter((k) => !(contextValues[k] ?? "").trim());
+    const defaultedOpt = (cc.optional ?? [])
+      .map((i) => i.key)
+      .filter((k) => !(contextValues[k] ?? "").trim());
+
+    if (missingReq.length > 0) {
+      allReady = false;
+      lines.push(`[MISSING] ${rel} -> missing required: ${missingReq.join(", ")}`);
+    } else {
+      const optNote = defaultedOpt.length > 0 ? ` (optional defaults: ${defaultedOpt.join(", ")})` : "";
+      lines.push(`[READY]   ${rel}${optNote}`);
+    }
+  }
+
+  return { allReady, lines };
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  let ctxRel = "examples/federated-workspace/workspace.context.example.yaml";
+  const idx = args.indexOf("--context");
+  if (idx !== -1 && args[idx + 1]) ctxRel = args[idx + 1];
+
+  const ctxPath = isAbsolute(ctxRel) ? ctxRel : resolve(ROOT, ctxRel);
+  if (!existsSync(ctxPath)) {
+    console.error(`ERROR: Context file not found: ${ctxPath}`);
+    return 1;
+  }
+
+  const values = parseContextYaml(ctxPath);
+  const { allReady, lines } = checkAll(values, ROOT);
+  for (const line of lines) console.log(line);
+  return allReady ? 0 : 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(main());
+}

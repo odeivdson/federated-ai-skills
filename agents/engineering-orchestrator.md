@@ -52,7 +52,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | DLQ spike / poison-pill incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` |
-| Create a new skill or agent | `skill-scaffolder` | Validate with `validate-repo.py` |
+| Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
 ## Execution Rules
 

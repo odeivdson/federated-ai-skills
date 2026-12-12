@@ -8,19 +8,21 @@ on:
 
 jobs:
   validate-skills-and-sanitization:
-    name: Schema, Placeholder & Sanitization Validation
+    name: Schema, Placeholder & Sanitization Validation (Node 22)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-      - name: Run validator unit tests
-        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
+          node-version: "22"
+      - name: Run validator and harness unit tests
+        run: node --test scripts/*.test.mjs
       - name: Run repository validator
         env:
           FORBIDDEN_TERMS_REGEX: ${{ secrets.FORBIDDEN_TERMS_REGEX }}
-        run: python3 scripts/validate-repo.py
+        run: node scripts/validate-repo.mjs
+      - name: Run context readiness check
+        run: node scripts/check-context.mjs
 
   build-and-test-mcps:
     name: Build & Test MCP Servers (Node 22)

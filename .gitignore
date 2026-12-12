@@ -1,9 +1,3 @@
-# Python
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.venv/
-
 # Node.js MCPs
 mcps/node_modules/
 mcps/**/node_modules/

@@ -72,11 +72,11 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your ID
 
 1. Copy [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) to `.ai/context.yaml` in your repository and verify required bindings:
    ```bash
-   python3 scripts/check-context.py --context .ai/context.yaml
+   node scripts/check-context.mjs --context .ai/context.yaml
    ```
 2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, or `antigravity`):
    ```bash
-   python3 scripts/export-ide.py --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp
+   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp
    ```
 
 Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
@@ -89,7 +89,7 @@ Standardized Jira, Xray, PR, and Code Review templates are available in [`templa
    ```
 2. Create `.ai/workspace.context.yaml` from [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) and validate bindings:
    ```bash
-   python3 .ai/skills/scripts/check-context.py --context .ai/workspace.context.yaml
+   node .ai/skills/scripts/check-context.mjs --context .ai/workspace.context.yaml
    ```
 
 ---
@@ -99,11 +99,11 @@ Standardized Jira, Xray, PR, and Code Review templates are available in [`templa
 Validate schemas, official placeholders, `catalog.json`, harness scripts, and context-leak sanitization:
 
 ```bash
-python3 -m unittest discover -s scripts -p "test_*.py" -v
-python3 scripts/validate-repo.py
+node --test scripts/*.test.mjs
+node scripts/validate-repo.mjs
 ```
 
-Behavioral regression scenarios for `pr-reviewer` and `dlq-incident-triage` live in [`examples/evals/`](examples/evals/README.md).
+Behavioral regression scenarios for `pr-reviewer` and `dlq-incident-triage` live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)).
 
 ---
 

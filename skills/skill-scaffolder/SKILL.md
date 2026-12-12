@@ -10,7 +10,7 @@ context_contract:
     - key: PROJECT_NAME
       description: Repository name (typically federated-ai-skills)
     - key: CMD_TEST
-      description: Validation command (e.g., python3 scripts/validate-repo.py)
+      description: Validation command (e.g., node scripts/validate-repo.mjs)
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"

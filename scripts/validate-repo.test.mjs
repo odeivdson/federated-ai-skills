@@ -1,0 +1,214 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import {
+  parseFrontmatter,
+  validateArtifacts,
+  validateCatalog,
+  validateSanitization,
+} from "./validate-repo.mjs";
+
+const OFFICIAL_KEYS = new Set(["BROKER_TYPE", "OBSERVABILITY_TOOL", "ISSUE_TRACKER"]);
+const VALID_STATUSES = new Set(["draft", "stable", "deprecated"]);
+
+function makeTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), "validate-repo-test-"));
+}
+
+function writeFile(root, relPath, content) {
+  const full = path.join(root, relPath);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, content, "utf8");
+}
+
+function validSkillContent(extraBody = "") {
+  return `---
+name: sample-skill
+description: Sample skill for unit tests
+version: "1.0.0"
+status: stable
+layer: core
+domain: testing
+compatible_with:
+  - antigravity
+  - copilot
+tags: [test]
+mcp_dependencies: []
+context_contract:
+  required:
+    - key: BROKER_TYPE
+      description: Messaging broker
+  optional: []
+---
+
+# Sample Skill
+
+Uses {{BROKER_TYPE}} safely.
+${extraBody}
+`;
+}
+
+function validAgentContent() {
+  return `---
+name: sample-agent
+description: Sample agent for unit tests
+version: "1.0.0"
+status: stable
+layer: core
+domain: testing
+compatible_with:
+  - antigravity
+  - copilot
+tags: [test]
+mcp_dependencies: []
+context_contract:
+  required: []
+  optional: []
+---
+
+# Sample Agent
+
+Coordinates test tasks.
+`;
+}
+
+describe("parseFrontmatter", () => {
+  it("extracts frontmatter fields and context_contract keys", () => {
+    const { fm, body } = parseFrontmatter(validSkillContent());
+    assert.equal(fm.name, "sample-skill");
+    assert.equal(fm.status, "stable");
+    assert.equal(fm.context_contract.required.length, 1);
+    assert.equal(fm.context_contract.required[0].key, "BROKER_TYPE");
+    assert.ok(body.includes("Uses {{BROKER_TYPE}} safely."));
+  });
+
+  it("throws when frontmatter delimiters are missing", () => {
+    assert.throws(() => parseFrontmatter("# No frontmatter"), /frontmatter/i);
+  });
+});
+
+describe("validateArtifacts", () => {
+  it("passes on valid skill and agent artifacts", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "skills/sample-skill/SKILL.md", validSkillContent());
+      writeFile(tmp, "agents/sample-agent.md", validAgentContent());
+
+      const { errors, discovered } = validateArtifacts(
+        OFFICIAL_KEYS,
+        VALID_STATUSES,
+        "core",
+        tmp
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(Object.keys(discovered).length, 2);
+      assert.ok("skills/sample-skill/SKILL.md" in discovered);
+      assert.ok("agents/sample-agent.md" in discovered);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("fails on unofficial or undeclared placeholders", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(
+        tmp,
+        "skills/sample-skill/SKILL.md",
+        validSkillContent("Also uses {{UNOFFICIAL_KEY}} and {{OBSERVABILITY_TOOL}}.")
+      );
+
+      const { errors } = validateArtifacts(OFFICIAL_KEYS, VALID_STATUSES, "core", tmp);
+      assert.ok(errors.some((e) => e.includes("UNOFFICIAL_KEY")));
+      assert.ok(errors.some((e) => e.includes("OBSERVABILITY_TOOL")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("fails on duplicate context_contract keys", () => {
+    const tmp = makeTempDir();
+    try {
+      const dupSkill = `---
+name: dup-skill
+description: Duplicate key test
+version: "1.0.0"
+status: stable
+layer: core
+domain: testing
+compatible_with:
+  - antigravity
+tags: [test]
+mcp_dependencies: []
+context_contract:
+  required:
+    - key: BROKER_TYPE
+      description: First
+  optional:
+    - key: BROKER_TYPE
+      description: Duplicate
+---
+
+# Dup Skill
+Uses {{BROKER_TYPE}}.
+`;
+      writeFile(tmp, "skills/dup-skill/SKILL.md", dupSkill);
+      const { errors } = validateArtifacts(OFFICIAL_KEYS, VALID_STATUSES, "core", tmp);
+      assert.ok(errors.some((e) => e.toLowerCase().includes("duplicate")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("validateCatalog", () => {
+  it("reports mismatch when catalog.json is out of sync", () => {
+    const tmp = makeTempDir();
+    try {
+      const catalogPath = path.join(tmp, "catalog.json");
+      fs.writeFileSync(
+        catalogPath,
+        JSON.stringify({
+          skills: [{ name: "other-skill", path: "skills/other-skill/SKILL.md", version: "1.0.0", status: "stable" }],
+          agents: [],
+        }),
+        "utf8"
+      );
+
+      const discovered = {
+        "skills/sample-skill/SKILL.md": { kind: "skill", name: "sample-skill", version: "1.0.0", status: "stable" },
+      };
+
+      const errors = validateCatalog(discovered, catalogPath);
+      assert.ok(errors.length > 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("validateSanitization", () => {
+  it("detects leaked local paths and custom FORBIDDEN_TERMS_REGEX", () => {
+    const tmp = makeTempDir();
+    const prevRegex = process.env.FORBIDDEN_TERMS_REGEX;
+    try {
+      const fakeWindowsPath = "C:" + "\\Users\\dev\\secret-repo";
+      writeFile(tmp, "README.md", `Path: ${fakeWindowsPath}\nTerm: acme-secret-corp\n`);
+
+      process.env.FORBIDDEN_TERMS_REGEX = "acme-secret-corp";
+      const errors = validateSanitization(tmp);
+      assert.ok(errors.some((e) => e.includes("README.md")));
+      assert.ok(errors.some((e) => e.includes("FORBIDDEN_TERMS_REGEX match")));
+    } finally {
+      if (prevRegex === undefined) {
+        delete process.env.FORBIDDEN_TERMS_REGEX;
+      } else {
+        process.env.FORBIDDEN_TERMS_REGEX = prevRegex;
+      }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
