@@ -112,7 +112,10 @@ await testMcpServer(
   [
     "freshservice_list_change_fields",
     "freshservice_search_assets",
+    "freshservice_clone_template_from_change",
+    "freshservice_validate_change_payload",
     "freshservice_create_change",
     "freshservice_create_change_task",
+    "freshservice_update_change_task",
   ],
 );

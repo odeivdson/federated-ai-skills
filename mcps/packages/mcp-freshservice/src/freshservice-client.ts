@@ -43,6 +43,13 @@ export interface AssetSummary {
   impact?: number;
 }
 
+export interface ChangePlanningFields {
+  reasonForChange?: string;
+  changeImpact?: string;
+  rolloutPlan?: string;
+  backoutPlan?: string;
+}
+
 export interface ChangeSummary {
   id: number;
   subject: string;
@@ -56,6 +63,7 @@ export interface ChangeSummary {
   groupId?: number;
   departmentId?: number;
   descriptionText: string;
+  planningFields?: ChangePlanningFields;
   associatedAssetIds: number[];
   customFields: Record<string, unknown>;
 }
@@ -109,6 +117,21 @@ export interface CreateChangeTaskInput {
   customFields?: Record<string, unknown>;
 }
 
+export interface UpdateChangeTaskInput {
+  title?: string;
+  description?: string;
+  dueDate?: string;
+  groupId?: number;
+  status?: number;
+  customFields?: Record<string, unknown>;
+}
+
+export interface ChangeValidationResult {
+  valid: boolean;
+  missingRequiredFields: Array<{ name: string; label: string }>;
+  invalidChoiceFields: Array<{ name: string; value: unknown; allowedChoices: string[] }>;
+}
+
 export interface FreshserviceConfig {
   baseUrl: string;
   apiKey: string;
@@ -117,14 +140,15 @@ export interface FreshserviceConfig {
 }
 
 export interface FreshserviceClient {
-  listChangeFields(): Promise<ChangeFieldSchema[]>;
+  listChangeFields(requiredOnly?: boolean): Promise<ChangeFieldSchema[]>;
   searchAssets(query: string, limit: number): Promise<AssetSummary[]>;
-  searchChanges(limit: number): Promise<ChangeSummary[]>;
+  searchChanges(limit: number, filterQuery?: string): Promise<ChangeSummary[]>;
   getChange(changeId: number): Promise<ChangeSummary>;
   listChangeTasks(changeId: number): Promise<ChangeTaskSummary[]>;
   createChange(input: CreateChangeInput): Promise<{ id: number }>;
   updateChange(changeId: number, input: UpdateChangeInput): Promise<void>;
   createChangeTask(changeId: number, input: CreateChangeTaskInput): Promise<{ id: number }>;
+  updateChangeTask(changeId: number, taskId: number, input: UpdateChangeTaskInput): Promise<void>;
   addChangeNote(changeId: number, body: string, isPrivate: boolean): Promise<void>;
 }
 
@@ -150,6 +174,14 @@ export function loadFreshserviceDefaults(
   } catch {
     return {};
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 export function buildExecutiveSummaryDescription(input: ExecutiveSummaryInput): string {
@@ -179,6 +211,40 @@ export function buildExecutiveSummaryDescription(input: ExecutiveSummaryInput): 
   return lines.join("\n");
 }
 
+export function buildExecutiveSummaryHtml(input: ExecutiveSummaryInput): string {
+  const compSummary =
+    input.components.length > 0
+      ? input.components
+          .map((c) => `${c.name} (${c.previousVersion ? `${c.previousVersion} -> ` : ""}${c.newVersion})`)
+          .join(", ")
+      : "N/A";
+
+  const bullets = [
+    `<li><strong>What changes:</strong> ${escapeHtml(input.whatChanges.trim())}</li>`,
+    `<li><strong>Origin:</strong> ${escapeHtml(input.originRef?.trim() || "N/A")}</li>`,
+    `<li><strong>Affected apps/services:</strong> ${escapeHtml(input.affectedServices.join(", ") || "N/A")}</li>`,
+    `<li><strong>Components &amp; versions:</strong> ${escapeHtml(compSummary)}</li>`,
+    `<li><strong>Impact &amp; rollback:</strong> ${escapeHtml(input.impactNote.trim())} | Rollback: ${escapeHtml(input.rollbackOneLiner.trim())}</li>`,
+  ];
+
+  const parts = ["<h3>Executive Summary</h3>", `<ul>${bullets.join("")}</ul>`];
+
+  if (input.components.length > 0) {
+    const rows = input.components
+      .map(
+        (c) =>
+          `<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.previousVersion ?? "-")}</td><td>${escapeHtml(c.newVersion)}</td></tr>`,
+      )
+      .join("");
+    parts.push(
+      "<h3>Components</h3>",
+      `<table><thead><tr><th>Component</th><th>Previous</th><th>New</th></tr></thead><tbody>${rows}</tbody></table>`,
+    );
+  }
+
+  return parts.join("\n");
+}
+
 export function buildCreateChangePayload(
   input: CreateChangeInput,
   defaults: FreshserviceDefaults = {},
@@ -190,7 +256,7 @@ export function buildCreateChangePayload(
 
   const payload: Record<string, unknown> = {
     subject: input.subject.trim(),
-    description: buildExecutiveSummaryDescription(input.executiveSummary),
+    description: buildExecutiveSummaryHtml(input.executiveSummary),
     planned_start_date: input.plannedStartDate,
     planned_end_date: input.plannedEndDate,
     change_type: input.changeType ?? defaults.changeType ?? 1,
@@ -198,10 +264,10 @@ export function buildCreateChangePayload(
     impact: input.impact ?? defaults.impact ?? 1,
     risk: input.risk ?? defaults.risk ?? 1,
     planning_fields: {
-      reason_for_change: { description: input.reasonForChange.trim() },
-      change_impact: { description: input.changeImpact.trim() },
-      rollout_plan: { description: input.rolloutPlan.trim() },
-      backout_plan: { description: input.backoutPlan.trim() },
+      reason_for_change: { description: `<p>${escapeHtml(input.reasonForChange.trim())}</p>` },
+      change_impact: { description: `<p>${escapeHtml(input.changeImpact.trim())}</p>` },
+      rollout_plan: { description: `<p>${escapeHtml(input.rolloutPlan.trim())}</p>` },
+      backout_plan: { description: `<p>${escapeHtml(input.backoutPlan.trim())}</p>` },
     },
   };
 
@@ -220,6 +286,36 @@ export function buildCreateChangePayload(
   }
 
   return payload;
+}
+
+export function validateChangePayloadAgainstSchema(
+  payload: Record<string, unknown>,
+  fields: ChangeFieldSchema[],
+): ChangeValidationResult {
+  const customFields = (payload.custom_fields ?? {}) as Record<string, unknown>;
+  const missingRequiredFields: Array<{ name: string; label: string }> = [];
+  const invalidChoiceFields: Array<{ name: string; value: unknown; allowedChoices: string[] }> = [];
+
+  for (const field of fields) {
+    const val = field.name in payload ? payload[field.name] : customFields[field.name];
+    const isEmpty = val === undefined || val === null || String(val).trim() === "";
+
+    if (field.required && isEmpty) {
+      missingRequiredFields.push({ name: field.name, label: field.label });
+    }
+    if (!isEmpty && field.choices && field.choices.length > 0) {
+      const strVal = String(val);
+      if (!field.choices.includes(strVal)) {
+        invalidChoiceFields.push({ name: field.name, value: val, allowedChoices: field.choices });
+      }
+    }
+  }
+
+  return {
+    valid: missingRequiredFields.length === 0 && invalidChoiceFields.length === 0,
+    missingRequiredFields,
+    invalidChoiceFields,
+  };
 }
 
 function stripHtml(raw: unknown): string {
@@ -266,6 +362,7 @@ export class HttpFreshserviceClient implements FreshserviceClient {
     const desc = stripHtml(raw.description_text ?? raw.description);
     const descriptionText = compact && desc.length > 300 ? `${desc.slice(0, 300)}...` : desc;
     const assetsRaw = Array.isArray(raw.associated_assets) ? raw.associated_assets : [];
+    const pf = (raw.planning_fields ?? {}) as Record<string, Record<string, unknown>>;
 
     return {
       id: Number(raw.id ?? 0),
@@ -280,6 +377,14 @@ export class HttpFreshserviceClient implements FreshserviceClient {
       groupId: typeof raw.group_id === "number" ? raw.group_id : undefined,
       departmentId: typeof raw.department_id === "number" ? raw.department_id : undefined,
       descriptionText,
+      planningFields: compact
+        ? undefined
+        : {
+            reasonForChange: stripHtml(pf.reason_for_change?.description),
+            changeImpact: stripHtml(pf.change_impact?.description),
+            rolloutPlan: stripHtml(pf.rollout_plan?.description),
+            backoutPlan: stripHtml(pf.backout_plan?.description),
+          },
       associatedAssetIds: assetsRaw
         .map((a) => Number((a as Record<string, unknown>).display_id ?? (a as Record<string, unknown>).id ?? 0))
         .filter((n) => n > 0),
@@ -290,9 +395,9 @@ export class HttpFreshserviceClient implements FreshserviceClient {
     };
   }
 
-  async listChangeFields(): Promise<ChangeFieldSchema[]> {
+  async listChangeFields(requiredOnly = false): Promise<ChangeFieldSchema[]> {
     const data = await this.request<{ change_fields?: Array<Record<string, unknown>> }>("/change_form_fields");
-    return (data.change_fields ?? []).map((f) => ({
+    const mapped = (data.change_fields ?? []).map((f) => ({
       name: String(f.name ?? ""),
       label: String(f.label ?? ""),
       fieldType: String(f.field_type ?? ""),
@@ -301,6 +406,7 @@ export class HttpFreshserviceClient implements FreshserviceClient {
         ? f.choices.slice(0, 20).map((c) => (typeof c === "string" ? c : String((c as Record<string, unknown>).value ?? "")))
         : undefined,
     }));
+    return requiredOnly ? mapped.filter((f) => f.required) : mapped;
   }
 
   async searchAssets(query: string, limit: number): Promise<AssetSummary[]> {
@@ -319,9 +425,13 @@ export class HttpFreshserviceClient implements FreshserviceClient {
     }));
   }
 
-  async searchChanges(limit: number): Promise<ChangeSummary[]> {
+  async searchChanges(limit: number, filterQuery?: string): Promise<ChangeSummary[]> {
     const perPage = Math.min(Math.max(limit, 1), 20);
-    const data = await this.request<{ changes?: Array<Record<string, unknown>> }>(`/changes?per_page=${perPage}`);
+    const qs = new URLSearchParams({ per_page: String(perPage) });
+    if (filterQuery?.trim()) {
+      qs.set("query", `"${filterQuery.trim().replace(/"/g, "")}"`);
+    }
+    const data = await this.request<{ changes?: Array<Record<string, unknown>> }>(`/changes?${qs.toString()}`);
     return (data.changes ?? []).map((c) => this.mapChange(c, true));
   }
 
@@ -384,6 +494,21 @@ export class HttpFreshserviceClient implements FreshserviceClient {
       body: JSON.stringify(payload),
     });
     return { id: data.task.id };
+  }
+
+  async updateChangeTask(changeId: number, taskId: number, input: UpdateChangeTaskInput): Promise<void> {
+    const payload: Record<string, unknown> = {};
+    if (input.title !== undefined) payload.title = input.title.trim();
+    if (input.description !== undefined) payload.description = input.description.trim();
+    if (input.dueDate !== undefined) payload.due_date = input.dueDate;
+    if (input.groupId !== undefined) payload.group_id = input.groupId;
+    if (input.status !== undefined) payload.status = input.status;
+    if (input.customFields !== undefined) payload.custom_fields = input.customFields;
+
+    await this.request(`/changes/${changeId}/tasks/${taskId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
   }
 
   async addChangeNote(changeId: number, body: string, isPrivate: boolean): Promise<void> {

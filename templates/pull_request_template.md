@@ -3,6 +3,7 @@
 - **Jira Key:** `<PROJ-123>`
 - **Parent Epic:** `<PROJ-100>`
 - **Xray Test Execution / Tests:** `<PROJ-124>`
+- **Change / GMUD ID (if applicable):** `<CHG-0000>`
 
 ## Summary of Changes
 

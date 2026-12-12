@@ -1,0 +1,12 @@
+{
+  "groupId": 1001,
+  "departmentId": 2001,
+  "changeType": 1,
+  "priority": 1,
+  "impact": 1,
+  "risk": 1,
+  "customFields": {
+    "environment": "production",
+    "service_owner": "platform-squad"
+  }
+}

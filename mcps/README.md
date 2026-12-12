@@ -16,6 +16,7 @@ flowchart LR
     AI["Local AI Agent / IDE"] -->|"stdio MCP"| Jira["packages/mcp-jira (Phase 1 MVP)"]
     AI -.->|"Phase 2"| Obs["packages/mcp-observability (Kibana, Grafana, Dynatrace)"]
     AI -.->|"Phase 3"| Data["packages/mcp-data-readonly (MongoDB, Sybase)"]
+    AI -.->|"Phase 4"| ITSM["packages/mcp-freshservice (Change/GMUD)"]
     Jira -->|"REST v2/v3 (Read + Gated Writes)"| JiraAPI["Jira Cloud / Server"]
 ```
 
@@ -27,6 +28,7 @@ flowchart LR
 | [`@dev-context-mcps/mcp-jira`](packages/mcp-jira/README.md) | **Phase 1 MVP** | Read Epics/Stories/Subtasks, validate branch-to-story alignment, gated technical note updates |
 | [`@dev-context-mcps/mcp-observability`](packages/mcp-observability/README.md) | **Phase 2 Ready** | Read-only log/metric/trace queries across Kibana/Elasticsearch, Grafana, and Dynatrace |
 | [`@dev-context-mcps/mcp-data-readonly`](packages/mcp-data-readonly/README.md) | **Phase 3 Ready** | Read-only schema sampling & bounded queries for MongoDB and Sybase |
+| [`@dev-context-mcps/mcp-freshservice`](packages/mcp-freshservice/README.md) | **Phase 4 Ready** | Freshservice Change/GMUD schema discovery, Executive Summary creation, and Change Tasks |
 
 ---
 

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import {
   buildCreateChangePayload,
   buildExecutiveSummaryDescription,
+  buildExecutiveSummaryHtml,
   loadFreshserviceDefaults,
+  validateChangePayloadAgainstSchema,
 } from "./freshservice-client.js";
 
 test("buildExecutiveSummaryDescription puts concise executive summary first with component versions", () => {
@@ -25,6 +27,21 @@ test("buildExecutiveSummaryDescription puts concise executive summary first with
   assert.match(md, /^### Executive Summary/);
   assert.match(md, /order-api \(1\.4\.0 -> 1\.5\.0\)/);
   assert.match(md, /\| order-api \| 1\.4\.0 \| 1\.5\.0 \|/);
+});
+
+test("buildExecutiveSummaryHtml escapes HTML and renders structured list and table", () => {
+  const html = buildExecutiveSummaryHtml({
+    whatChanges: "Fix <script> escaping & validation",
+    originRef: "PROJ-123",
+    affectedServices: ["order-api"],
+    components: [{ name: "order-api", previousVersion: "1.4.0", newVersion: "1.5.0" }],
+    impactNote: "Low impact",
+    rollbackOneLiner: "Rollback tag",
+  });
+
+  assert.match(html, /^<h3>Executive Summary<\/h3>/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /<table><thead><tr><th>Component<\/th>/);
 });
 
 test("buildCreateChangePayload merges local defaults and overrides cleanly", () => {
@@ -58,6 +75,21 @@ test("buildCreateChangePayload merges local defaults and overrides cleanly", () 
   assert.equal(payload.department_id, 12);
   assert.deepEqual(payload.associated_assets, [{ display_id: 101 }]);
   assert.deepEqual(payload.custom_fields, { squad_name: "payments", component_version: "1.5.0" });
+  assert.match(String(payload.description), /^<h3>Executive Summary<\/h3>/);
+});
+
+test("validateChangePayloadAgainstSchema detects missing required fields and invalid choices", () => {
+  const result = validateChangePayloadAgainstSchema(
+    { subject: "Deploy", custom_fields: { env: "dev" } },
+    [
+      { name: "env", label: "Environment", fieldType: "dropdown", required: true, choices: ["staging", "prod"] },
+      { name: "service_owner", label: "Service Owner", fieldType: "text", required: true },
+    ],
+  );
+
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.missingRequiredFields, [{ name: "service_owner", label: "Service Owner" }]);
+  assert.deepEqual(result.invalidChoiceFields, [{ name: "env", value: "dev", allowedChoices: ["staging", "prod"] }]);
 });
 
 test("loadFreshserviceDefaults returns empty object when missing and parses JSON when present", () => {
