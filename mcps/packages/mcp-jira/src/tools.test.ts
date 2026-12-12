@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription } from "./jira-client.js";
-import { extractChecklistItems, mergeTechnicalNotes } from "./tools.js";
+import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription, textToAdfDocument } from "./jira-client.js";
+import { extractChecklistItems, formatXrayTestDescription, mergeTechnicalNotes } from "./tools.js";
 
 test("extractTextFromDescription handles plain text and ADF objects", () => {
   assert.equal(extractTextFromDescription("  Plain story text  "), "Plain story text");
@@ -66,4 +66,22 @@ test("buildXrayExecutionPayload builds valid Xray execution JSON", () => {
   ]);
   assert.equal((payload.info as Record<string, unknown>).testPlanKey, "PROJ-50");
   assert.equal((payload.tests as Array<Record<string, unknown>>)[0].status, "PASS");
+});
+
+test("textToAdfDocument preserves headings, bullet lists, and paragraphs", () => {
+  const adf = textToAdfDocument("### Technical Notes\n\n- Added Outbox CTE\n- Added DLQ test\n\nDone.");
+  const nodes = adf.content as Array<{ type: string }>;
+  assert.equal(nodes[0].type, "heading");
+  assert.equal(nodes[1].type, "bulletList");
+  assert.equal(nodes[2].type, "paragraph");
+});
+
+test("formatXrayTestDescription appends manual steps and Gherkin", () => {
+  const out = formatXrayTestDescription(
+    "Verify idempotency",
+    [{ action: "POST /orders twice", data: "key=123", expectedResult: "202 replayed" }],
+    "Given same key\nWhen posted twice\nThen only one order created",
+  );
+  assert.match(out, /### Xray Manual Test Steps/);
+  assert.match(out, /### Gherkin Scenario/);
 });

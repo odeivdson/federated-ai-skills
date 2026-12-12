@@ -1,0 +1,11 @@
+# Squad Engineering Templates (`templates/`)
+
+Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `pr-reviewer`:
+
+- [`pull_request_template.md`](pull_request_template.md) — PR summary, Jira Story link, contract/DB/observability impact, and test evidence.
+- [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
+- [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria** with a **Technical Description** section.
+- [`jira-task-business.md`](jira-task-business.md) — Business/PO/QA validation subtask template.
+- [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template.
+- [`xray-test-base.md`](xray-test-base.md) — Xray Test Base / Precondition / Test Plan template.
+- [`xray-test-cases.md`](xray-test-cases.md) — Xray Test Cases (Manual Steps + Gherkin + Edge Cases).

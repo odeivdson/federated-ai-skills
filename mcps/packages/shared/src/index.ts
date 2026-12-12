@@ -1,7 +1,31 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 /**
  * Shared utilities for stdio MCP servers.
  * All logs write strictly to stderr so stdout remains reserved for JSON-RPC frames.
  */
+
+export function loadDotEnvIfPresent(candidatePaths: string[] = [resolve(process.cwd(), ".env"), resolve(process.cwd(), "mcps/.env")]): void {
+  for (const envPath of candidatePaths) {
+    if (!existsSync(envPath)) continue;
+    const content = readFileSync(envPath, "utf8");
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#") || !line.includes("=")) continue;
+      const eqIdx = line.indexOf("=");
+      const key = line.slice(0, eqIdx).trim();
+      let val = line.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+    break;
+  }
+}
 
 export function logInfo(service: string, message: string, meta?: Record<string, unknown>): void {
   const payload = { level: "info", service, message, ...(meta ?? {}), timestamp: new Date().toISOString() };

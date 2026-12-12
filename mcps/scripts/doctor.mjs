@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+/**
+ * Connectivity and readiness doctor for bundled MCP servers.
+ * Usage: npm run doctor
+ */
+
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadDotEnvIfPresent } from "../packages/shared/dist/index.js";
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const mcpsDir = resolve(scriptDir, "..");
+
+loadDotEnvIfPresent([resolve(mcpsDir, ".env")]);
+
+async function probeHttp(label, url, headers = {}) {
+  try {
+    const resp = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+    if (resp.ok) {
+      console.log(`[OK]   ${label} (${resp.status})`);
+    } else {
+      console.log(`[WARN] ${label} returned HTTP ${resp.status}`);
+    }
+  } catch (err) {
+    console.log(`[FAIL] ${label}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+console.log("=== MCP Environment Doctor ===");
+console.log(`Node.js: ${process.version}`);
+
+for (const pkg of ["shared", "mcp-jira", "mcp-observability", "mcp-data-readonly"]) {
+  const built = existsSync(resolve(mcpsDir, "packages", pkg, "dist", "index.js"));
+  console.log(`${built ? "[OK]  " : "[MISS]"} packages/${pkg}/dist/index.js`);
+}
+
+if (process.env.JIRA_BASE_URL && process.env.JIRA_API_TOKEN) {
+  const base = process.env.JIRA_BASE_URL.replace(/\/+$/, "");
+  const authMode = (process.env.JIRA_AUTH_MODE ?? "cloud").toLowerCase();
+  const authHeader =
+    authMode === "cloud" && process.env.JIRA_EMAIL
+      ? `Basic ${Buffer.from(`${process.env.JIRA_EMAIL}:${process.env.JIRA_API_TOKEN}`).toString("base64")}`
+      : `Bearer ${process.env.JIRA_API_TOKEN}`;
+  const apiVer = authMode === "cloud" ? "3" : "2";
+  await probeHttp("Jira", `${base}/rest/api/${apiVer}/myself`, { Authorization: authHeader, Accept: "application/json" });
+} else {
+  console.log("[SKIP] Jira (JIRA_BASE_URL / JIRA_API_TOKEN not set)");
+}
+
+if (process.env.ES_URL) {
+  const headers = process.env.ES_API_KEY ? { Authorization: `ApiKey ${process.env.ES_API_KEY}` } : {};
+  await probeHttp("Elasticsearch/Kibana", `${process.env.ES_URL.replace(/\/+$/, "")}/_cluster/health`, headers);
+} else {
+  console.log("[SKIP] Elasticsearch/Kibana (ES_URL not set)");
+}
+
+if (process.env.GRAFANA_URL && process.env.GRAFANA_API_TOKEN) {
+  await probeHttp("Grafana", `${process.env.GRAFANA_URL.replace(/\/+$/, "")}/api/health`, {
+    Authorization: `Bearer ${process.env.GRAFANA_API_TOKEN}`,
+  });
+} else {
+  console.log("[SKIP] Grafana (GRAFANA_URL / GRAFANA_API_TOKEN not set)");
+}
+
+if (process.env.DYNATRACE_URL && process.env.DYNATRACE_API_TOKEN) {
+  await probeHttp("Dynatrace", `${process.env.DYNATRACE_URL.replace(/\/+$/, "")}/api/v1/time`, {
+    Authorization: `Api-Token ${process.env.DYNATRACE_API_TOKEN}`,
+  });
+} else {
+  console.log("[SKIP] Dynatrace (DYNATRACE_URL / DYNATRACE_API_TOKEN not set)");
+}
+
+console.log(
+  process.env.MONGODB_URI
+    ? "[CFG]  MongoDB URI configured"
+    : "[SKIP] MongoDB (MONGODB_URI not set)",
+);
+console.log(
+  process.env.SYBASE_CONNECTION_STRING
+    ? "[CFG]  Sybase connection string configured"
+    : "[SKIP] Sybase (SYBASE_CONNECTION_STRING not set)",
+);

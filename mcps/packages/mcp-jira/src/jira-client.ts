@@ -7,6 +7,7 @@ export interface JiraIssueSummary {
   parentKey?: string;
   descriptionText: string;
   subtasks: Array<{ key: string; summary: string; status: string }>;
+  recentComments: Array<{ author: string; created: string; bodyText: string }>;
 }
 
 export interface CreateIssueInput {
@@ -52,18 +53,52 @@ export interface JiraConfig {
   xrayClientSecret?: string;
 }
 
+export function textToAdfDocument(text: string): Record<string, unknown> {
+  const blocks = text
+    .split(/\r?\n\r?\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  const content = blocks.map((block) => {
+    const lines = block.split(/\r?\n/).map((l) => l.trimEnd());
+    const isBulletList = lines.every((l) => /^[-*•]\s+/.test(l.trim()));
+    if (isBulletList) {
+      return {
+        type: "bulletList",
+        content: lines.map((l) => ({
+          type: "listItem",
+          content: [{ type: "paragraph", content: [{ type: "text", text: l.trim().replace(/^[-*•]\s+/, "") }] }],
+        })),
+      };
+    }
+
+    const headingMatch = lines.length === 1 ? lines[0].match(/^(#{1,6})\s+(.+)$/) : null;
+    if (headingMatch) {
+      return {
+        type: "heading",
+        attrs: { level: headingMatch[1].length },
+        content: [{ type: "text", text: headingMatch[2] }],
+      };
+    }
+
+    return {
+      type: "paragraph",
+      content: [{ type: "text", text: lines.join("\n") }],
+    };
+  });
+
+  return {
+    type: "doc",
+    version: 1,
+    content: content.length > 0 ? content : [{ type: "paragraph", content: [{ type: "text", text: "" }] }],
+  };
+}
+
 export function buildCreateIssuePayload(
   input: CreateIssueInput,
   apiVersion: "2" | "3",
 ): Record<string, unknown> {
-  const descriptionField =
-    apiVersion === "3"
-      ? {
-          type: "doc",
-          version: 1,
-          content: [{ type: "paragraph", content: [{ type: "text", text: input.description }] }],
-        }
-      : input.description;
+  const descriptionField = apiVersion === "3" ? textToAdfDocument(input.description) : input.description;
 
   const fields: Record<string, unknown> = {
     project: { key: input.projectKey },
@@ -184,6 +219,8 @@ export class HttpJiraClient implements JiraClient {
     const statusObj = (fields.status ?? {}) as Record<string, unknown>;
     const parentObj = (fields.parent ?? {}) as Record<string, unknown>;
     const rawSubtasks = Array.isArray(fields.subtasks) ? fields.subtasks : [];
+    const commentObj = (fields.comment ?? {}) as Record<string, unknown>;
+    const rawComments = Array.isArray(commentObj.comments) ? commentObj.comments : [];
 
     return {
       key: String(raw.key ?? ""),
@@ -203,11 +240,20 @@ export class HttpJiraClient implements JiraClient {
           status: String(ss.name ?? "Unknown"),
         };
       }),
+      recentComments: rawComments.slice(-5).map((c) => {
+        const cm = c as Record<string, unknown>;
+        const authorObj = (cm.author ?? {}) as Record<string, unknown>;
+        return {
+          author: String(authorObj.displayName ?? "Unknown"),
+          created: String(cm.created ?? ""),
+          bodyText: extractTextFromDescription(cm.body),
+        };
+      }),
     };
   }
 
   async getIssue(issueKey: string): Promise<JiraIssueSummary> {
-    const fields = "summary,issuetype,status,labels,parent,description,subtasks";
+    const fields = "summary,issuetype,status,labels,parent,description,subtasks,comment";
     const raw = await this.request<Record<string, unknown>>(
       `/issue/${encodeURIComponent(issueKey)}?fields=${fields}`,
     );
@@ -321,13 +367,7 @@ export class HttpJiraClient implements JiraClient {
   async addComment(issueKey: string, body: string): Promise<void> {
     const payload =
       this.apiVersion === "3"
-        ? {
-            body: {
-              type: "doc",
-              version: 1,
-              content: [{ type: "paragraph", content: [{ type: "text", text: body }] }],
-            },
-          }
+        ? { body: textToAdfDocument(body) }
         : { body };
 
     await this.request(`/issue/${encodeURIComponent(issueKey)}/comment`, {
@@ -339,15 +379,7 @@ export class HttpJiraClient implements JiraClient {
   async updateDescription(issueKey: string, newDescription: string): Promise<void> {
     const payload =
       this.apiVersion === "3"
-        ? {
-            fields: {
-              description: {
-                type: "doc",
-                version: 1,
-                content: [{ type: "paragraph", content: [{ type: "text", text: newDescription }] }],
-              },
-            },
-          }
+        ? { fields: { description: textToAdfDocument(newDescription) } }
         : { fields: { description: newDescription } };
 
     await this.request(`/issue/${encodeURIComponent(issueKey)}`, {

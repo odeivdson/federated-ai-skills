@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
 import { LiveDataClient } from "./clients.js";
 import { registerDataTools } from "./tools.js";
 
 async function main(): Promise<void> {
+  loadDotEnvIfPresent();
   const client = new LiveDataClient({
     mongoUri: process.env.MONGODB_URI?.trim(),
     mongoDb: process.env.MONGODB_DB?.trim(),

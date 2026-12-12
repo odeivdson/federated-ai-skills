@@ -74,6 +74,20 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Validates branch/PR diffs against Jira Epic/Story acceptance criteria and Xray test coverage."
+    },
+    {
+      "name": "feature-kickoff",
+      "path": "skills/feature-kickoff/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Reads Jira Epic/Story, maps impact, and proposes technical notes, subtasks, and Xray tests."
+    },
+    {
+      "name": "incident-root-cause",
+      "path": "skills/incident-root-cause/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Correlates Grafana, Dynatrace, Kibana logs, and read-only DB state to isolate incident root cause."
     }
   ],
   "agents": [

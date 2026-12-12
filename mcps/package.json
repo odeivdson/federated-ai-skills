@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build -w packages/mcp-jira && npm run build -w packages/mcp-observability && npm run build -w packages/mcp-data-readonly",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "smoke": "node scripts/smoke-test-stdio.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

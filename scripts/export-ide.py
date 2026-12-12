@@ -93,11 +93,27 @@ def export_artifacts(target: str, out_dir: Path, context_values: dict[str, str],
     raise ValueError(f"Unsupported target: {target}")
 
 
+def export_mcp_config(out_dir: Path, root: Path = ROOT) -> Path:
+    import json
+
+    example_path = root / "mcps" / "mcp-config.example.json"
+    cfg = json.loads(example_path.read_text(encoding="utf-8"))
+    for server in cfg.get("mcpServers", {}).values():
+        args = server.get("args", [])
+        server["args"] = [(root / arg).as_posix() if arg.startswith("mcps/") else arg for arg in args]
+
+    dest = out_dir / ".mcp.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    return dest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Export skills and agents to IDE-specific formats.")
     parser.add_argument("--target", choices=["copilot", "cursor", "antigravity"], required=True)
     parser.add_argument("--out-dir", required=True, help="Target repository root directory.")
     parser.add_argument("--context", help="Optional path to local context YAML for placeholder substitution.")
+    parser.add_argument("--include-mcp", action="store_true", help="Also generate .mcp.json pointing to bundled MCP servers.")
     args = parser.parse_args(argv)
 
     context_values: dict[str, str] = {}
@@ -108,7 +124,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         context_values = _CC.parse_context_yaml(ctx_path)
 
-    written = export_artifacts(args.target, Path(args.out_dir), context_values)
+    out_dir = Path(args.out_dir)
+    written = export_artifacts(args.target, out_dir, context_values)
+    if args.include_mcp:
+        written.append(export_mcp_config(out_dir))
     print(f"Exported {len(written)} file(s) for target '{args.target}'.")
     return 0
 

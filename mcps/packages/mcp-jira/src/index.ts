@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { logError, logInfo, optionalBool, optionalInt, requireEnv } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalBool, optionalInt, requireEnv } from "@dev-context-mcps/shared";
 import { HttpJiraClient } from "./jira-client.js";
 import { registerJiraTools } from "./tools.js";
 
 async function main(): Promise<void> {
+  loadDotEnvIfPresent();
   const baseUrl = requireEnv("JIRA_BASE_URL");
   const apiToken = requireEnv("JIRA_API_TOKEN");
   const authModeRaw = (process.env.JIRA_AUTH_MODE ?? "cloud").trim().toLowerCase();

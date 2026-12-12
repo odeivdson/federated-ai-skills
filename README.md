@@ -33,6 +33,8 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`contract-evolution-check`](skills/contract-evolution-check/SKILL.md) | Detects breaking vs. additive API/event schema changes before merge | `stable` |
 | [`observability-instrumentation`](skills/observability-instrumentation/SKILL.md) | Adds structured logs, `correlationId` propagation, and metrics without PII leaks | `stable` |
 | [`jira-story-alignment`](skills/jira-story-alignment/SKILL.md) | Validates branch/PR alignment against Jira Story criteria and Xray test coverage | `stable` |
+| [`feature-kickoff`](skills/feature-kickoff/SKILL.md) | Reads Jira Epic/Story and drafts technical notes, subtasks, and Xray test cases | `stable` |
+| [`incident-root-cause`](skills/incident-root-cause/SKILL.md) | Correlates Grafana, Dynatrace, Kibana, and read-only DB state for root-cause analysis | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -72,10 +74,12 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your ID
    ```bash
    python3 scripts/check-context.py --context .ai/context.yaml
    ```
-2. Export resolved instructions directly into your IDE format (`copilot`, `cursor`, or `antigravity`):
+2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, or `antigravity`):
    ```bash
-   python3 scripts/export-ide.py --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml
+   python3 scripts/export-ide.py --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp
    ```
+
+Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
 
 ### Option B: Federated Multi-Repo (`federated-ai-workspace`)
 

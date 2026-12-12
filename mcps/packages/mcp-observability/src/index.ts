@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
 import { HttpObservabilityClient } from "./clients.js";
 import { registerObservabilityTools } from "./tools.js";
 
 async function main(): Promise<void> {
+  loadDotEnvIfPresent();
   const defaultEsIndex = process.env.ES_DEFAULT_INDEX?.trim() || "logs-*";
   const client = new HttpObservabilityClient({
     esUrl: process.env.ES_URL?.trim(),

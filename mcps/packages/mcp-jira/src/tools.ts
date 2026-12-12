@@ -22,6 +22,29 @@ export function mergeTechnicalNotes(existingDescription: string, technicalNotes:
   return businessPart ? `${businessPart}\n\n${block}` : block;
 }
 
+export function formatXrayTestDescription(
+  description: string,
+  steps?: Array<{ action: string; data?: string; expectedResult: string }>,
+  gherkin?: string,
+): string {
+  const parts = [description.trim()];
+  if (steps && steps.length > 0) {
+    parts.push(
+      "### Xray Manual Test Steps\n" +
+        steps
+          .map(
+            (s, i) =>
+              `- Step ${i + 1}: Action: ${s.action}${s.data ? ` | Data: ${s.data}` : ""} | Expected: ${s.expectedResult}`,
+          )
+          .join("\n"),
+    );
+  }
+  if (gherkin && gherkin.trim()) {
+    parts.push(`### Gherkin Scenario\n${gherkin.trim()}`);
+  }
+  return parts.join("\n\n");
+}
+
 export function registerJiraTools(
   server: McpServer,
   client: JiraClient,
@@ -246,21 +269,33 @@ export function registerJiraTools(
 
   server.tool(
     "xray_create_test",
-    "Create an Xray Test issue and optionally link it to a Jira Story (requires JIRA_ALLOW_WRITES=true).",
+    "Create an Xray Test issue with optional manual steps or Gherkin scenario and link it to a Story (requires JIRA_ALLOW_WRITES=true).",
     {
       projectKey: z.string().regex(/^[A-Z][A-Z0-9_]+$/),
       summary: z.string().min(3).max(255),
       description: z.string().min(1).max(8000),
+      steps: z
+        .array(
+          z.object({
+            action: z.string().min(1),
+            data: z.string().optional(),
+            expectedResult: z.string().min(1),
+          }),
+        )
+        .max(25)
+        .optional(),
+      gherkin: z.string().max(4000).optional(),
       storyKey: z.string().regex(ISSUE_KEY_REGEX).optional(),
       linkTypeName: z.string().default("Tests"),
       labels: z.array(z.string()).optional(),
     },
-    async ({ projectKey, summary, description, storyKey, linkTypeName, labels }) => {
+    async ({ projectKey, summary, description, steps, gherkin, storyKey, linkTypeName, labels }) => {
+      const fullDescription = formatXrayTestDescription(description, steps, gherkin);
       if (!options.allowWrites) {
         return toToolTextResult({
           dryRun: true,
           blockedBy: "JIRA_ALLOW_WRITES=false",
-          previewTest: { projectKey, issueType: "Test", summary, storyKey, linkTypeName, labels },
+          previewTest: { projectKey, issueType: "Test", summary, fullDescription, storyKey, linkTypeName, labels },
         });
       }
       try {
@@ -268,7 +303,7 @@ export function registerJiraTools(
           projectKey,
           issueType: "Test",
           summary,
-          description,
+          description: fullDescription,
           labels,
         });
         if (storyKey) {
