@@ -46,6 +46,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Harden tests / bug reproduction | `test-edge-cases` | Run `{{CMD_TEST}}` and report observed pass/fail |
 | Add logging / tracing / metrics | `observability-instrumentation` -> `test-edge-cases` | Verify zero PII exposure and run `{{CMD_TEST}}` |
 | API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |
+| Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
 | DLQ spike / poison-pill incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` |

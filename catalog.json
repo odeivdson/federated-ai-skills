@@ -67,6 +67,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Instruments structured logs, correlationId propagation, and metrics/tracing without exposing PII."
+    },
+    {
+      "name": "jira-story-alignment",
+      "path": "skills/jira-story-alignment/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Validates branch/PR diffs against Jira Epic/Story acceptance criteria and Xray test coverage."
     }
   ],
   "agents": [

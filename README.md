@@ -32,6 +32,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`adr-writer`](skills/adr-writer/SKILL.md) | Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps | `stable` |
 | [`contract-evolution-check`](skills/contract-evolution-check/SKILL.md) | Detects breaking vs. additive API/event schema changes before merge | `stable` |
 | [`observability-instrumentation`](skills/observability-instrumentation/SKILL.md) | Adds structured logs, `correlationId` propagation, and metrics without PII leaks | `stable` |
+| [`jira-story-alignment`](skills/jira-story-alignment/SKILL.md) | Validates branch/PR alignment against Jira Story criteria and Xray test coverage | `stable` |
 
 ### Agents (`agents/*.md`)
 
