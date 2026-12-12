@@ -37,6 +37,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | :--- | :--- | :--- |
 | [`pr-reviewer`](agents/pr-reviewer.md) | Reviews diffs for contract safety, coupling, security, observability, and test coverage | `stable` |
 | [`context-curator`](agents/context-curator.md) | Extracts recurring architectural learnings into `{{CTX_INSTRUCTIONS_FILE}}` or ADRs without noise | `stable` |
+| [`engineering-orchestrator`](agents/engineering-orchestrator.md) | Routes tasks via `catalog.json` to the right skill pipeline with lazy loading and checkpoints | `stable` |
 
 ---
 

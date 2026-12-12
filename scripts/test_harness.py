@@ -26,7 +26,7 @@ class TestHarnessScripts(unittest.TestCase):
         values = check_context.parse_context_yaml(example)
         all_ready, lines = check_context.check_all(values)
         self.assertTrue(all_ready, msg="\n".join(lines))
-        self.assertEqual(len(lines), 9)  # 7 skills + 2 agents
+        self.assertEqual(len(lines), 10)  # 7 skills + 3 agents
 
     def test_check_context_fails_when_required_key_missing(self) -> None:
         all_ready, lines = check_context.check_all({"PROJECT_NAME": "demo-svc"})
@@ -44,10 +44,10 @@ class TestHarnessScripts(unittest.TestCase):
             self.assertIn("order-processing-service", copilot_files[0].read_text(encoding="utf-8"))
 
             cursor_files = export_ide.export_artifacts("cursor", out, values)
-            self.assertEqual(len(cursor_files), 9)
+            self.assertEqual(len(cursor_files), 10)
 
             agy_files = export_ide.export_artifacts("antigravity", out, values)
-            self.assertEqual(len(agy_files), 9)
+            self.assertEqual(len(agy_files), 10)
 
 
 if __name__ == "__main__":

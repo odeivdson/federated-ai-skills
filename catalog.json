@@ -69,6 +69,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise."
+    },
+    {
+      "name": "engineering-orchestrator",
+      "path": "agents/engineering-orchestrator.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Routes developer requests via catalog.json to the right skill pipeline with lazy loading and human checkpoints."
     }
   ]
 }
