@@ -44,3 +44,4 @@ Correlate live telemetry (Grafana, Dynatrace, Kibana), read-only database state 
    - When database state verification is needed, run bounded read-only checks (`mongo_find_readonly`, `sybase_query_readonly`) respecting `{{CTX_DOMAIN_RULES}}`.
 3. **Trace Code & Recommend Fix:**
    - Map the failing stack trace/log to source files, propose a regression test via `{{CMD_TEST}}`, and optionally create/update a Jira Bug (`jira_create_issue` / `jira_add_comment`) when `JIRA_ALLOW_WRITES=true`.
+   - Summarize the timeline and preventive actions using `templates/postmortem-template.md` and hand off durable lessons to `context-curator`.

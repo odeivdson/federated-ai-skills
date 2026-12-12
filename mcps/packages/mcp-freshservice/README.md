@@ -2,7 +2,7 @@
 
 Stdio MCP server connecting local AI coding agents to **Freshservice Change Management (REST API v2)** for preparing, validating, and creating Change Requests (GMUDs) and Change Tasks with zero manual copy-paste.
 
-## Registered Tools (12)
+## Registered Tools (13)
 
 ### Read & Discovery (Always Allowed)
 - `freshservice_list_change_fields`: Discover standard and `custom_fields` schemas (`requiredOnly` filter supported).
@@ -11,6 +11,7 @@ Stdio MCP server connecting local AI coding agents to **Freshservice Change Mana
 - `freshservice_get_change`: Read full details of a Change including `planning_fields` and `custom_fields`.
 - `freshservice_clone_template_from_change`: Extract reusable `groupId`, `departmentId`, `associatedAssetIds`, `customFields`, and task templates from a reference Change.
 - `freshservice_list_change_tasks`: List all Change Tasks under a Change.
+- `freshservice_check_window_conflicts`: Check for overlapping Changes in the proposed maintenance window by `groupId` or affected asset.
 - `freshservice_validate_change_payload`: Pre-flight check against `change_form_fields` before calling `POST /api/v2/changes`.
 
 ### Write-Gated (`FRESHSERVICE_ALLOW_WRITES=true`, `dryRun` Preview When `false`)

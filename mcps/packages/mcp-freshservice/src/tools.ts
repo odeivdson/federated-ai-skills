@@ -3,6 +3,7 @@ import { toToolErrorResult, toToolTextResult } from "@dev-context-mcps/shared";
 import { z } from "zod";
 import {
   buildCreateChangePayload,
+  findWindowConflicts,
   FreshserviceClient,
   loadFreshserviceDefaults,
   validateChangePayloadAgainstSchema,
@@ -136,6 +137,30 @@ export function registerFreshserviceTools(
       try {
         const tasks = await client.listChangeTasks(changeId);
         return toToolTextResult({ changeId, count: tasks.length, tasks });
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+
+  server.tool(
+    "freshservice_check_window_conflicts",
+    "Check for overlapping Freshservice Changes in the proposed maintenance window (optionally filtered by groupId or associatedAssetIds).",
+    {
+      plannedStartDate: z.string().min(10),
+      plannedEndDate: z.string().min(10),
+      groupId: z.number().int().positive().optional(),
+      associatedAssetIds: z.array(z.number().int().positive()).optional(),
+    },
+    async ({ plannedStartDate, plannedEndDate, groupId, associatedAssetIds }) => {
+      try {
+        const changes = await client.searchChanges(20);
+        const conflicts = findWindowConflicts(changes, plannedStartDate, plannedEndDate, groupId, associatedAssetIds);
+        return toToolTextResult({
+          hasConflicts: conflicts.length > 0,
+          conflictCount: conflicts.length,
+          conflicts,
+        });
       } catch (err) {
         return toToolErrorResult(err instanceof Error ? err.message : String(err));
       }

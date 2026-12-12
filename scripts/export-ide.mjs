@@ -136,6 +136,7 @@ export function exportTemplates(outDir, root = ROOT) {
     "xray-test-base.md",
     "xray-test-cases.md",
     "change-request-template.md",
+    "postmortem-template.md",
   ]) {
     const src = resolve(tplDir, name);
     if (existsSync(src)) {

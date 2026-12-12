@@ -10,3 +10,4 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 - [`xray-test-base.md`](xray-test-base.md) — Xray Test Base / Precondition / Test Plan template.
 - [`xray-test-cases.md`](xray-test-cases.md) — Xray Test Cases (Manual Steps + Gherkin + Edge Cases).
 - [`change-request-template.md`](change-request-template.md) — Freshservice Change / GMUD template (Executive Summary first, component versions, tasks, and rollback).
+- [`postmortem-template.md`](postmortem-template.md) — Incident postmortem & preventive action template feeding `context-curator`.

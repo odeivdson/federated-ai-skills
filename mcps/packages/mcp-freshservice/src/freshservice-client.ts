@@ -318,6 +318,62 @@ export function validateChangePayloadAgainstSchema(
   };
 }
 
+export interface WindowConflict {
+  id: number;
+  subject: string;
+  plannedStartDate: string;
+  plannedEndDate: string;
+  groupId?: number;
+  reason: string;
+}
+
+export function findWindowConflicts(
+  changes: ChangeSummary[],
+  plannedStartDate: string,
+  plannedEndDate: string,
+  groupId?: number,
+  assetIds?: number[],
+): WindowConflict[] {
+  const reqStart = Date.parse(plannedStartDate);
+  const reqEnd = Date.parse(plannedEndDate);
+  if (!Number.isFinite(reqStart) || !Number.isFinite(reqEnd) || reqStart >= reqEnd) {
+    return [];
+  }
+
+  const assetSet = new Set(assetIds ?? []);
+  const conflicts: WindowConflict[] = [];
+
+  for (const ch of changes) {
+    if (!ch.plannedStartDate || !ch.plannedEndDate) continue;
+    const chStart = Date.parse(ch.plannedStartDate);
+    const chEnd = Date.parse(ch.plannedEndDate);
+    if (!Number.isFinite(chStart) || !Number.isFinite(chEnd)) continue;
+
+    if (reqStart < chEnd && chStart < reqEnd) {
+      const sameGroup = groupId !== undefined && ch.groupId === groupId;
+      const sharedAssets = assetSet.size > 0 && ch.associatedAssetIds.some((id) => assetSet.has(id));
+      if (groupId !== undefined || assetSet.size > 0) {
+        if (!sameGroup && !sharedAssets) continue;
+      }
+      const reasons: string[] = [];
+      if (sameGroup) reasons.push(`same group (${groupId})`);
+      if (sharedAssets) reasons.push("shared affected asset");
+      if (reasons.length === 0) reasons.push("overlapping time window");
+
+      conflicts.push({
+        id: ch.id,
+        subject: ch.subject,
+        plannedStartDate: ch.plannedStartDate,
+        plannedEndDate: ch.plannedEndDate,
+        groupId: ch.groupId,
+        reason: reasons.join(" & "),
+      });
+    }
+  }
+
+  return conflicts;
+}
+
 function stripHtml(raw: unknown): string {
   if (typeof raw !== "string") return "";
   return raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

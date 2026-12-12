@@ -49,6 +49,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
 | Prepare a Freshservice Change / GMUD | `change-request-prep` | Require `dryRun` preview & human confirmation before creating Change or Tasks |
+| Release readiness / pre-deploy gate (PR + Jira + Health + GMUD) | `pr-reviewer` -> `jira-story-alignment` -> `incident-root-cause` (active alerts check) -> `change-request-prep` | Require green tests, zero active prod alerts, zero window conflicts, and `dryRun` approval |
 | Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
 | DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |

@@ -7,6 +7,7 @@ import {
   buildCreateChangePayload,
   buildExecutiveSummaryDescription,
   buildExecutiveSummaryHtml,
+  findWindowConflicts,
   loadFreshserviceDefaults,
   validateChangePayloadAgainstSchema,
 } from "./freshservice-client.js";
@@ -104,4 +105,44 @@ test("loadFreshserviceDefaults returns empty object when missing and parses JSON
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("findWindowConflicts detects overlapping changes for same group or shared asset", () => {
+  const existing = [
+    {
+      id: 10,
+      subject: "Deploy payment-worker",
+      status: 1,
+      priority: 1,
+      impact: 1,
+      risk: 1,
+      changeType: 1,
+      plannedStartDate: "2026-12-15T22:00:00Z",
+      plannedEndDate: "2026-12-15T23:00:00Z",
+      groupId: 50,
+      descriptionText: "",
+      associatedAssetIds: [101],
+      customFields: {},
+    },
+    {
+      id: 11,
+      subject: "Unrelated window",
+      status: 1,
+      priority: 1,
+      impact: 1,
+      risk: 1,
+      changeType: 1,
+      plannedStartDate: "2026-12-16T02:00:00Z",
+      plannedEndDate: "2026-12-16T03:00:00Z",
+      groupId: 50,
+      descriptionText: "",
+      associatedAssetIds: [101],
+      customFields: {},
+    },
+  ];
+
+  const conflicts = findWindowConflicts(existing, "2026-12-15T22:30:00Z", "2026-12-15T23:30:00Z", 50, [101]);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].id, 10);
+  assert.match(conflicts[0].reason, /same group/);
 });

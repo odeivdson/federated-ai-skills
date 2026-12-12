@@ -43,5 +43,5 @@ Validate that a feature branch or Pull Request in `{{PROJECT_NAME}}` strictly sa
    - Compare every extracted acceptance criterion against the `git diff` (e.g., `OrderProcessing` or `InventoryReservation` changes).
    - Flag **CRITICAL** gaps if any criterion is unimplemented, tests are missing, or unrelated changes introduce scope drift—and output `REQUEST_CHANGES` per `{{POL_PR_CHECKLIST}}`.
 4. **Sync Technical Notes & Xray (Only When Aligned & Approved):**
-   - Run `{{CMD_TEST}}` and report observed results.
+   - Run `{{CMD_TEST}}` and report observed results (or convert JUnit XML / `.trx` reports via `node scripts/parse-test-results-xray.mjs --input <report>`).
    - Use gated write tools (`jira_update_technical_notes`, `xray_create_test`, `xray_create_test_execution`) only when writes are enabled and aligned with the story.
