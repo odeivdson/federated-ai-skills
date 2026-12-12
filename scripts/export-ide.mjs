@@ -135,6 +135,7 @@ export function exportTemplates(outDir, root = ROOT) {
     "jira-task-technical.md",
     "xray-test-base.md",
     "xray-test-cases.md",
+    "change-request-template.md",
   ]) {
     const src = resolve(tplDir, name);
     if (existsSync(src)) {

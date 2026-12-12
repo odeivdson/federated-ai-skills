@@ -35,6 +35,15 @@
         "MONGODB_DB": "${MONGODB_DB}",
         "SYBASE_CONNECTION_STRING": "${SYBASE_CONNECTION_STRING}"
       }
+    },
+    "mcp-freshservice": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-freshservice/dist/index.js"],
+      "env": {
+        "FRESHSERVICE_BASE_URL": "https://your-org.freshservice.com",
+        "FRESHSERVICE_API_KEY": "${FRESHSERVICE_API_KEY}",
+        "FRESHSERVICE_ALLOW_WRITES": "false"
+      }
     }
   }
 }

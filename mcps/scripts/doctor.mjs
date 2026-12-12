@@ -30,7 +30,7 @@ async function probeHttp(label, url, headers = {}) {
 console.log("=== MCP Environment Doctor ===");
 console.log(`Node.js: ${process.version}`);
 
-for (const pkg of ["shared", "mcp-jira", "mcp-observability", "mcp-data-readonly"]) {
+for (const pkg of ["shared", "mcp-jira", "mcp-observability", "mcp-data-readonly", "mcp-freshservice"]) {
   const built = existsSync(resolve(mcpsDir, "packages", pkg, "dist", "index.js"));
   console.log(`${built ? "[OK]  " : "[MISS]"} packages/${pkg}/dist/index.js`);
 }
@@ -81,3 +81,14 @@ console.log(
     ? "[CFG]  Sybase connection string configured"
     : "[SKIP] Sybase (SYBASE_CONNECTION_STRING not set)",
 );
+
+if (process.env.FRESHSERVICE_BASE_URL && process.env.FRESHSERVICE_API_KEY) {
+  const base = process.env.FRESHSERVICE_BASE_URL.replace(/\/+$/, "");
+  const auth = Buffer.from(`${process.env.FRESHSERVICE_API_KEY}:X`).toString("base64");
+  await probeHttp("Freshservice", `${base}/api/v2/change_form_fields`, {
+    Authorization: `Basic ${auth}`,
+    Accept: "application/json",
+  });
+} else {
+  console.log("[SKIP] Freshservice (FRESHSERVICE_BASE_URL / FRESHSERVICE_API_KEY not set)");
+}

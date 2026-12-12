@@ -48,6 +48,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |
 | Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
+| Prepare a Freshservice Change / GMUD | `change-request-prep` | Require `dryRun` preview & human confirmation before creating Change or Tasks |
 | Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
 | DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
@@ -57,8 +58,8 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 ## Execution Rules
 
 1. **Lazy Skill Loading:** Never preload all skills into context; read only the `SKILL.md` or `agents/*.md` needed for the current step.
-2. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase):
-   - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`) are already active in the session.
+2. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
+   - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`, `freshservice_*`) are already active in the session.
    - If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.
    - If the IDE has not yet registered the server, instruct the user to register `mcps/mcp-config.example.json` (with their `.env` credentials) and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
 3. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.

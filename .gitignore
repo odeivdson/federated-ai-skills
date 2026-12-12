@@ -1,5 +1,6 @@
-# Local session handoff
+# Local session handoff & private ITSM defaults
 .ai/active-story.md
+.ai/freshservice-defaults.json
 
 # Node.js MCPs
 mcps/node_modules/

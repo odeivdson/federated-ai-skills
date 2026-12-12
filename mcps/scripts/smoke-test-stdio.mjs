@@ -100,3 +100,19 @@ await testMcpServer(
   {},
   ["mongo_list_collections", "mongo_find_readonly", "sybase_list_tables", "sybase_query_readonly"],
 );
+
+await testMcpServer(
+  "mcp-freshservice",
+  "packages/mcp-freshservice/dist/index.js",
+  {
+    FRESHSERVICE_BASE_URL: "https://example.freshservice.com",
+    FRESHSERVICE_API_KEY: "dummy-key",
+    FRESHSERVICE_ALLOW_WRITES: "false",
+  },
+  [
+    "freshservice_list_change_fields",
+    "freshservice_search_assets",
+    "freshservice_create_change",
+    "freshservice_create_change_task",
+  ],
+);

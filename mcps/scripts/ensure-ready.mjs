@@ -12,6 +12,7 @@ const requiredArtifacts = [
   resolve(mcpsDir, "packages/mcp-jira/dist/index.js"),
   resolve(mcpsDir, "packages/mcp-observability/dist/index.js"),
   resolve(mcpsDir, "packages/mcp-data-readonly/dist/index.js"),
+  resolve(mcpsDir, "packages/mcp-freshservice/dist/index.js"),
 ];
 
 const missing = requiredArtifacts.filter((p) => !existsSync(p));

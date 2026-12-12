@@ -88,6 +88,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Correlates Grafana, Dynatrace, Kibana logs, and read-only DB state to isolate incident root cause."
+    },
+    {
+      "name": "change-request-prep",
+      "path": "skills/change-request-prep/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira."
     }
   ],
   "agents": [
