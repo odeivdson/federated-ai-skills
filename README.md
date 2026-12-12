@@ -30,6 +30,8 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`skill-scaffolder`](skills/skill-scaffolder/SKILL.md) | Scaffolds new skills and agents compliant with `context-contract.schema.json` | `stable` |
 | [`dlq-incident-triage`](skills/dlq-incident-triage/SKILL.md) | Diagnoses Dead-Letter Queue incidents, isolates poison pills, and checks idempotency before redrive | `stable` |
 | [`adr-writer`](skills/adr-writer/SKILL.md) | Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps | `stable` |
+| [`contract-evolution-check`](skills/contract-evolution-check/SKILL.md) | Detects breaking vs. additive API/event schema changes before merge | `stable` |
+| [`observability-instrumentation`](skills/observability-instrumentation/SKILL.md) | Adds structured logs, `correlationId` propagation, and metrics without PII leaks | `stable` |
 
 ### Agents (`agents/*.md`)
 

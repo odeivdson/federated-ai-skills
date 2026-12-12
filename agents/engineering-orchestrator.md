@@ -41,9 +41,11 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 
 | User Intent | Recommended Pipeline | Checkpoint Gate |
 | :--- | :--- | :--- |
-| New feature / RFC / endpoint / event | `spec-to-plan` -> `contract-driven-implementation` -> `test-edge-cases` -> `pr-reviewer` | Pause for approval after `spec-to-plan` if `{{CTX_CONTRACTS_DIR}}` changes |
+| New feature / RFC / endpoint / event | `spec-to-plan` -> `contract-evolution-check` (if schema changes) -> `contract-driven-implementation` -> `test-edge-cases` -> `pr-reviewer` | Pause for approval after `spec-to-plan` if `{{CTX_CONTRACTS_DIR}}` changes |
 | Refactoring or modifying legacy code | `legacy-impact-map` -> `spec-to-plan` -> `contract-driven-implementation` -> `test-edge-cases` | Pause for approval after `legacy-impact-map` on `HIGH` blast radius |
 | Harden tests / bug reproduction | `test-edge-cases` | Run `{{CMD_TEST}}` and report observed pass/fail |
+| Add logging / tracing / metrics | `observability-instrumentation` -> `test-edge-cases` | Verify zero PII exposure and run `{{CMD_TEST}}` |
+| API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |
 | DLQ spike / poison-pill incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` |
