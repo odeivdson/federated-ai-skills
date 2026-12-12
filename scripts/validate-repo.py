@@ -114,12 +114,18 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
     return data, body
 
 
-def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expected_layer: str) -> tuple[list[str], dict[str, dict]]:
+def validate_artifacts(
+    official_keys: set[str],
+    valid_statuses: set[str],
+    expected_layer: str,
+    root: Path = ROOT,
+) -> tuple[list[str], dict[str, dict]]:
     errors: list[str] = []
     discovered: dict[str, dict] = {}
+    seen_names: dict[str, str] = {}
 
-    skill_files = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    agent_files = sorted((ROOT / "agents").glob("*.md"))
+    skill_files = sorted((root / "skills").glob("*/SKILL.md"))
+    agent_files = sorted((root / "agents").glob("*.md"))
     all_files = [(f, "skill") for f in skill_files] + [(f, "agent") for f in agent_files]
 
     if not all_files:
@@ -127,7 +133,7 @@ def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expect
         return errors, discovered
 
     for path, kind in all_files:
-        rel = path.relative_to(ROOT).as_posix()
+        rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8")
         try:
             fm, body = parse_frontmatter(text)
@@ -142,6 +148,10 @@ def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expect
         name = fm.get("name", "")
         if not KEBAB_RE.match(name):
             errors.append(f"{rel}: invalid name '{name}' (must be kebab-case).")
+        elif name in seen_names:
+            errors.append(f"{rel}: duplicate artifact name '{name}' (already defined in {seen_names[name]}).")
+        else:
+            seen_names[name] = rel
         if kind == "skill" and path.parent.name != name:
             errors.append(f"{rel}: folder '{path.parent.name}' does not match frontmatter name '{name}'.")
         if kind == "agent" and path.stem != name:
@@ -171,6 +181,8 @@ def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expect
                 errors.append(f"{rel}: unofficial required placeholder '{key}'.")
             if not item.get("description"):
                 errors.append(f"{rel}: required placeholder '{key}' missing description.")
+            if key in declared_keys:
+                errors.append(f"{rel}: duplicate placeholder key '{key}' in context_contract.")
             declared_keys.add(key)
 
         for item in cc.get("optional", []):
@@ -179,6 +191,8 @@ def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expect
                 errors.append(f"{rel}: unofficial optional placeholder '{key}'.")
             if not item.get("default"):
                 errors.append(f"{rel}: optional placeholder '{key}' missing default value.")
+            if key in declared_keys:
+                errors.append(f"{rel}: duplicate placeholder key '{key}' in context_contract.")
             declared_keys.add(key)
 
         used_keys = set(PLACEHOLDER_RE.findall(body))
@@ -200,12 +214,12 @@ def validate_artifacts(official_keys: set[str], valid_statuses: set[str], expect
     return errors, discovered
 
 
-def validate_catalog(discovered: dict[str, dict]) -> list[str]:
+def validate_catalog(discovered: dict[str, dict], catalog_path: Path = CATALOG_PATH) -> list[str]:
     errors: list[str] = []
-    if not CATALOG_PATH.is_file():
+    if not catalog_path.is_file():
         return ["catalog.json is missing."]
 
-    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     catalog_entries: dict[str, dict] = {}
 
     for section, kind in (("skills", "skill"), ("agents", "agent")):
@@ -229,15 +243,15 @@ def validate_catalog(discovered: dict[str, dict]) -> list[str]:
     return errors
 
 
-def validate_sanitization() -> list[str]:
+def validate_sanitization(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     extra_regex_raw = os.getenv("FORBIDDEN_TERMS_REGEX", "").strip()
     extra_re = re.compile(extra_regex_raw, re.IGNORECASE) if extra_regex_raw else None
 
-    for path in ROOT.rglob("*"):
+    for path in root.rglob("*"):
         if not path.is_file():
             continue
-        rel = path.relative_to(ROOT).as_posix()
+        rel = path.relative_to(root).as_posix()
         if rel.startswith(".git/") or rel == "scripts/validate-repo.py":
             continue
         if path.suffix.lower() not in TEXT_EXTENSIONS:
