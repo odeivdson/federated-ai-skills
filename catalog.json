@@ -39,6 +39,20 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Scaffolds new skills and agents compliant with the context-contract schema and placeholder taxonomy."
+    },
+    {
+      "name": "dlq-incident-triage",
+      "path": "skills/dlq-incident-triage/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Diagnoses Dead-Letter Queue incidents, isolates poison pills, and verifies consumer idempotency before redrive."
+    },
+    {
+      "name": "adr-writer",
+      "path": "skills/adr-writer/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps trade-offs."
     }
   ],
   "agents": [

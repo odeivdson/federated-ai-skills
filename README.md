@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—designed to compose natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace) without vendor lock-in or internal company context leakage.
+A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
 ---
 
@@ -28,6 +28,8 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`test-edge-cases`](skills/test-edge-cases/SKILL.md) | Generates unit and integration tests targeting failures, concurrency, idempotency, and boundaries | `stable` |
 | [`legacy-impact-map`](skills/legacy-impact-map/SKILL.md) | Maps dependencies, couplings, side effects, and regression risks before refactoring | `stable` |
 | [`skill-scaffolder`](skills/skill-scaffolder/SKILL.md) | Scaffolds new skills and agents compliant with `context-contract.schema.json` | `stable` |
+| [`dlq-incident-triage`](skills/dlq-incident-triage/SKILL.md) | Diagnoses Dead-Letter Queue incidents, isolates poison pills, and checks idempotency before redrive | `stable` |
+| [`adr-writer`](skills/adr-writer/SKILL.md) | Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -38,25 +40,42 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 
 ---
 
-## Quickstart: Integrating with `federated-ai-workspace`
+## Quickstart: Standalone or Federated
 
-1. **Attach `federated-ai-skills` to your workspace** (as a Git submodule, sibling directory, or synced folder):
+### Option A: Standalone (Single Repository — No Workspace Required)
+
+1. Copy [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) to `.ai/context.yaml` in your repository and verify required bindings:
+   ```bash
+   python3 scripts/check-context.py --context .ai/context.yaml
+   ```
+2. Export resolved instructions directly into your IDE format (`copilot`, `cursor`, or `antigravity`):
+   ```bash
+   python3 scripts/export-ide.py --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml
+   ```
+
+### Option B: Federated Multi-Repo (`federated-ai-workspace`)
+
+1. Attach `federated-ai-skills` to your workspace:
    ```bash
    git submodule add https://github.com/odeivdson/federated-ai-skills.git .ai/skills
    ```
-2. **Create your local context binding** at `.ai/workspace.context.yaml` using [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) as a starting point.
-3. **Reference the skills/agents** from your workspace `AGENTS.md`:
-   - Skills resolve `required` and `optional` placeholders automatically from `.ai/workspace.context.yaml` and `AGENTS.md`, listing assumed defaults at the start of every run.
+2. Create `.ai/workspace.context.yaml` from [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) and validate bindings:
+   ```bash
+   python3 .ai/skills/scripts/check-context.py --context .ai/workspace.context.yaml
+   ```
 
 ---
 
-## Local Validation
+## Local Validation & Golden Evals
 
-Validate frontmatter schemas, official placeholders, `catalog.json` consistency, and context-leak sanitization with zero external dependencies:
+Validate schemas, official placeholders, `catalog.json`, harness scripts, and context-leak sanitization:
 
 ```bash
+python3 -m unittest discover -s scripts -p "test_*.py" -v
 python3 scripts/validate-repo.py
 ```
+
+Behavioral regression scenarios for `pr-reviewer` and `dlq-incident-triage` live in [`examples/evals/`](examples/evals/README.md).
 
 ---
 
