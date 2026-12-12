@@ -1,0 +1,17 @@
+{
+  "name": "dev-context-mcps",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modular Node.js/TypeScript MCP servers connecting local AI agents to Jira, Observability, and Read-Only Databases.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w packages/shared && npm run build -w packages/mcp-jira && npm run build -w packages/mcp-observability && npm run build -w packages/mcp-data-readonly",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

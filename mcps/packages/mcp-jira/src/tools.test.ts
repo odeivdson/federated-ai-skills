@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription } from "./jira-client.js";
+import { extractChecklistItems, mergeTechnicalNotes } from "./tools.js";
+
+test("extractTextFromDescription handles plain text and ADF objects", () => {
+  assert.equal(extractTextFromDescription("  Plain story text  "), "Plain story text");
+
+  const adf = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "As a user" }] },
+      { type: "paragraph", content: [{ type: "text", text: "- Must enforce idempotency" }] },
+    ],
+  };
+  const extracted = extractTextFromDescription(adf);
+  assert.match(extracted, /As a user/);
+  assert.match(extracted, /Must enforce idempotency/);
+});
+
+test("extractChecklistItems extracts bullet, numbered, and checkbox criteria", () => {
+  const desc = [
+    "Context paragraph",
+    "- Validate Idempotency-Key header",
+    "1. Publish OrderCreated event",
+    "[x] Route poison pills to DLQ",
+  ].join("\n");
+
+  assert.deepEqual(extractChecklistItems(desc), [
+    "Validate Idempotency-Key header",
+    "Publish OrderCreated event",
+    "Route poison pills to DLQ",
+  ]);
+});
+
+test("mergeTechnicalNotes preserves business description and updates technical block", () => {
+  const initial = "Business rules:\n- Order amount > 0";
+  const firstMerge = mergeTechnicalNotes(initial, "Endpoint: POST /api/v1/orders");
+  assert.match(firstMerge, /Business rules:/);
+  assert.match(firstMerge, /Endpoint: POST \/api\/v1\/orders/);
+
+  const secondMerge = mergeTechnicalNotes(firstMerge, "Updated: Added Outbox CTE");
+  assert.match(secondMerge, /Business rules:/);
+  assert.doesNotMatch(secondMerge, /Endpoint: POST/);
+  assert.match(secondMerge, /Updated: Added Outbox CTE/);
+});
+
+test("buildCreateIssuePayload formats v2 and v3 descriptions", () => {
+  const v3 = buildCreateIssuePayload(
+    { projectKey: "PROJ", issueType: "Story", summary: "Add Outbox", description: "Details", parentKey: "PROJ-1" },
+    "3",
+  );
+  assert.equal((v3.fields as Record<string, unknown>).parent !== undefined, true);
+  assert.equal(typeof (v3.fields as Record<string, unknown>).description, "object");
+
+  const v2 = buildCreateIssuePayload(
+    { projectKey: "PROJ", issueType: "Test", summary: "Verify DLQ", description: "Given/When/Then" },
+    "2",
+  );
+  assert.equal((v2.fields as Record<string, unknown>).description, "Given/When/Then");
+});
+
+test("buildXrayExecutionPayload builds valid Xray execution JSON", () => {
+  const payload = buildXrayExecutionPayload("Sprint 12 E2E", "PROJ-50", [
+    { testKey: "PROJ-101", status: "PASS", comment: "Verified locally" },
+  ]);
+  assert.equal((payload.info as Record<string, unknown>).testPlanKey, "PROJ-50");
+  assert.equal((payload.tests as Array<Record<string, unknown>>)[0].status, "PASS");
+});

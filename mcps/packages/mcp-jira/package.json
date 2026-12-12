@@ -1,0 +1,17 @@
+{
+  "name": "@dev-context-mcps/mcp-jira",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "mcp-jira": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/tools.test.js"
+  },
+  "dependencies": {
+    "@dev-context-mcps/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  }
+}

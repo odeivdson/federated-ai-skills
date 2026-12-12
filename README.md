@@ -42,6 +42,24 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`context-curator`](agents/context-curator.md) | Extracts recurring architectural learnings into `{{CTX_INSTRUCTIONS_FILE}}` or ADRs without noise | `stable` |
 | [`engineering-orchestrator`](agents/engineering-orchestrator.md) | Routes tasks via `catalog.json` to the right skill pipeline with lazy loading and checkpoints | `stable` |
 
+### MCP Servers (`mcps/packages/*`)
+
+One `git clone` also includes modular **Node.js / TypeScript MCP servers** so local AI agents connect directly to your delivery & runtime tools:
+
+| MCP Server | Mode | Capabilities |
+| --- | --- | --- |
+| [`@dev-context-mcps/mcp-jira`](mcps/packages/mcp-jira/README.md) | Read + Gated Writes | Read Epics/Stories/Subtasks, validate branch-to-story alignment, CRUD issues, and **Xray** tests/executions |
+| [`@dev-context-mcps/mcp-observability`](mcps/packages/mcp-observability/README.md) | Read-Only | Query **Kibana/Elasticsearch** logs, **Grafana** dashboards/alerts, and **Dynatrace** problems/metrics |
+| [`@dev-context-mcps/mcp-data-readonly`](mcps/packages/mcp-data-readonly/README.md) | Read-Only | Schema sampling & bounded queries for **MongoDB** and **Sybase** (ODBC) |
+
+```bash
+# Build & test all bundled MCP servers
+cd mcps
+npm install
+npm run build
+npm test
+```
+
 ---
 
 ## Quickstart: Standalone or Federated

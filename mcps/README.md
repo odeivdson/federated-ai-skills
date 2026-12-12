@@ -1,0 +1,73 @@
+# dev-context-mcps
+
+![License](https://img.shields.io/badge/License-MIT-blue)
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6)
+![MCP](https://img.shields.io/badge/Protocol-MCP-blueviolet)
+
+Modular **Model Context Protocol (MCP)** servers in **Node.js / TypeScript** that connect local AI coding agents directly to **Jira**, **Observability** (Kibana, Grafana, Dynatrace), and **Read-Only Databases** (MongoDB, Sybase)—removing the developer as the manual copy-paste bottleneck.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    AI["Local AI Agent / IDE"] -->|"stdio MCP"| Jira["packages/mcp-jira (Phase 1 MVP)"]
+    AI -.->|"Phase 2"| Obs["packages/mcp-observability (Kibana, Grafana, Dynatrace)"]
+    AI -.->|"Phase 3"| Data["packages/mcp-data-readonly (MongoDB, Sybase)"]
+    Jira -->|"REST v2/v3 (Read + Gated Writes)"| JiraAPI["Jira Cloud / Server"]
+```
+
+## Packages
+
+| Package | Status | Purpose |
+| --- | --- | --- |
+| [`@dev-context-mcps/shared`](packages/shared) | Ready | Stderr-only structured logging, env helpers, MCP response formatters |
+| [`@dev-context-mcps/mcp-jira`](packages/mcp-jira/README.md) | **Phase 1 MVP** | Read Epics/Stories/Subtasks, validate branch-to-story alignment, gated technical note updates |
+| [`@dev-context-mcps/mcp-observability`](packages/mcp-observability/README.md) | **Phase 2 Ready** | Read-only log/metric/trace queries across Kibana/Elasticsearch, Grafana, and Dynatrace |
+| [`@dev-context-mcps/mcp-data-readonly`](packages/mcp-data-readonly/README.md) | **Phase 3 Ready** | Read-only schema sampling & bounded queries for MongoDB and Sybase |
+
+---
+
+## Quick Start (Phase 1: `mcp-jira`)
+
+```bash
+# 1. Install dependencies and build all workspaces
+npm install
+npm run build
+npm test
+
+# 2. Configure environment variables (copy .env.example)
+cp .env.example .env
+```
+
+### Registering `mcp-jira` in Your IDE / MCP Client
+
+```json
+{
+  "mcpServers": {
+    "jira": {
+      "command": "node",
+      "args": ["packages/mcp-jira/dist/index.js"],
+      "env": {
+        "JIRA_BASE_URL": "https://your-org.atlassian.net",
+        "JIRA_AUTH_MODE": "cloud",
+        "JIRA_EMAIL": "<your-jira-email>",
+        "JIRA_API_TOKEN": "${JIRA_API_TOKEN}",
+        "JIRA_ALLOW_WRITES": "false"
+      }
+    }
+  }
+}
+```
+
+> **Security Default:** `JIRA_ALLOW_WRITES=false` keeps `mcp-jira` read-only (write tools return a dry-run preview). Set `JIRA_ALLOW_WRITES=true` only when you want the agent to post comments or update technical notes.
+
+---
+
+## Roadmap
+
+- [x] **Phase 1:** Workspace foundation, ADRs, `@dev-context-mcps/shared`, and `@dev-context-mcps/mcp-jira`
+- [x] **Phase 2:** `@dev-context-mcps/mcp-observability` (Kibana / Elasticsearch, Grafana, Dynatrace read-only tools)
+- [x] **Phase 3:** `@dev-context-mcps/mcp-data-readonly` (MongoDB & Sybase read-only query/schema tools)

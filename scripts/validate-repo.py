@@ -252,7 +252,13 @@ def validate_sanitization(root: Path = ROOT) -> list[str]:
         if not path.is_file():
             continue
         rel = path.relative_to(root).as_posix()
-        if rel.startswith(".git/") or rel == "scripts/validate-repo.py":
+        if (
+            rel.startswith(".git/")
+            or rel == "scripts/validate-repo.py"
+            or "/node_modules/" in f"/{rel}"
+            or "/dist/" in f"/{rel}"
+            or rel.endswith("package-lock.json")
+        ):
             continue
         if path.suffix.lower() not in TEXT_EXTENSIONS:
             continue

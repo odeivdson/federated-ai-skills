@@ -1,0 +1,171 @@
+export interface LogEntrySummary {
+  timestamp: string;
+  level?: string;
+  service?: string;
+  correlationId?: string;
+  message: string;
+}
+
+export interface GrafanaDashboardSummary {
+  uid: string;
+  title: string;
+  url: string;
+  folderTitle?: string;
+}
+
+export interface DynatraceProblemSummary {
+  problemId: string;
+  displayId: string;
+  title: string;
+  status: string;
+  severityLevel: string;
+  impactLevel: string;
+  startTime: number;
+}
+
+export interface ObservabilityClient {
+  searchLogs(params: { index: string; query: string; lastMinutes: number; size: number }): Promise<LogEntrySummary[]>;
+  listGrafanaDashboards(query: string, limit: number): Promise<GrafanaDashboardSummary[]>;
+  getGrafanaAlerts(): Promise<unknown[]>;
+  getDynatraceProblems(from: string, status: string): Promise<DynatraceProblemSummary[]>;
+  queryDynatraceMetrics(metricSelector: string, from: string): Promise<unknown>;
+}
+
+export interface ObservabilityConfig {
+  esUrl?: string;
+  esApiKey?: string;
+  esUsername?: string;
+  esPassword?: string;
+  grafanaUrl?: string;
+  grafanaToken?: string;
+  dynatraceUrl?: string;
+  dynatraceToken?: string;
+  timeoutMs: number;
+}
+
+export function buildElasticsearchQuery(query: string, lastMinutes: number, size: number): Record<string, unknown> {
+  const cappedSize = Math.min(Math.max(size, 1), 50);
+  const cappedMinutes = Math.min(Math.max(lastMinutes, 1), 1440);
+  return {
+    size: cappedSize,
+    sort: [{ "@timestamp": { order: "desc" } }],
+    query: {
+      bool: {
+        must: [{ query_string: { query: query.trim() || "*" } }],
+        filter: [{ range: { "@timestamp": { gte: `now-${cappedMinutes}m` } } }],
+      },
+    },
+  };
+}
+
+export class HttpObservabilityClient implements ObservabilityClient {
+  constructor(private readonly config: ObservabilityConfig) {}
+
+  private async fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+    const resp = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(this.config.timeoutMs),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+    if (!resp.ok) {
+      const body = await resp.text().catch(() => "");
+      throw new Error(`HTTP ${resp.status} ${resp.statusText}: ${body.slice(0, 300)}`);
+    }
+    return (await resp.json()) as T;
+  }
+
+  async searchLogs(params: { index: string; query: string; lastMinutes: number; size: number }): Promise<LogEntrySummary[]> {
+    if (!this.config.esUrl) {
+      throw new Error("ES_URL is not configured.");
+    }
+    const headers: Record<string, string> = {};
+    if (this.config.esApiKey) {
+      headers.Authorization = `ApiKey ${this.config.esApiKey}`;
+    } else if (this.config.esUsername && this.config.esPassword) {
+      headers.Authorization = `Basic ${Buffer.from(`${this.config.esUsername}:${this.config.esPassword}`).toString("base64")}`;
+    }
+
+    const baseUrl = this.config.esUrl.replace(/\/+$/, "");
+    const payload = buildElasticsearchQuery(params.query, params.lastMinutes, params.size);
+    const data = await this.fetchJson<{ hits?: { hits?: Array<{ _source?: Record<string, unknown> }> } }>(
+      `${baseUrl}/${encodeURIComponent(params.index)}/_search`,
+      { method: "POST", headers, body: JSON.stringify(payload) },
+    );
+
+    return (data.hits?.hits ?? []).map((h) => {
+      const src = h._source ?? {};
+      return {
+        timestamp: String(src["@timestamp"] ?? src.timestamp ?? ""),
+        level: src.level ? String(src.level) : undefined,
+        service: src.service ? String(src.service) : undefined,
+        correlationId: src.correlationId ? String(src.correlationId) : undefined,
+        message: String(src.message ?? JSON.stringify(src).slice(0, 300)),
+      };
+    });
+  }
+
+  async listGrafanaDashboards(query: string, limit: number): Promise<GrafanaDashboardSummary[]> {
+    if (!this.config.grafanaUrl || !this.config.grafanaToken) {
+      throw new Error("GRAFANA_URL and GRAFANA_API_TOKEN are required.");
+    }
+    const baseUrl = this.config.grafanaUrl.replace(/\/+$/, "");
+    const qs = new URLSearchParams({ type: "dash-db", query, limit: String(Math.min(Math.max(limit, 1), 25)) });
+    const items = await this.fetchJson<Array<Record<string, unknown>>>(`${baseUrl}/api/search?${qs.toString()}`, {
+      headers: { Authorization: `Bearer ${this.config.grafanaToken}` },
+    });
+
+    return items.map((d) => ({
+      uid: String(d.uid ?? ""),
+      title: String(d.title ?? ""),
+      url: String(d.url ?? ""),
+      folderTitle: d.folderTitle ? String(d.folderTitle) : undefined,
+    }));
+  }
+
+  async getGrafanaAlerts(): Promise<unknown[]> {
+    if (!this.config.grafanaUrl || !this.config.grafanaToken) {
+      throw new Error("GRAFANA_URL and GRAFANA_API_TOKEN are required.");
+    }
+    const baseUrl = this.config.grafanaUrl.replace(/\/+$/, "");
+    return this.fetchJson<unknown[]>(`${baseUrl}/api/alertmanager/grafana/api/v2/alerts?active=true`, {
+      headers: { Authorization: `Bearer ${this.config.grafanaToken}` },
+    });
+  }
+
+  async getDynatraceProblems(from: string, status: string): Promise<DynatraceProblemSummary[]> {
+    if (!this.config.dynatraceUrl || !this.config.dynatraceToken) {
+      throw new Error("DYNATRACE_URL and DYNATRACE_API_TOKEN are required.");
+    }
+    const baseUrl = this.config.dynatraceUrl.replace(/\/+$/, "");
+    const qs = new URLSearchParams({ from, problemSelector: `status("${status}")`, pageSize: "25" });
+    const data = await this.fetchJson<{ problems?: Array<Record<string, unknown>> }>(
+      `${baseUrl}/api/v2/problems?${qs.toString()}`,
+      { headers: { Authorization: `Api-Token ${this.config.dynatraceToken}` } },
+    );
+
+    return (data.problems ?? []).map((p) => ({
+      problemId: String(p.problemId ?? ""),
+      displayId: String(p.displayId ?? ""),
+      title: String(p.title ?? ""),
+      status: String(p.status ?? ""),
+      severityLevel: String(p.severityLevel ?? ""),
+      impactLevel: String(p.impactLevel ?? ""),
+      startTime: Number(p.startTime ?? 0),
+    }));
+  }
+
+  async queryDynatraceMetrics(metricSelector: string, from: string): Promise<unknown> {
+    if (!this.config.dynatraceUrl || !this.config.dynatraceToken) {
+      throw new Error("DYNATRACE_URL and DYNATRACE_API_TOKEN are required.");
+    }
+    const baseUrl = this.config.dynatraceUrl.replace(/\/+$/, "");
+    const qs = new URLSearchParams({ metricSelector, from });
+    return this.fetchJson<unknown>(`${baseUrl}/api/v2/metrics/query?${qs.toString()}`, {
+      headers: { Authorization: `Api-Token ${this.config.dynatraceToken}` },
+    });
+  }
+}

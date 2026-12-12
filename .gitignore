@@ -4,6 +4,13 @@ __pycache__/
 .pytest_cache/
 .venv/
 
+# Node.js MCPs
+mcps/node_modules/
+mcps/**/node_modules/
+mcps/**/dist/
+mcps/**/*.tsbuildinfo
+mcps/.env
+
 # Local environment
 .env
 .env.local
