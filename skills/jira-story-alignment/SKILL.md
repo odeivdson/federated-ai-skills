@@ -34,11 +34,14 @@ Validate that a feature branch or Pull Request in `{{PROJECT_NAME}}` strictly sa
 
 ## Execution Steps
 
-1. **Load Story & Xray Context:**
+1. **Initialize & Verify `mcp-jira`:**
+   - Check if `jira_*` and `xray_*` MCP tools are available in the session.
+   - If `mcps/packages/mcp-jira/dist/index.js` is not built, run `node mcps/scripts/ensure-ready.mjs`. If the MCP server is not yet registered in the IDE, point the user to `mcps/mcp-config.example.json` (or fall back to user-provided story text if offline).
+2. **Load Story & Xray Context:**
    - Extract the issue key from the branch name or user prompt and read the issue (`jira_get_issue`), its parent Epic (`jira_get_epic_tree`), and linked Xray tests (`xray_get_tests_for_story`).
-2. **Validate Alignment (`jira_validate_branch_alignment`):**
+3. **Validate Alignment (`jira_validate_branch_alignment`):**
    - Compare every extracted acceptance criterion against the `git diff` (e.g., `OrderProcessing` or `InventoryReservation` changes).
    - Flag **CRITICAL** gaps if any criterion is unimplemented, tests are missing, or unrelated changes introduce scope drift—and output `REQUEST_CHANGES` per `{{POL_PR_CHECKLIST}}`.
-3. **Sync Technical Notes & Xray (Only When Aligned & Approved):**
+4. **Sync Technical Notes & Xray (Only When Aligned & Approved):**
    - Run `{{CMD_TEST}}` and report observed results.
    - Use gated write tools (`jira_update_technical_notes`, `xray_create_test`, `xray_create_test_execution`) only when writes are enabled and aligned with the story.

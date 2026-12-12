@@ -38,12 +38,16 @@ Systematically diagnose Dead-Letter Queue (DLQ) incidents, isolate root causes, 
 
 ## Execution Steps
 
-1. **Classify the Failure:**
-   - Inspect sample DLQ payloads against `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` or `NotificationDispatch` schema) and search `{{POL_OBSERVABILITY}}` logs by `correlationId` / `messageId`.
+1. **Initialize & Check Observability/Data MCPs (Optional):**
+   - If `obs_*` (`mcp-observability`) or `mongo_*`/`sybase_*` (`mcp-data-readonly`) tools are needed and `dist/index.js` is missing, run `node mcps/scripts/ensure-ready.mjs` (or guide registration via `mcps/mcp-config.example.json`). If running offline, inspect provided payloads and logs directly.
+2. **Classify the Failure:**
+   - Inspect sample DLQ payloads against `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` or `NotificationDispatch` schema).
+   - When `mcp-observability` is active, query `obs_search_logs` by `correlationId`/`messageId`, `obs_get_dynatrace_problems`, and `obs_get_grafana_alerts` per `{{POL_OBSERVABILITY}}`.
    - Separate **Poison Pills** (malformed JSON, schema mismatch, permanent domain rejection) from **Transient Outages** (downstream timeout, DB lock, `503`).
-2. **Verify Idempotency Before Redrive:**
+3. **Verify Idempotency Before Redrive:**
    - Audit the consumer in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`) for `message_id` / `event_id` deduplication and conditional state transitions (`WHERE status = 'PENDING'`) per `{{CTX_DOMAIN_RULES}}`.
+   - When `mcp-data-readonly` is active, verify processed-message records safely via `mongo_find_readonly` or `sybase_query_readonly` before recommending redrive.
    - Block redrive until idempotency is confirmed or patched to prevent duplicate side effects.
-3. **Remediate & Verify:**
+4. **Remediate & Verify:**
    - Add a regression test reproducing the failed payload via `{{CMD_TEST}}`.
    - Document a safe, batched DLQ redrive plan with monitoring thresholds.

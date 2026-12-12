@@ -42,7 +42,7 @@ Map dependencies, couplings, side effects, and regression risks before modifying
 1. **Trace Entrypoints & Call Graph:**
    - Locate all callers, HTTP routes, message consumers, and scheduled jobs touching the target symbol/module in `{{PROJECT_NAME}}`.
 2. **Map Side Effects & Couplings:**
-   - Database tables, transactions, and locks (`{{PROJECT_ARCH_PATTERN}}`).
+   - Database tables, transactions, and locks (`{{PROJECT_ARCH_PATTERN}}`); when `mcp-data-readonly` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), inspect live schemas via `mongo_sample_schema` or `sybase_describe_table`.
    - Outbound events/queues in `{{CTX_CONTRACTS_DIR}}` and synchronous downstream calls (e.g., `CatalogSearch`, `OrderProcessing`).
    - Prior constraints recorded in `{{CTX_ADR_DIR}}` and telemetry hooks (`{{POL_OBSERVABILITY}}`).
 3. **Produce Risk Matrix:**

@@ -33,12 +33,11 @@ flowchart LR
 ## Quick Start (Phase 1: `mcp-jira`)
 
 ```bash
-# 1. Install dependencies and build all workspaces
-npm install
-npm run build
+# 1. Auto-install & build if dist/ is missing (or run npm install && npm run build)
+node scripts/ensure-ready.mjs
 npm test
 
-# 2. Configure environment variables (copy .env.example)
+# 2. Configure environment variables (copy .env.example) and register mcp-config.example.json in your IDE
 cp .env.example .env
 ```
 

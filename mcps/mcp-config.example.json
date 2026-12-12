@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "mcp-jira": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-jira/dist/index.js"],
+      "env": {
+        "JIRA_BASE_URL": "https://your-org.atlassian.net",
+        "JIRA_AUTH_MODE": "cloud",
+        "JIRA_EMAIL": "${JIRA_EMAIL}",
+        "JIRA_API_TOKEN": "${JIRA_API_TOKEN}",
+        "JIRA_ALLOW_WRITES": "false",
+        "XRAY_CLOUD_BASE_URL": "https://xray.cloud.getxray.app",
+        "XRAY_CLIENT_ID": "${XRAY_CLIENT_ID}",
+        "XRAY_CLIENT_SECRET": "${XRAY_CLIENT_SECRET}"
+      }
+    },
+    "mcp-observability": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-observability/dist/index.js"],
+      "env": {
+        "ES_URL": "${ES_URL}",
+        "ES_API_KEY": "${ES_API_KEY}",
+        "ES_DEFAULT_INDEX": "logs-*",
+        "GRAFANA_URL": "${GRAFANA_URL}",
+        "GRAFANA_API_TOKEN": "${GRAFANA_API_TOKEN}",
+        "DYNATRACE_URL": "${DYNATRACE_URL}",
+        "DYNATRACE_API_TOKEN": "${DYNATRACE_API_TOKEN}"
+      }
+    },
+    "mcp-data-readonly": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-data-readonly/dist/index.js"],
+      "env": {
+        "MONGODB_URI": "${MONGODB_URI}",
+        "MONGODB_DB": "${MONGODB_DB}",
+        "SYBASE_CONNECTION_STRING": "${SYBASE_CONNECTION_STRING}"
+      }
+    }
+  }
+}

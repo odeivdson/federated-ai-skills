@@ -53,12 +53,14 @@ One `git clone` also includes modular **Node.js / TypeScript MCP servers** so lo
 | [`@dev-context-mcps/mcp-data-readonly`](mcps/packages/mcp-data-readonly/README.md) | Read-Only | Schema sampling & bounded queries for **MongoDB** and **Sybase** (ODBC) |
 
 ```bash
-# Build & test all bundled MCP servers
+# Build & test all bundled MCP servers (or run `node mcps/scripts/ensure-ready.mjs` from repo root)
 cd mcps
 npm install
 npm run build
 npm test
 ```
+
+Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your IDE MCP configuration to register all three servers. Skills and agents automatically check MCP readiness (`node mcps/scripts/ensure-ready.mjs`) when external tools are needed.
 
 ---
 

@@ -55,5 +55,9 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 ## Execution Rules
 
 1. **Lazy Skill Loading:** Never preload all skills into context; read only the `SKILL.md` or `agents/*.md` needed for the current step.
-2. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
-3. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.
+2. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase):
+   - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`) are already active in the session.
+   - If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.
+   - If the IDE has not yet registered the server, instruct the user to register `mcps/mcp-config.example.json` (with their `.env` credentials) and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
+3. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
+4. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.

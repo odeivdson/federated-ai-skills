@@ -37,6 +37,7 @@ Add structured logging, `correlationId` propagation, and metrics/tracing hooks t
 ## Execution Steps
 
 1. **Structured Logging (`{{POL_OBSERVABILITY}}`):**
+   - If `mcp-observability` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), check `obs_list_grafana_dashboards` and `obs_search_logs` to align with existing log fields and dashboard queries.
    - Emit structured JSON/key-value logs with `correlationId`, `errorCode`, and entity identifiers (e.g., `orderId` in `OrderProcessing` or `NotificationDispatch`).
    - Enforce `{{POL_SECURITY_CHECKLIST}}`—redact tokens, passwords, and PII.
 2. **Trace & Correlation Propagation:**

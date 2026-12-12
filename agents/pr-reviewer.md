@@ -47,8 +47,9 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 Evaluate the diff strictly with exact `file:line` citations:
 
-1. **Contracts & Coupling (`{{CTX_CONTRACTS_DIR}}`, `{{PROJECT_ARCH_PATTERN}}`):**
+1. **Contracts, Story Alignment & Coupling (`{{CTX_CONTRACTS_DIR}}`, `{{PROJECT_ARCH_PATTERN}}`):**
    - Check for breaking schema changes (e.g., `OrderProcessing` or `NotificationDispatch` payloads) without versioning or consumer impact notes.
+   - If a Jira key is present on the branch/PR and `mcp-jira` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), run `jira_validate_branch_alignment` and `xray_get_tests_for_story` to reject scope drift or missing acceptance criteria.
 2. **Security (`{{POL_SECURITY_CHECKLIST}}`):**
    - Flag hardcoded credentials, wildcard IAM (`*`), missing input validation, or PII exposure.
 3. **Resilience & Reliability:**
