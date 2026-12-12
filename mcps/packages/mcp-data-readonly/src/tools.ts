@@ -35,7 +35,7 @@ export function registerDataTools(server: McpServer, client: DataClient): void {
     "Run a bounded read-only MongoDB find() query (max 25 documents, blocks $where/$function).",
     {
       collection: z.string().min(1),
-      filter: z.record(z.unknown()).default({}),
+      filter: z.record(z.string(), z.unknown()).default({}),
       limit: z.number().int().min(1).max(25).default(10),
     },
     async ({ collection, filter, limit }) => {
