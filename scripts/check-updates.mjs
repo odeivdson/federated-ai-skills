@@ -156,25 +156,12 @@ export function syncGitCacheAndInstall({
   }
 
   const installerPath = join(cacheDir, "scripts", "install-global.mjs");
-  const installRes = spawnSync(process.execPath, [installerPath, "--home", homeDir], {
+  const installerArgs = [installerPath, "--home", homeDir, ...(buildMcps ? ["--build-mcps"] : [])];
+  const installRes = spawnSync(process.execPath, installerArgs, {
     stdio: "inherit",
   });
   if (installRes.status !== 0) {
     throw new Error(`Global installer failed with exit code ${installRes.status}`);
-  }
-
-  if (buildMcps) {
-    const mcpsDir = join(cacheDir, "mcps");
-    const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
-    const installArgs = existsSync(join(mcpsDir, "package-lock.json")) ? ["ci"] : ["install"];
-    const npmInstall = spawnSync(npmCmd, installArgs, { cwd: mcpsDir, stdio: "inherit" });
-    if (npmInstall.status !== 0) {
-      throw new Error(`npm ${installArgs[0]} failed with exit code ${npmInstall.status}`);
-    }
-    const npmBuild = spawnSync(npmCmd, ["run", "build"], { cwd: mcpsDir, stdio: "inherit" });
-    if (npmBuild.status !== 0) {
-      throw new Error(`npm run build failed with exit code ${npmBuild.status}`);
-    }
   }
 
   return cacheDir;

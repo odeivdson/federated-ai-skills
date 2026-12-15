@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { discoverInstalledTools, installForTool } from "./install-global.mjs";
+import { discoverInstalledTools, installForTool, installMcps } from "./install-global.mjs";
 
 describe("install-global", () => {
   it("discovers installed AI tools in home directory and includes universal", () => {
@@ -81,6 +81,22 @@ describe("install-global", () => {
       installForTool("copilot", fakeHome);
       assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
       assert.equal(existsSync(join(fakeHome, ".copilot", "skills", "test-edge-cases", "SKILL.md")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("installs bundled MCP servers into ~/.agents/mcps and writes resolved mcp-config.json", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-mcps-"));
+    try {
+      const res = installMcps(fakeHome);
+      assert.equal(res.copied, true);
+      assert.equal(existsSync(join(fakeHome, ".agents", "mcps", "package.json")), true);
+      assert.equal(existsSync(join(fakeHome, ".agents", "mcps", "packages", "mcp-jira", "package.json")), true);
+      const cfgPath = join(fakeHome, ".agents", "mcp-config.json");
+      assert.equal(existsSync(cfgPath), true);
+      const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
+      assert.match(cfg.mcpServers["mcp-jira"].args[0], /\/\.agents\/mcps\/packages\/mcp-jira\/dist\/index\.js$/);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }

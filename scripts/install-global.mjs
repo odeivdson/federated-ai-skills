@@ -12,10 +12,10 @@
  * - codex       (~/.codex)
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
 import { resolveBody } from "./export-ide.mjs";
@@ -379,6 +379,58 @@ export function installForTool(
   };
 }
 
+export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, buildMcps = false } = {}) {
+  const srcMcpsDir = resolve(root, "mcps");
+  const destMcpsDir = join(homeDir, ".agents", "mcps");
+  const configPath = join(homeDir, ".agents", "mcp-config.json");
+
+  if (!existsSync(srcMcpsDir)) {
+    return { targetDir: destMcpsDir, configPath: null, copied: false };
+  }
+
+  if (!dryRun) {
+    mkdirSync(destMcpsDir, { recursive: true });
+    cpSync(srcMcpsDir, destMcpsDir, {
+      recursive: true,
+      force: true,
+      filter: (src) => {
+        const normalized = src.replaceAll("/", sep);
+        return !normalized.includes(`${sep}node_modules`) && !normalized.endsWith(`${sep}.env`);
+      },
+    });
+
+    const exampleCfgPath = resolve(srcMcpsDir, "mcp-config.example.json");
+    if (existsSync(exampleCfgPath)) {
+      const cfg = JSON.parse(readFileSync(exampleCfgPath, "utf8"));
+      for (const server of Object.values(cfg.mcpServers ?? {})) {
+        server.args = (server.args ?? []).map((arg) =>
+          arg.startsWith("mcps/") ? join(homeDir, ".agents", arg).replaceAll("\\", "/") : arg,
+        );
+      }
+      writeFileSync(configPath, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    }
+
+    if (buildMcps) {
+      const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+      const installArgs = existsSync(join(destMcpsDir, "package-lock.json")) ? ["ci"] : ["install"];
+      const npmInstall = spawnSync(npmCmd, installArgs, { cwd: destMcpsDir, stdio: "inherit" });
+      if (npmInstall.status !== 0) {
+        throw new Error(`MCP npm ${installArgs[0]} failed with exit code ${npmInstall.status}`);
+      }
+      const npmBuild = spawnSync(npmCmd, ["run", "build"], { cwd: destMcpsDir, stdio: "inherit" });
+      if (npmBuild.status !== 0) {
+        throw new Error(`MCP npm run build failed with exit code ${npmBuild.status}`);
+      }
+    }
+  }
+
+  return {
+    targetDir: destMcpsDir,
+    configPath: existsSync(resolve(srcMcpsDir, "mcp-config.example.json")) ? configPath : null,
+    copied: true,
+  };
+}
+
 function printUsage() {
   console.log(
     [
@@ -391,6 +443,8 @@ function printUsage() {
       "  --context <yaml>      Optional context YAML file to pre-resolve placeholders",
       "  --home <dir>          Override home directory (defaults to os.homedir())",
       "  --no-clean            Keep previously installed managed files not in current catalog",
+      "  --no-mcps             Skip copying mcps/ into ~/.agents/mcps",
+      "  --build-mcps          Run npm ci/install && npm run build inside ~/.agents/mcps",
       "  -h, --help            Show this help",
     ].join("\n"),
   );
@@ -411,6 +465,8 @@ function main() {
   const dryRun = args.includes("--dry-run");
   const listOnly = args.includes("--list");
   const clean = !args.includes("--no-clean");
+  const skipMcps = args.includes("--no-mcps");
+  const buildMcps = args.includes("--build-mcps");
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
   const targetsArg = getArg("--targets");
   const ctxFile = getArg("--context");
@@ -454,6 +510,14 @@ function main() {
     const res = installForTool(toolId, homeDir, { root: ROOT, contextValues, dryRun, clean });
     const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
     console.log(`${modeLabel} ${res.written.length} file(s) for '${res.toolId}' into ${res.targetDir} (removed stale: ${res.removed.length}).`);
+  }
+
+  if (!skipMcps) {
+    const mcpRes = installMcps(homeDir, { root: ROOT, dryRun, buildMcps });
+    if (mcpRes.copied) {
+      const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
+      console.log(`${modeLabel} bundled MCP servers into ${mcpRes.targetDir}${mcpRes.configPath ? ` (config: ${mcpRes.configPath})` : ""}.`);
+    }
   }
 
   return 0;
