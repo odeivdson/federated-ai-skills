@@ -68,35 +68,11 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your ID
 
 ---
 
-## Quickstart: Standalone or Federated
+## Quickstart: Global (`~`) or Per-Repository
 
-### Option A: Standalone (Single Repository — No Workspace Required)
+### Option A: Global User-Home Installation (`~`) — Recommended
 
-1. Copy [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) to `.ai/context.yaml` in your repository and verify required bindings:
-   ```bash
-   node scripts/check-context.mjs --context .ai/context.yaml
-   ```
-2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
-   ```bash
-   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --strict
-   ```
-
-Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
-
-### Option B: Federated Multi-Repo (`federated-ai-workspace`)
-
-1. Attach `federated-ai-skills` to your workspace:
-   ```bash
-   git submodule add https://github.com/odeivdson/federated-ai-skills.git .ai/skills
-   ```
-2. Create `.ai/workspace.context.yaml` from [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) and validate bindings:
-   ```bash
-   node .ai/skills/scripts/check-context.mjs --context .ai/workspace.context.yaml
-   ```
-
-### Option C: Global User-Home Installation (`~`)
-
-Install skills, agents, and bundled MCP servers globally into your home directory (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and `~/.agents`):
+Install skills, agents, and bundled MCP servers globally into your home directory (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and `~/.agents`) so every repository or `federated-ai-workspace` can use them without submodules:
 
 ```bash
 # 1. Full one-command installation (all supported IDEs + copy & build MCPs into ~/.agents/mcps)
@@ -115,6 +91,19 @@ node ~/.agents/mcps/scripts/doctor.mjs
 # 3. Check git for newer versions and update ~ (including MCP rebuild)
 node ~/.agents/federated-update.mjs --apply --build-mcps
 ```
+
+### Option B: Per-Repository / Workspace Export
+
+1. Copy [`examples/federated-workspace/workspace.context.example.yaml`](examples/federated-workspace/workspace.context.example.yaml) to `.ai/context.yaml` (or `.ai/workspace.context.yaml`) in your repository and verify required bindings:
+   ```bash
+   node scripts/check-context.mjs --context .ai/context.yaml
+   ```
+2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
+   ```bash
+   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --strict
+   ```
+
+Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
 
 ---
 
