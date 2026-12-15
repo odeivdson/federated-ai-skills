@@ -457,6 +457,7 @@ function printUsage() {
       "  --dry-run             Discover tools and preview changes without writing",
       "  --list                Only list discovered tools and exit",
       "  --targets <a,b>       Comma-separated tool IDs (antigravity,universal,copilot,claude,cursor,codex)",
+      "  --all                 Install for all supported tools + copy & build bundled MCPs",
       "  --context <yaml>      Optional context YAML file to pre-resolve placeholders",
       "  --home <dir>          Override home directory (defaults to os.homedir())",
       "  --no-clean            Keep previously installed managed files not in current catalog",
@@ -483,8 +484,9 @@ function main() {
   const dryRun = args.includes("--dry-run");
   const listOnly = args.includes("--list");
   const clean = !args.includes("--no-clean");
+  const installAll = args.includes("--all");
   const skipMcps = args.includes("--no-mcps");
-  const buildMcps = args.includes("--build-mcps");
+  const buildMcps = args.includes("--build-mcps") || (installAll && !skipMcps);
   const printMcp = args.includes("--print-mcp");
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
   const targetsArg = getArg("--targets");
@@ -501,12 +503,15 @@ function main() {
   }
 
   const discovered = discoverInstalledTools(homeDir);
+  const allTargetIds = [...TOOL_DEFINITIONS.map((d) => d.id), "universal"];
   const targetIds = targetsArg
     ? targetsArg
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean)
-    : discovered.map((d) => d.id);
+    : installAll
+      ? allTargetIds
+      : discovered.map((d) => d.id);
 
   console.log(`Home directory: ${homeDir}`);
   if (discovered.length === 0) {
