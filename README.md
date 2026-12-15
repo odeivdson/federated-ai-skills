@@ -76,9 +76,9 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your ID
    ```bash
    node scripts/check-context.mjs --context .ai/context.yaml
    ```
-2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, or `antigravity`):
+2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
    ```bash
-   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp
+   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --strict
    ```
 
 Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
@@ -96,17 +96,24 @@ Standardized Jira, Xray, PR, and Code Review templates are available in [`templa
 
 ### Option C: Global User-Home Installation (`~`)
 
-Auto-discover installed AI coding tools on your machine (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and the universal `~/.agents` directory) and install all skills and orchestrator agents cleanly:
+Install skills, agents, and bundled MCP servers globally into your home directory (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and `~/.agents`):
 
 ```bash
-# Preview discovered tools and planned writes
+# 1. Full one-command installation (all supported IDEs + copy & build MCPs into ~/.agents/mcps)
+node scripts/install-global.mjs --all
+
+# Or preview discovered tools first
 node scripts/install-global.mjs --dry-run
 
-# Clean install into all discovered tools
-node scripts/install-global.mjs
+# Or install only specific IDEs (creates missing IDE folders automatically) + build MCPs
+node scripts/install-global.mjs --targets copilot,claude --build-mcps
 
-# Check git for newer versions of skills, agents, or MCPs (and offer to update ~)
-node ~/.agents/federated-update.mjs
+# 2. Configure MCP credentials and verify connectivity
+#    Generated MCP config with resolved paths: ~/.agents/mcp-config.json (use --print-mcp to print)
+node ~/.agents/mcps/scripts/doctor.mjs
+
+# 3. Check git for newer versions and update ~ (including MCP rebuild)
+node ~/.agents/federated-update.mjs --apply --build-mcps
 ```
 
 ---
