@@ -411,15 +411,17 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
     }
 
     if (buildMcps) {
-      const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+      const useShell = process.platform === "win32";
       const installArgs = existsSync(join(destMcpsDir, "package-lock.json")) ? ["ci"] : ["install"];
-      const npmInstall = spawnSync(npmCmd, installArgs, { cwd: destMcpsDir, stdio: "inherit" });
+      const npmInstall = spawnSync("npm", installArgs, { cwd: destMcpsDir, stdio: "inherit", shell: useShell });
       if (npmInstall.status !== 0) {
-        throw new Error(`MCP npm ${installArgs[0]} failed with exit code ${npmInstall.status}`);
+        const detail = npmInstall.error ? ` (${npmInstall.error.message})` : "";
+        throw new Error(`MCP npm ${installArgs[0]} failed with exit code ${npmInstall.status}${detail}`);
       }
-      const npmBuild = spawnSync(npmCmd, ["run", "build"], { cwd: destMcpsDir, stdio: "inherit" });
+      const npmBuild = spawnSync("npm", ["run", "build"], { cwd: destMcpsDir, stdio: "inherit", shell: useShell });
       if (npmBuild.status !== 0) {
-        throw new Error(`MCP npm run build failed with exit code ${npmBuild.status}`);
+        const detail = npmBuild.error ? ` (${npmBuild.error.message})` : "";
+        throw new Error(`MCP npm run build failed with exit code ${npmBuild.status}${detail}`);
       }
     }
   }
