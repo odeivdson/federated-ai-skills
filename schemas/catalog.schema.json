@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://federated-ai-skills.dev/schemas/catalog.schema.json",
+  "title": "Federated AI Skills Catalog",
+  "description": "Validates catalog.json structure for skills, agents, and bundled MCP servers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogVersion", "skills", "agents", "mcps"],
+  "properties": {
+    "catalogVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "skills": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifactEntry" }
+    },
+    "agents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifactEntry" }
+    },
+    "mcps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifactEntry" }
+    }
+  },
+  "$defs": {
+    "artifactEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "path", "version", "status", "summary"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "status": { "type": "string", "enum": ["draft", "stable", "deprecated"] },
+        "summary": { "type": "string", "minLength": 5 }
+      }
+    }
+  }
+}

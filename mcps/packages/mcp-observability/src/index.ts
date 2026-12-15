@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { loadDotEnvIfPresent, logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalInt, registerGracefulShutdown } from "@dev-context-mcps/shared";
 import { HttpObservabilityClient } from "./clients.js";
 import { registerObservabilityTools } from "./tools.js";
 
@@ -29,6 +29,7 @@ async function main(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  registerGracefulShutdown("mcp-observability", () => server.close());
   logInfo("mcp-observability", "Observability MCP server connected over stdio", {
     hasElasticsearch: Boolean(process.env.ES_URL),
     hasGrafana: Boolean(process.env.GRAFANA_URL),

@@ -25,6 +25,10 @@ jobs:
         run: node scripts/check-context.mjs
       - name: Smoke test IDE exporter
         run: node scripts/export-ide.mjs --target copilot --out-dir /tmp/export-smoke --include-mcp --include-templates
+      - name: Smoke test global installer and updater CLI
+        run: |
+          node scripts/install-global.mjs --dry-run --targets codex,antigravity
+          node scripts/check-updates.mjs --help
 
   build-and-test-mcps:
     name: Build & Test MCP Servers (Node 22)
@@ -38,7 +42,9 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run build
+      - run: npx tsc --noEmit -p packages/shared/tsconfig.json
       - run: npm test
       - run: npm run smoke
       - run: npm run doctor

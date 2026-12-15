@@ -10,14 +10,26 @@ import { findSkillAndAgentFiles, parseFrontmatter, ROOT, stripQuotes } from "./v
 
 export function parseContextYaml(path) {
   const values = {};
-  for (const raw of readFileSync(path, "utf8").split(/\r?\n/)) {
+  const lines = readFileSync(path, "utf8").split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const stripped = raw.trim();
-    if (!stripped || stripped.startsWith("#") || !stripped.includes(":")) continue;
+    if (!stripped || stripped.startsWith("#")) continue;
+    if (stripped.startsWith("- ")) {
+      throw new Error(`Unsupported YAML list syntax in context file ${path}:${i + 1}`);
+    }
+    if (!stripped.includes(":")) {
+      throw new Error(`Invalid YAML line in context file ${path}:${i + 1}: ${raw}`);
+    }
     const colonIdx = stripped.indexOf(":");
     const key = stripped.slice(0, colonIdx).trim();
-    const val = stripped.slice(colonIdx + 1).trim();
+    const rawVal = stripped.slice(colonIdx + 1).trim();
+    if (rawVal === "|" || rawVal === ">" || rawVal === "|-" || rawVal === ">-") {
+      throw new Error(`Unsupported multi-line YAML syntax ('${rawVal}') in context file ${path}:${i + 1}`);
+    }
+    const val = stripQuotes(rawVal);
     if (!val) continue;
-    values[key] = stripQuotes(val);
+    values[key] = val;
   }
   return values;
 }

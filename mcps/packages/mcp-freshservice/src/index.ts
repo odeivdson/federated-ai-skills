@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { loadDotEnvIfPresent, logError, logInfo, optionalBool, optionalInt, requireEnv } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalBool, optionalInt, registerGracefulShutdown, requireEnv } from "@dev-context-mcps/shared";
 import { HttpFreshserviceClient } from "./freshservice-client.js";
 import { registerFreshserviceTools } from "./tools.js";
 
@@ -19,6 +19,7 @@ async function main(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  registerGracefulShutdown("mcp-freshservice", () => server.close());
   logInfo("mcp-freshservice", "Server running on stdio", { allowWrites });
 }
 

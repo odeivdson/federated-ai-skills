@@ -1,10 +1,22 @@
 import { MongoClient } from "mongodb";
-import { assertReadOnlySql, assertSafeIdentifier, assertSafeMongoFilter, inferDocumentSchema } from "./guards.js";
+import {
+  assertReadOnlySql,
+  assertSafeIdentifier,
+  assertSafeMongoFilter,
+  assertSafeMongoProjection,
+  inferDocumentSchema,
+  maskSensitiveFields,
+} from "./guards.js";
 
 export interface DataClient {
   listMongoCollections(): Promise<string[]>;
   sampleMongoSchema(collection: string, sampleSize: number): Promise<Record<string, string[]>>;
-  findMongoReadonly(collection: string, filter: Record<string, unknown>, limit: number): Promise<unknown[]>;
+  findMongoReadonly(
+    collection: string,
+    filter: Record<string, unknown>,
+    limit: number,
+    projection?: Record<string, unknown>,
+  ): Promise<unknown[]>;
   listSybaseTables(): Promise<unknown[]>;
   describeSybaseTable(tableName: string): Promise<unknown[]>;
   querySybaseReadonly(sql: string, maxRows: number): Promise<unknown[]>;
@@ -34,11 +46,12 @@ export class LiveDataClient implements DataClient {
       throw new Error("MONGODB_URI and MONGODB_DB are required.");
     }
     if (!this.mongoClient) {
-      this.mongoClient = new MongoClient(this.config.mongoUri, {
+      const client = new MongoClient(this.config.mongoUri, {
         serverSelectionTimeoutMS: this.config.timeoutMs,
         socketTimeoutMS: this.config.timeoutMs,
       });
-      await this.mongoClient.connect();
+      await client.connect();
+      this.mongoClient = client;
     }
     return this.mongoClient.db(this.config.mongoDb);
   }
@@ -61,16 +74,35 @@ export class LiveDataClient implements DataClient {
     return inferDocumentSchema(docs as Array<Record<string, unknown>>);
   }
 
-  async findMongoReadonly(collection: string, filter: Record<string, unknown>, limit: number): Promise<unknown[]> {
+  async findMongoReadonly(
+    collection: string,
+    filter: Record<string, unknown>,
+    limit: number,
+    projection?: Record<string, unknown>,
+  ): Promise<unknown[]> {
     const safeCol = assertSafeIdentifier(collection);
     assertSafeMongoFilter(filter);
+    const safeProjection = assertSafeMongoProjection(projection);
     const db = await this.getMongoDb();
     const capped = Math.min(Math.max(limit, 1), 25);
-    return db
+    const docs = await db
       .collection(safeCol)
-      .find(filter, { maxTimeMS: this.config.timeoutMs })
+      .find(filter, { maxTimeMS: this.config.timeoutMs, ...(safeProjection ? { projection: safeProjection } : {}) })
       .limit(capped)
       .toArray();
+    return maskSensitiveFields(docs);
+  }
+
+  private async withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${this.config.timeoutMs}ms`)), this.config.timeoutMs);
+    });
+    try {
+      return await Promise.race([promise, timeoutPromise]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private async runSybaseSql(sql: string, maxRows: number): Promise<unknown[]> {
@@ -78,6 +110,7 @@ export class LiveDataClient implements DataClient {
       throw new Error("SYBASE_CONNECTION_STRING is not configured.");
     }
     const safeSql = assertReadOnlySql(sql);
+    const capped = Math.min(Math.max(maxRows, 1), 50);
     let odbc: OdbcModule;
     try {
       const modName = "odbc";
@@ -86,10 +119,10 @@ export class LiveDataClient implements DataClient {
       throw new Error("Optional 'odbc' package is not installed. Install SAP Sybase ODBC driver + 'npm install odbc'.");
     }
 
-    const conn = await odbc.connect(this.config.sybaseConnectionString);
+    const conn = await this.withTimeout(odbc.connect(this.config.sybaseConnectionString), "Sybase connect");
     try {
-      const rows = await conn.query(safeSql);
-      const capped = Math.min(Math.max(maxRows, 1), 50);
+      await this.withTimeout(conn.query(`SET ROWCOUNT ${capped}`), "Sybase SET ROWCOUNT");
+      const rows = await this.withTimeout(conn.query(safeSql), "Sybase query");
       return Array.isArray(rows) ? rows.slice(0, capped) : [];
     } finally {
       await conn.close().catch(() => undefined);
@@ -101,7 +134,7 @@ export class LiveDataClient implements DataClient {
   }
 
   async describeSybaseTable(tableName: string): Promise<unknown[]> {
-    const safeTable = assertSafeIdentifier(tableName).replace(/^.*\./, "");
+    const safeTable = assertSafeIdentifier(tableName);
     return this.runSybaseSql(
       `SELECT c.name AS column_name, t.name AS data_type, c.length FROM syscolumns c JOIN systypes t ON c.usertype = t.usertype WHERE c.id = object_id('${safeTable}') ORDER BY c.colid`,
       50,
@@ -110,5 +143,12 @@ export class LiveDataClient implements DataClient {
 
   async querySybaseReadonly(sql: string, maxRows: number): Promise<unknown[]> {
     return this.runSybaseSql(sql, maxRows);
+  }
+
+  async close(): Promise<void> {
+    if (this.mongoClient) {
+      await this.mongoClient.close().catch(() => undefined);
+      this.mongoClient = null;
+    }
   }
 }

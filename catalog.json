@@ -119,5 +119,42 @@
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to the right skill pipeline with lazy loading and human checkpoints."
     }
+  ],
+  "mcps": [
+    {
+      "name": "@dev-context-mcps/shared",
+      "path": "mcps/packages/shared",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Shared configuration, logging, and error-handling utilities for dev-context MCP servers."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-jira",
+      "path": "mcps/packages/mcp-jira",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read Epics/Stories/Subtasks, validate branch-to-story alignment, CRUD issues, and Xray tests/executions."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-observability",
+      "path": "mcps/packages/mcp-observability",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read-only queries for Kibana/Elasticsearch logs, Grafana dashboards/alerts, and Dynatrace problems/metrics."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-data-readonly",
+      "path": "mcps/packages/mcp-data-readonly",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read-only schema sampling and bounded queries for MongoDB and Sybase (ODBC)."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-freshservice",
+      "path": "mcps/packages/mcp-freshservice",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read and dry-run/create Freshservice Change Requests and Tasks."
+    }
   ]
 }

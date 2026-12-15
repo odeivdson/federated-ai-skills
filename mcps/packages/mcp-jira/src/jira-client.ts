@@ -1,3 +1,5 @@
+import { fetchJsonWithRetry } from "@dev-context-mcps/shared";
+
 export interface JiraIssueSummary {
   key: string;
   summary: string;
@@ -60,6 +62,15 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
     .filter(Boolean);
 
   const content = blocks.map((block) => {
+    const codeMatch = block.match(/^```([A-Za-z0-9_-]*)\r?\n([\s\S]*?)\r?\n?```$/);
+    if (codeMatch) {
+      return {
+        type: "codeBlock",
+        ...(codeMatch[1] ? { attrs: { language: codeMatch[1] } } : {}),
+        content: [{ type: "text", text: codeMatch[2] }],
+      };
+    }
+
     const lines = block.split(/\r?\n/).map((l) => l.trimEnd());
     const isBulletList = lines.every((l) => /^[-*•]\s+/.test(l.trim()));
     if (isBulletList) {
@@ -68,6 +79,17 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
         content: lines.map((l) => ({
           type: "listItem",
           content: [{ type: "paragraph", content: [{ type: "text", text: l.trim().replace(/^[-*•]\s+/, "") }] }],
+        })),
+      };
+    }
+
+    const isOrderedList = lines.every((l) => /^\d+\.\s+/.test(l.trim()));
+    if (isOrderedList) {
+      return {
+        type: "orderedList",
+        content: lines.map((l) => ({
+          type: "listItem",
+          content: [{ type: "paragraph", content: [{ type: "text", text: l.trim().replace(/^\d+\.\s+/, "") }] }],
         })),
       };
     }
@@ -169,6 +191,7 @@ export class HttpJiraClient implements JiraClient {
   private readonly xrayCloudBaseUrl?: string;
   private readonly xrayClientId?: string;
   private readonly xrayClientSecret?: string;
+  private xrayTokenCache?: { token: string; expiresAt: number };
 
   constructor(config: JiraConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
@@ -191,9 +214,9 @@ export class HttpJiraClient implements JiraClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}/rest/api/${this.apiVersion}${path}`;
-    const response = await fetch(url, {
+    return fetchJsonWithRetry<T>(url, {
       ...init,
-      signal: AbortSignal.timeout(this.timeoutMs),
+      timeoutMs: this.timeoutMs,
       headers: {
         Authorization: this.authHeader,
         Accept: "application/json",
@@ -201,16 +224,6 @@ export class HttpJiraClient implements JiraClient {
         ...(init.headers ?? {}),
       },
     });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      throw new Error(`Jira API ${response.status} ${response.statusText}: ${errText.slice(0, 300)}`);
-    }
-
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
   }
 
   private mapIssue(raw: Record<string, unknown>, compact = false): JiraIssueSummary {
@@ -334,32 +347,29 @@ export class HttpJiraClient implements JiraClient {
   async importXrayExecution(payload: Record<string, unknown>): Promise<unknown> {
     if (this.xrayClientId && this.xrayClientSecret) {
       const xrayBase = this.xrayCloudBaseUrl || "https://xray.cloud.getxray.app";
-      const authResp = await fetch(`${xrayBase}/api/v2/authenticate`, {
-        method: "POST",
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client_id: this.xrayClientId, client_secret: this.xrayClientSecret }),
-      });
-      if (!authResp.ok) {
-        throw new Error(`Xray Cloud auth failed: ${authResp.status}`);
+      let token =
+        this.xrayTokenCache && this.xrayTokenCache.expiresAt > Date.now() ? this.xrayTokenCache.token : undefined;
+      if (!token) {
+        token = await fetchJsonWithRetry<string>(`${xrayBase}/api/v2/authenticate`, {
+          method: "POST",
+          timeoutMs: this.timeoutMs,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ client_id: this.xrayClientId, client_secret: this.xrayClientSecret }),
+        });
+        this.xrayTokenCache = { token, expiresAt: Date.now() + 50 * 60 * 1000 };
       }
-      const token = (await authResp.json()) as string;
-      const execResp = await fetch(`${xrayBase}/api/v2/import/execution`, {
+      return fetchJsonWithRetry<unknown>(`${xrayBase}/api/v2/import/execution`, {
         method: "POST",
-        signal: AbortSignal.timeout(this.timeoutMs),
+        timeoutMs: this.timeoutMs,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       });
-      if (!execResp.ok) {
-        throw new Error(`Xray Cloud import failed: ${execResp.status}`);
-      }
-      return execResp.json();
     }
 
     // Jira Server / Data Center Xray REST endpoint
-    const resp = await fetch(`${this.baseUrl}/rest/raven/1.0/import/execution`, {
+    return fetchJsonWithRetry<unknown>(`${this.baseUrl}/rest/raven/1.0/import/execution`, {
       method: "POST",
-      signal: AbortSignal.timeout(this.timeoutMs),
+      timeoutMs: this.timeoutMs,
       headers: {
         Authorization: this.authHeader,
         Accept: "application/json",
@@ -367,11 +377,6 @@ export class HttpJiraClient implements JiraClient {
       },
       body: JSON.stringify(payload),
     });
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => "");
-      throw new Error(`Xray Server import failed ${resp.status}: ${errText.slice(0, 300)}`);
-    }
-    return resp.json();
   }
 
   async addComment(issueKey: string, body: string): Promise<void> {

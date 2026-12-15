@@ -20,29 +20,52 @@ export const CATALOG_PATH = resolve(ROOT, "catalog.json");
 
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 const KEBAB_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PLACEHOLDER_RE = /\{\{([A-Za-z0-9_]+)\}\}/g;
+export const PLACEHOLDER_RE = /\{\{([A-Za-z0-9_]+)\}\}/g;
 
 const LEAK_PATTERNS = [
-  ["absolute macOS/Linux user path", /(?:\/Users\/|\/home\/)[A-Za-z0-9._-]+/],
-  ["absolute Windows drive path", /\b[A-Za-z]:\\[A-Za-z0-9._\\-]+/],
+  ["absolute macOS/Linux user path", /(?:\/Users\/|\/home\/)[A-Za-z0-9._-]+/], // sanitize-ignore
+  ["absolute Windows drive path", /\b[A-Za-z]:\\[A-Za-z0-9._\\-]+/], // sanitize-ignore
   ["AWS access key", /AKIA[0-9A-Z]{16}/],
   ["GitHub/OpenAI token prefix", /\b(?:ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,})\b/],
+  ["GitLab/Slack/Google token", /\b(?:glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})\b/],
+  ["JWT token", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/],
+  ["connection string with credentials", /\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqps?):\/\/[^:\s]+:[^@\s]+@[^\s]+/i],
   ["private key block", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ["internal domain suffix", /\b[A-Za-z0-9-]+\.(?:internal|corp|local)\b/],
+  ["RFC1918 private IP", /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/],
   ["email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/],
 ];
 
-const TEXT_EXTENSIONS = new Set([".md", ".json", ".yml", ".yaml", ".mjs", ".js", ".ts", ".txt"]);
+const TEXT_EXTENSIONS = new Set([".md", ".json", ".yml", ".yaml", ".mjs", ".js", ".ts", ".txt", ".sh", ".ps1", ".env"]);
 
 export function stripQuotes(value) {
   const trimmed = value.trim();
-  if (
-    trimmed.length >= 2 &&
-    ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))
-  ) {
-    return trimmed.slice(1, -1);
+  if (!trimmed) return "";
+  const quote = trimmed[0];
+  if (quote === '"' || quote === "'") {
+    let escaped = false;
+    for (let i = 1; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\" && quote === '"') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) {
+        const rest = trimmed.slice(i + 1).trim();
+        if (!rest || rest.startsWith("#")) {
+          const inner = trimmed.slice(1, i);
+          return quote === '"' ? inner.replaceAll('\\"', '"').replaceAll("\\\\", "\\") : inner;
+        }
+        break;
+      }
+    }
   }
-  return trimmed;
+  const commentIdx = trimmed.indexOf(" #");
+  return (commentIdx !== -1 ? trimmed.slice(0, commentIdx) : trimmed).trim();
 }
 
 export function parseFrontmatter(text) {
@@ -87,6 +110,9 @@ export function parseFrontmatter(text) {
       }
       const key = stripped.slice(0, colonIdx).trim();
       const val = stripped.slice(colonIdx + 1).trim();
+      if (val === "|" || val === ">" || val === "|-" || val === ">-") {
+        throw new Error(`Unsupported multi-line YAML syntax ('${val}') in frontmatter for key '${key}'.`);
+      }
       if (key === "compatible_with") {
         inCompatible = true;
         data[key] = [];
@@ -99,8 +125,8 @@ export function parseFrontmatter(text) {
     } else if (inCompatible && stripped.startsWith("- ")) {
       data.compatible_with.push(stripQuotes(stripped.slice(2)));
     } else if (inContract) {
-      if (indent === 2 && stripped.endsWith(":")) {
-        const sec = stripped.slice(0, -1).trim();
+      if (indent === 2 && (stripped.endsWith(":") || /^([a-z_]+):\s*\[\]$/.test(stripped))) {
+        const sec = stripped.replace(/:\s*(\[\])?$/, "").trim();
         if (sec !== "required" && sec !== "optional") {
           throw new Error(`Unknown context_contract section: ${sec}`);
         }
@@ -169,6 +195,12 @@ export function validateArtifacts(officialKeys, validStatuses, expectedLayer, ro
       continue;
     }
 
+    const allowedFmKeys = new Set(["name", "version", "status", "layer", "compatible_with", "context_contract"]);
+    for (const fmKey of Object.keys(fm)) {
+      if (!allowedFmKeys.has(fmKey)) {
+        errors.push(`${rel}: unknown frontmatter property '${fmKey}' (additionalProperties: false).`);
+      }
+    }
     for (const reqField of ["name", "version", "status", "layer", "compatible_with", "context_contract"]) {
       if (!(reqField in fm)) {
         errors.push(`${rel}: missing required frontmatter field '${reqField}'.`);
@@ -217,6 +249,11 @@ export function validateArtifacts(officialKeys, validStatuses, expectedLayer, ro
 
     for (const item of cc.required ?? []) {
       const key = item.key ?? "";
+      for (const prop of Object.keys(item)) {
+        if (prop !== "key" && prop !== "description") {
+          errors.push(`${rel}: unknown property '${prop}' in context_contract.required item '${key}'.`);
+        }
+      }
       if (!officialKeys.has(key)) errors.push(`${rel}: unofficial required placeholder '${key}'.`);
       if (!item.description) errors.push(`${rel}: required placeholder '${key}' missing description.`);
       if (declaredKeys.has(key)) errors.push(`${rel}: duplicate placeholder key '${key}' in context_contract.`);
@@ -225,6 +262,11 @@ export function validateArtifacts(officialKeys, validStatuses, expectedLayer, ro
 
     for (const item of cc.optional ?? []) {
       const key = item.key ?? "";
+      for (const prop of Object.keys(item)) {
+        if (prop !== "key" && prop !== "default") {
+          errors.push(`${rel}: unknown property '${prop}' in context_contract.optional item '${key}'.`);
+        }
+      }
       if (!officialKeys.has(key)) errors.push(`${rel}: unofficial optional placeholder '${key}'.`);
       if (!item.default) errors.push(`${rel}: optional placeholder '${key}' missing default value.`);
       if (declaredKeys.has(key)) errors.push(`${rel}: duplicate placeholder key '${key}' in context_contract.`);
@@ -259,6 +301,9 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
   }
 
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  if (!SEMVER_RE.test(catalog.catalogVersion ?? "")) {
+    errors.push(`catalog.json has invalid catalogVersion '${catalog.catalogVersion ?? ""}'.`);
+  }
   const catalogEntries = {};
 
   for (const [section, kind] of [
@@ -266,6 +311,9 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
     ["agents", "agent"],
   ]) {
     for (const entry of catalog[section] ?? []) {
+      if (!entry.summary || typeof entry.summary !== "string" || entry.summary.trim().length < 5) {
+        errors.push(`catalog.json entry '${entry.name ?? entry.path}' in '${section}' missing valid summary.`);
+      }
       catalogEntries[entry.path ?? ""] = { ...entry, kind };
     }
   }
@@ -286,6 +334,32 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
   for (const relPath of Object.keys(catalogEntries)) {
     if (!(relPath in discovered)) {
       errors.push(`catalog.json references non-existent artifact '${relPath}'.`);
+    }
+  }
+
+  const mcpsPackagesDir = resolve(dirname(catalogPath), "mcps", "packages");
+  if (existsSync(mcpsPackagesDir)) {
+    const mcpEntries = new Map();
+    for (const entry of catalog.mcps ?? []) {
+      mcpEntries.set(entry.path ?? "", entry);
+    }
+
+    for (const pkgFolder of readdirSync(mcpsPackagesDir)) {
+      const pkgJsonPath = resolve(mcpsPackagesDir, pkgFolder, "package.json");
+      if (!existsSync(pkgJsonPath)) continue;
+      const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
+      const relPkgPath = `mcps/packages/${pkgFolder}`;
+      const cat = mcpEntries.get(relPkgPath);
+      if (!cat) {
+        errors.push(`catalog.json missing mcps entry for '${relPkgPath}'.`);
+        continue;
+      }
+      if (cat.name !== pkg.name) {
+        errors.push(`catalog.json mcps mismatch for '${relPkgPath}' field 'name': ${cat.name} != ${pkg.name}`);
+      }
+      if (cat.version !== pkg.version) {
+        errors.push(`catalog.json mcps mismatch for '${relPkgPath}' field 'version': ${cat.version} != ${pkg.version}`);
+      }
     }
   }
 
@@ -314,12 +388,13 @@ export function validateSanitization(root = ROOT) {
 
   for (const fullPath of walkFiles(root)) {
     const rel = relative(root, fullPath).replaceAll("\\", "/");
-    if (rel === "scripts/validate-repo.mjs" || rel.endsWith("package-lock.json")) continue;
+    if (rel.endsWith("package-lock.json")) continue;
     if (!TEXT_EXTENSIONS.has(extname(fullPath).toLowerCase())) continue;
 
     const lines = readFileSync(fullPath, "utf8").split(/\r?\n/);
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx];
+      if (line.includes("sanitize-ignore")) continue;
       for (const [label, pattern] of LEAK_PATTERNS) {
         if (pattern.test(line)) {
           errors.push(`Sanitization failure (${label}) in ${rel}:${idx + 1}`);

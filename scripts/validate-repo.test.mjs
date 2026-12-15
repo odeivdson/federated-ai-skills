@@ -27,16 +27,12 @@ function writeFile(root, relPath, content) {
 function validSkillContent(extraBody = "") {
   return `---
 name: sample-skill
-description: Sample skill for unit tests
 version: "1.0.0"
 status: stable
 layer: core
-domain: testing
 compatible_with:
   - antigravity
   - copilot
-tags: [test]
-mcp_dependencies: []
 context_contract:
   required:
     - key: BROKER_TYPE
@@ -54,16 +50,12 @@ ${extraBody}
 function validAgentContent() {
   return `---
 name: sample-agent
-description: Sample agent for unit tests
 version: "1.0.0"
 status: stable
 layer: core
-domain: testing
 compatible_with:
   - antigravity
   - copilot
-tags: [test]
-mcp_dependencies: []
 context_contract:
   required: []
   optional: []
@@ -184,6 +176,35 @@ describe("validateCatalog", () => {
 
       const errors = validateCatalog(discovered, catalogPath);
       assert.ok(errors.length > 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects unknown frontmatter properties and missing catalogVersion/summary", () => {
+    const tmp = makeTempDir();
+    try {
+      const badSkill = validSkillContent().replace("version: \"1.0.0\"", "version: \"1.0.0\"\nextra_unknown: true");
+      writeFile(tmp, "skills/sample-skill/SKILL.md", badSkill);
+      const { errors } = validateArtifacts(OFFICIAL_KEYS, VALID_STATUSES, "core", tmp);
+      assert.ok(errors.some((e) => e.includes("unknown frontmatter property 'extra_unknown'")));
+
+      const catalogPath = path.join(tmp, "catalog.json");
+      fs.writeFileSync(
+        catalogPath,
+        JSON.stringify({
+          catalogVersion: "bad",
+          skills: [{ name: "sample-skill", path: "skills/sample-skill/SKILL.md", version: "1.0.0", status: "stable", summary: "ok" }],
+          agents: [],
+        }),
+        "utf8",
+      );
+      const catErrors = validateCatalog(
+        { "skills/sample-skill/SKILL.md": { kind: "skill", name: "sample-skill", version: "1.0.0", status: "stable" } },
+        catalogPath,
+      );
+      assert.ok(catErrors.some((e) => e.includes("invalid catalogVersion")));
+      assert.ok(catErrors.some((e) => e.includes("missing valid summary")));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

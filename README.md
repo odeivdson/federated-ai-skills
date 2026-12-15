@@ -35,6 +35,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`jira-story-alignment`](skills/jira-story-alignment/SKILL.md) | Validates branch/PR alignment against Jira Story criteria and Xray test coverage | `stable` |
 | [`feature-kickoff`](skills/feature-kickoff/SKILL.md) | Reads Jira Epic/Story and drafts technical notes, subtasks, and Xray test cases | `stable` |
 | [`incident-root-cause`](skills/incident-root-cause/SKILL.md) | Correlates Grafana, Dynatrace, Kibana, and read-only DB state for root-cause analysis | `stable` |
+| [`change-request-prep`](skills/change-request-prep/SKILL.md) | Prepares concise Freshservice Change Requests (Executive Summary, versions, tasks, rollback) | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -53,6 +54,7 @@ One `git clone` also includes modular **Node.js / TypeScript MCP servers** so lo
 | [`@dev-context-mcps/mcp-jira`](mcps/packages/mcp-jira/README.md) | Read + Gated Writes | Read Epics/Stories/Subtasks, validate branch-to-story alignment, CRUD issues, and **Xray** tests/executions |
 | [`@dev-context-mcps/mcp-observability`](mcps/packages/mcp-observability/README.md) | Read-Only | Query **Kibana/Elasticsearch** logs, **Grafana** dashboards/alerts, and **Dynatrace** problems/metrics |
 | [`@dev-context-mcps/mcp-data-readonly`](mcps/packages/mcp-data-readonly/README.md) | Read-Only | Schema sampling & bounded queries for **MongoDB** and **Sybase** (ODBC) |
+| [`@dev-context-mcps/mcp-freshservice`](mcps/packages/mcp-freshservice/README.md) | Read + Gated Writes | Query Change Requests/assets/windows and prepare **Freshservice** GMUDs with `dryRun` gate |
 
 ```bash
 # Build & test all bundled MCP servers (or run `node mcps/scripts/ensure-ready.mjs` from repo root)
@@ -62,7 +64,7 @@ npm run build
 npm test
 ```
 
-Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your IDE MCP configuration to register all three servers. Skills and agents automatically check MCP readiness (`node mcps/scripts/ensure-ready.mjs`) when external tools are needed.
+Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your IDE MCP configuration to register all four servers. Skills and agents automatically check MCP readiness (`node mcps/scripts/ensure-ready.mjs`) when external tools are needed.
 
 ---
 
@@ -91,6 +93,21 @@ Standardized Jira, Xray, PR, and Code Review templates are available in [`templa
    ```bash
    node .ai/skills/scripts/check-context.mjs --context .ai/workspace.context.yaml
    ```
+
+### Option C: Global User-Home Installation (`~`)
+
+Auto-discover installed AI coding tools on your machine (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and the universal `~/.agents` directory) and install all skills and orchestrator agents cleanly:
+
+```bash
+# Preview discovered tools and planned writes
+node scripts/install-global.mjs --dry-run
+
+# Clean install into all discovered tools
+node scripts/install-global.mjs
+
+# Check git for newer versions of skills, agents, or MCPs (and offer to update ~)
+node ~/.agents/federated-update.mjs
+```
 
 ---
 

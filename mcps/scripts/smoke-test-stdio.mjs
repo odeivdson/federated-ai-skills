@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Real JSON-RPC stdio smoke test for all 3 bundled MCP servers.
+ * Real JSON-RPC stdio smoke test for all 4 bundled MCP servers.
  * Spawns each server, sends initialize + notifications/initialized + tools/list,
  * and verifies expected tool registrations without requiring external credentials.
  */

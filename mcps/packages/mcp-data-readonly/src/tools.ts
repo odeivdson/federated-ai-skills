@@ -32,15 +32,16 @@ export function registerDataTools(server: McpServer, client: DataClient): void {
 
   server.tool(
     "mongo_find_readonly",
-    "Run a bounded read-only MongoDB find() query (max 25 documents, blocks $where/$function).",
+    "Run a bounded read-only MongoDB find() query (max 25 documents, blocks $where/$function/$expr).",
     {
       collection: z.string().min(1),
       filter: z.record(z.string(), z.unknown()).default({}),
       limit: z.number().int().min(1).max(25).default(10),
+      projection: z.record(z.string(), z.union([z.literal(0), z.literal(1), z.boolean()])).optional(),
     },
-    async ({ collection, filter, limit }) => {
+    async ({ collection, filter, limit, projection }) => {
       try {
-        const docs = await client.findMongoReadonly(collection, filter, limit);
+        const docs = await client.findMongoReadonly(collection, filter, limit, projection);
         return toToolTextResult({ count: docs.length, documents: docs });
       } catch (err) {
         return toToolErrorResult(err instanceof Error ? err.message : String(err));

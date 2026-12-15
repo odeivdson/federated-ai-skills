@@ -59,6 +59,14 @@ describe("check-context", () => {
 
       const resMissing = checkAll({}, tmp);
       assert.equal(resMissing.allReady, false);
+
+      const badMultiPath = path.join(tmp, "bad-multi.yaml");
+      fs.writeFileSync(badMultiPath, "BROKER_TYPE: |\n  Kafka\n", "utf8");
+      assert.throws(() => parseContextYaml(badMultiPath), /Unsupported multi-line YAML/);
+
+      const badListPath = path.join(tmp, "bad-list.yaml");
+      fs.writeFileSync(badListPath, "- Kafka\n", "utf8");
+      assert.throws(() => parseContextYaml(badListPath), /Unsupported YAML list/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -66,6 +74,19 @@ describe("check-context", () => {
 });
 
 describe("export-ide", () => {
+  it("throws in strict mode when required placeholders remain unresolved", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "skills/sample-skill/SKILL.md", sampleSkill());
+      assert.throws(
+        () => exportArtifacts("copilot", path.join(tmp, "out"), {}, tmp, { strict: true }),
+        /Unresolved required placeholder/,
+      );
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("resolves placeholders and exports to copilot, cursor, and antigravity targets", () => {
     const tmp = makeTempDir();
     try {

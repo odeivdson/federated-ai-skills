@@ -1,0 +1,464 @@
+#!/usr/bin/env node
+/**
+ * Auto-discover installed AI coding tools in the user's home directory (~)
+ * and perform a clean global installation of federated-ai-skills & agents.
+ *
+ * Supported tools:
+ * - antigravity (~/.gemini/config)
+ * - universal   (~/.agents)
+ * - copilot     (~/.copilot)
+ * - claude      (~/.claude)
+ * - cursor      (~/.cursor)
+ * - codex       (~/.codex)
+ */
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseContextYaml } from "./check-context.mjs";
+import { resolveBody } from "./export-ide.mjs";
+import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
+
+const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
+const DEFAULT_REMOTE = "https://github.com/odeivdson/federated-ai-skills.git";
+const DEFAULT_BRANCH = "main";
+
+const TOOL_DEFINITIONS = [
+  {
+    id: "antigravity",
+    label: "Antigravity",
+    markers: [".gemini/config", ".gemini/antigravity", ".antigravity-ide"],
+    targetRelDir: ".gemini/config",
+  },
+  {
+    id: "copilot",
+    label: "GitHub Copilot",
+    markers: [".copilot"],
+    targetRelDir: ".copilot",
+  },
+  {
+    id: "claude",
+    label: "Claude Code",
+    markers: [".claude"],
+    targetRelDir: ".claude",
+  },
+  {
+    id: "cursor",
+    label: "Cursor",
+    markers: [".cursor"],
+    targetRelDir: ".cursor",
+  },
+  {
+    id: "codex",
+    label: "OpenAI Codex",
+    markers: [".codex"],
+    targetRelDir: ".codex",
+  },
+];
+
+export function readCatalogMetadata(root = ROOT) {
+  const summaries = new Map();
+  const versions = { skills: {}, agents: {}, mcps: {} };
+  const catalogPath = resolve(root, "catalog.json");
+  if (!existsSync(catalogPath)) {
+    return { catalogVersion: "0.0.0", summaries, versions };
+  }
+
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  for (const section of ["skills", "agents", "mcps"]) {
+    for (const entry of catalog[section] ?? []) {
+      if (!entry.name) continue;
+      if (entry.summary) summaries.set(entry.name, entry.summary);
+      if (entry.version) versions[section][entry.name] = entry.version;
+    }
+  }
+
+  return {
+    catalogVersion: catalog.catalogVersion ?? "0.0.0",
+    summaries,
+    versions,
+  };
+}
+
+export function loadCatalogSummaries(root = ROOT) {
+  return readCatalogMetadata(root).summaries;
+}
+
+function readGitMetadata(root = ROOT) {
+  const tryGit = (args) => {
+    try {
+      return execFileSync("git", ["-C", root, ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim();
+    } catch {
+      return "";
+    }
+  };
+
+  return {
+    gitRemote: tryGit(["remote", "get-url", "origin"]) || DEFAULT_REMOTE,
+    gitBranch: tryGit(["branch", "--show-current"]) || DEFAULT_BRANCH,
+    gitCommit: tryGit(["rev-parse", "HEAD"]) || null,
+  };
+}
+
+export function discoverInstalledTools(homeDir = homedir()) {
+  const discovered = [];
+
+  for (const def of TOOL_DEFINITIONS) {
+    const matchedMarker = def.markers.find((rel) => existsSync(join(homeDir, rel)));
+    if (matchedMarker) {
+      discovered.push({
+        id: def.id,
+        label: def.label,
+        detectedBy: matchedMarker,
+        targetDir: join(homeDir, def.targetRelDir),
+      });
+    }
+  }
+
+  const hasUniversalDir = existsSync(join(homeDir, ".agents"));
+  if (hasUniversalDir || discovered.length > 0) {
+    discovered.push({
+      id: "universal",
+      label: "Universal Agent Skills (~/.agents)",
+      detectedBy: hasUniversalDir ? ".agents" : "compatible-tool-detected",
+      targetDir: join(homeDir, ".agents"),
+    });
+  }
+
+  return discovered;
+}
+
+function buildYamlFrontmatter(fields) {
+  const lines = ["---"];
+  for (const [key, value] of Object.entries(fields)) {
+    if (Array.isArray(value)) {
+      lines.push(`${key}:`);
+      for (const item of value) {
+        lines.push(`  - ${item}`);
+      }
+    } else if (typeof value === "boolean") {
+      lines.push(`${key}: ${value}`);
+    } else {
+      const str = String(value ?? "").replaceAll('"', '\\"');
+      lines.push(`${key}: "${str}"`);
+    }
+  }
+  lines.push("---");
+  return lines.join("\n");
+}
+
+const VERSION_CHECK_PROTOCOL = [
+  "## Version Check Protocol",
+  "",
+  "1. On load, check if a newer version of skills, agents, or MCPs is available in git:",
+  "   `node ~/.agents/federated-update.mjs --check-only --json` (skip silently if offline).",
+  "2. If `hasUpdates` is `true`, list the updated items (`kind`, `name`, `from -> to`) and ask the user if they want to download and replace the installed files in `~` by running:",
+  "   `node ~/.agents/federated-update.mjs --apply`",
+].join("\n");
+
+function renderSkillMarkdown(name, description, resolvedBody, meta) {
+  const fm = buildYamlFrontmatter({
+    name,
+    description,
+    version: meta.version,
+    catalog_version: meta.catalogVersion,
+    source: meta.gitRemote,
+  });
+  return `${fm}\n\n${resolvedBody}\n`;
+}
+
+const ANTIGRAVITY_WRITE_TOOLS = [
+  "read_file",
+  "edit_file",
+  "write_file",
+  "run_command",
+  "invoke_subagent",
+  "send_message",
+  "manage_subagents",
+  "manage_task",
+  "search_web",
+  "ask_question",
+  "update_steps",
+  "update_focus",
+];
+
+const ANTIGRAVITY_REVIEW_TOOLS = ["read_file", "run_command", "search_web", "ask_question"];
+
+function renderAgentForTool(toolId, name, description, resolvedBody, meta) {
+  const bodyWithUpdate =
+    name === "engineering-orchestrator" ? `${resolvedBody}\n\n${VERSION_CHECK_PROTOCOL}` : resolvedBody;
+
+  if (toolId === "cursor") {
+    const fm = [
+      "---",
+      `description: "${description.replaceAll('"', '\\"')}"`,
+      `version: "${meta.version}"`,
+      `catalog_version: "${meta.catalogVersion}"`,
+      `source: "${meta.gitRemote}"`,
+      `alwaysApply: ${name === "engineering-orchestrator" ? "true" : "false"}`,
+      "---",
+    ].join("\n");
+    return `${fm}\n\n${bodyWithUpdate}\n`;
+  }
+
+  const fields = {
+    name,
+    description,
+    version: meta.version,
+    catalog_version: meta.catalogVersion,
+    source: meta.gitRemote,
+  };
+
+  if (toolId === "antigravity") {
+    fields.mainAgent = true;
+    fields.subagent = true;
+    fields.inheritMcp = true;
+    fields.tools = name === "pr-reviewer" ? ANTIGRAVITY_REVIEW_TOOLS : ANTIGRAVITY_WRITE_TOOLS;
+  }
+
+  const fm = buildYamlFrontmatter(fields);
+  return `${fm}\n\n${bodyWithUpdate}\n`;
+}
+
+function getTargetDirForTool(toolId, homeDir) {
+  if (toolId === "universal") return join(homeDir, ".agents");
+  const def = TOOL_DEFINITIONS.find((d) => d.id === toolId);
+  if (!def) throw new Error(`Unsupported tool target: ${toolId}`);
+  return join(homeDir, def.targetRelDir);
+}
+
+function readManifest(manifestPath) {
+  if (!existsSync(manifestPath)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+    return Array.isArray(parsed.managedFiles) ? parsed.managedFiles : [];
+  } catch {
+    return [];
+  }
+}
+
+export function installForTool(
+  toolId,
+  homeDir = homedir(),
+  { root = ROOT, contextValues = {}, dryRun = false, clean = true } = {},
+) {
+  const targetDir = getTargetDirForTool(toolId, homeDir);
+  const manifestPath = join(targetDir, MANIFEST_FILENAME);
+  const { catalogVersion, summaries, versions } = readCatalogMetadata(root);
+  const gitMeta = readGitMetadata(root);
+  const artifacts = findSkillAndAgentFiles(root);
+
+  const plannedWrites = [];
+
+  for (const { path, kind } of artifacts) {
+    const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
+    const resolved = resolveBody(body, fm, contextValues, { warnOnUnresolved: false });
+    const description = summaries.get(fm.name) ?? `Federated ${kind}: ${fm.name}`;
+    const meta = {
+      version: fm.version ?? "1.0.0",
+      catalogVersion,
+      gitRemote: gitMeta.gitRemote,
+    };
+
+    if (kind === "skill") {
+      const dest = join(targetDir, "skills", fm.name, "SKILL.md");
+      plannedWrites.push({
+        path: dest,
+        content: renderSkillMarkdown(fm.name, description, resolved, meta),
+      });
+      continue;
+    }
+
+    // Agents
+    if (toolId === "antigravity") {
+      plannedWrites.push({
+        path: join(targetDir, "agents", `${fm.name}.md`),
+        content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+      });
+      if (fm.name === "engineering-orchestrator") {
+        plannedWrites.push({
+          path: join(targetDir, "rules", "federated-engineering-orchestrator.md"),
+          content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+        });
+      }
+    } else if (toolId === "copilot") {
+      plannedWrites.push({
+        path: join(targetDir, "agents", `${fm.name}.agent.md`),
+        content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+      });
+    } else if (toolId === "cursor") {
+      plannedWrites.push({
+        path: join(targetDir, "rules", `federated-${fm.name}.mdc`),
+        content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+      });
+    } else if (toolId === "claude" || toolId === "universal") {
+      plannedWrites.push({
+        path: join(targetDir, "agents", `${fm.name}.md`),
+        content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+      });
+    } else if (toolId === "codex") {
+      plannedWrites.push({
+        path: join(targetDir, "agents", `${fm.name}.md`),
+        content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+      });
+      if (fm.name === "engineering-orchestrator") {
+        plannedWrites.push({
+          path: join(targetDir, "AGENTS.md"),
+          content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
+        });
+      }
+    }
+  }
+
+  const catalogSrc = resolve(root, "catalog.json");
+  if (existsSync(catalogSrc)) {
+    plannedWrites.push({
+      path: join(targetDir, "federated-catalog.json"),
+      content: readFileSync(catalogSrc, "utf8"),
+    });
+  }
+
+  const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
+  if (existsSync(updaterSrc)) {
+    const updaterContent = readFileSync(updaterSrc, "utf8");
+    const universalUpdaterDest = join(homeDir, ".agents", "federated-update.mjs");
+    if (toolId === "universal" || toolId === "antigravity") {
+      plannedWrites.push({
+        path: join(targetDir, "federated-update.mjs"),
+        content: updaterContent,
+      });
+    }
+    if (toolId !== "universal" && !dryRun) {
+      mkdirSync(dirname(universalUpdaterDest), { recursive: true });
+      writeFileSync(universalUpdaterDest, updaterContent, "utf8");
+    }
+  }
+
+  const nextManagedSet = new Set(plannedWrites.map((w) => w.path));
+  const previousManaged = clean ? readManifest(manifestPath) : [];
+  const removed = previousManaged.filter((oldPath) => !nextManagedSet.has(oldPath) && existsSync(oldPath));
+
+  if (!dryRun) {
+    for (const oldPath of removed) {
+      rmSync(oldPath, { force: true });
+    }
+    for (const item of plannedWrites) {
+      mkdirSync(dirname(item.path), { recursive: true });
+      writeFileSync(item.path, item.content, "utf8");
+    }
+    mkdirSync(targetDir, { recursive: true });
+    writeFileSync(
+      manifestPath,
+      `${JSON.stringify(
+        {
+          installedAt: new Date().toISOString(),
+          catalogVersion,
+          gitRemote: gitMeta.gitRemote,
+          gitBranch: gitMeta.gitBranch,
+          gitCommit: gitMeta.gitCommit,
+          versions,
+          managedFiles: [...nextManagedSet],
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+  }
+
+  return {
+    toolId,
+    targetDir,
+    written: plannedWrites.map((w) => w.path),
+    removed,
+  };
+}
+
+function printUsage() {
+  console.log(
+    [
+      "Usage: node scripts/install-global.mjs [options]",
+      "",
+      "Options:",
+      "  --dry-run             Discover tools and preview changes without writing",
+      "  --list                Only list discovered tools and exit",
+      "  --targets <a,b>       Comma-separated tool IDs (antigravity,universal,copilot,claude,cursor,codex)",
+      "  --context <yaml>      Optional context YAML file to pre-resolve placeholders",
+      "  --home <dir>          Override home directory (defaults to os.homedir())",
+      "  --no-clean            Keep previously installed managed files not in current catalog",
+      "  -h, --help            Show this help",
+    ].join("\n"),
+  );
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    printUsage();
+    return 0;
+  }
+
+  const getArg = (flag) => {
+    const i = args.indexOf(flag);
+    return i !== -1 ? args[i + 1] : undefined;
+  };
+
+  const dryRun = args.includes("--dry-run");
+  const listOnly = args.includes("--list");
+  const clean = !args.includes("--no-clean");
+  const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
+  const targetsArg = getArg("--targets");
+  const ctxFile = getArg("--context");
+
+  let contextValues = {};
+  if (ctxFile) {
+    const resolvedCtx = existsSync(resolve(ctxFile)) ? resolve(ctxFile) : resolve(ROOT, ctxFile);
+    if (!existsSync(resolvedCtx)) {
+      console.error(`ERROR: Context file not found: ${ctxFile}`);
+      return 1;
+    }
+    contextValues = parseContextYaml(resolvedCtx);
+  }
+
+  const discovered = discoverInstalledTools(homeDir);
+  const targetIds = targetsArg
+    ? targetsArg
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : discovered.map((d) => d.id);
+
+  console.log(`Home directory: ${homeDir}`);
+  if (discovered.length === 0) {
+    console.log("Discovered tools: none");
+  } else {
+    console.log("Discovered tools:");
+    for (const tool of discovered) {
+      console.log(`  - ${tool.id} (${tool.label}) [detected via: ${tool.detectedBy}] -> ${tool.targetDir}`);
+    }
+  }
+
+  if (listOnly) return 0;
+
+  if (targetIds.length === 0) {
+    console.log("No target tools found or specified. Use --targets universal to install into ~/.agents.");
+    return 0;
+  }
+
+  for (const toolId of targetIds) {
+    const res = installForTool(toolId, homeDir, { root: ROOT, contextValues, dryRun, clean });
+    const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
+    console.log(`${modeLabel} ${res.written.length} file(s) for '${res.toolId}' into ${res.targetDir} (removed stale: ${res.removed.length}).`);
+  }
+
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(main());
+}

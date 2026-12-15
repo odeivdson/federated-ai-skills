@@ -1,3 +1,5 @@
+import { fetchJsonWithRetry } from "@dev-context-mcps/shared";
+
 export interface LogEntrySummary {
   timestamp: string;
   level?: string;
@@ -62,26 +64,47 @@ export class HttpObservabilityClient implements ObservabilityClient {
   constructor(private readonly config: ObservabilityConfig) {}
 
   private async fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-    const resp = await fetch(url, {
+    return fetchJsonWithRetry<T>(url, {
       ...init,
-      signal: AbortSignal.timeout(this.config.timeoutMs),
+      timeoutMs: this.config.timeoutMs,
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
         ...(init.headers ?? {}),
       },
     });
-    if (!resp.ok) {
-      const body = await resp.text().catch(() => "");
-      throw new Error(`HTTP ${resp.status} ${resp.statusText}: ${body.slice(0, 300)}`);
+  }
+
+  private assertAllowedEsIndex(rawIndex: string): string {
+    const trimmed = rawIndex.trim();
+    if (!trimmed || trimmed === "*" || trimmed.toLowerCase() === "_all") {
+      throw new Error(`Forbidden Elasticsearch index pattern: '${rawIndex}'.`);
     }
-    return (await resp.json()) as T;
+    if (trimmed.includes("/") || trimmed.includes("..")) {
+      throw new Error(`Invalid Elasticsearch index path: '${rawIndex}'.`);
+    }
+    const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+    const allowedPrefixes = (process.env.ES_ALLOWED_INDEX_PREFIXES ?? "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    for (const part of parts) {
+      if (part === "*" || part.toLowerCase() === "_all" || part.startsWith(".")) {
+        throw new Error(`Forbidden Elasticsearch index or system index: '${part}'.`);
+      }
+      if (allowedPrefixes.length > 0 && !allowedPrefixes.some((prefix) => part.startsWith(prefix))) {
+        throw new Error(`Elasticsearch index '${part}' is outside ES_ALLOWED_INDEX_PREFIXES.`);
+      }
+    }
+    return trimmed;
   }
 
   async searchLogs(params: { index: string; query: string; lastMinutes: number; size: number }): Promise<LogEntrySummary[]> {
     if (!this.config.esUrl) {
       throw new Error("ES_URL is not configured.");
     }
+    const safeIndex = this.assertAllowedEsIndex(params.index);
     const headers: Record<string, string> = {};
     if (this.config.esApiKey) {
       headers.Authorization = `ApiKey ${this.config.esApiKey}`;
@@ -92,7 +115,7 @@ export class HttpObservabilityClient implements ObservabilityClient {
     const baseUrl = this.config.esUrl.replace(/\/+$/, "");
     const payload = buildElasticsearchQuery(params.query, params.lastMinutes, params.size);
     const data = await this.fetchJson<{ hits?: { hits?: Array<{ _source?: Record<string, unknown> }> } }>(
-      `${baseUrl}/${encodeURIComponent(params.index)}/_search`,
+      `${baseUrl}/${encodeURIComponent(safeIndex)}/_search`,
       { method: "POST", headers, body: JSON.stringify(payload) },
     );
 

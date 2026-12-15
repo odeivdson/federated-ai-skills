@@ -8,25 +8,37 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
-import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
+import { findSkillAndAgentFiles, parseFrontmatter, PLACEHOLDER_RE, ROOT } from "./validate-repo.mjs";
 
-const PLACEHOLDER_RE = /\{\{([A-Z0-9_]+)\}\}/g;
-
-export function resolveBody(body, fm, contextValues) {
+export function resolveBody(body, fm, contextValues, { strict = false, warnOnUnresolved = true, sourcePath = "" } = {}) {
   const defaults = {};
   for (const item of fm.context_contract?.optional ?? []) {
     if (item.default) defaults[item.key] = item.default;
   }
-  return body
+  const requiredKeys = new Set((fm.context_contract?.required ?? []).map((i) => i.key));
+  const unresolvedRequired = new Set();
+
+  const resolved = body
     .replace(PLACEHOLDER_RE, (full, key) => {
       if (contextValues[key]?.trim()) return contextValues[key];
       if (defaults[key]) return defaults[key];
+      if (requiredKeys.has(key)) unresolvedRequired.add(key);
       return full;
     })
     .trim();
+
+  if (unresolvedRequired.size > 0 && (warnOnUnresolved || strict)) {
+    const msg = `Unresolved required placeholder(s) [${[...unresolvedRequired].join(", ")}]${sourcePath ? ` in ${sourcePath}` : ""}`;
+    if (warnOnUnresolved) console.error(`WARNING: ${msg}`);
+    if (strict) {
+      throw new Error(msg);
+    }
+  }
+
+  return resolved;
 }
 
-export function exportArtifacts(target, outDir, contextValues, root = ROOT) {
+export function exportArtifacts(target, outDir, contextValues, root = ROOT, { strict = false } = {}) {
   const written = [];
   const files = findSkillAndAgentFiles(root);
 
@@ -45,13 +57,13 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT) {
 
     if (orchestrator) {
       const { fm, body } = parseFrontmatter(readFileSync(orchestrator.path, "utf8"));
-      indexLines.push(resolveBody(body, fm, contextValues));
+      indexLines.push(resolveBody(body, fm, contextValues, { strict, sourcePath: orchestrator.path }));
     }
 
     for (const { path } of files) {
       if (orchestrator && path === orchestrator.path) continue;
       const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
-      const resolved = resolveBody(body, fm, contextValues);
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
       const applyTo = fm.name === "test-edge-cases" ? "**/*{test,spec,Test,Tests}*" : "**";
       const dest = resolve(instrDir, `${fm.name}.instructions.md`);
       writeFileSync(dest, `---\napplyTo: "${applyTo}"\n---\n\n${resolved}\n`, "utf8");
@@ -68,7 +80,7 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT) {
     mkdirSync(rulesDir, { recursive: true });
     for (const { path } of files) {
       const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
-      const resolved = resolveBody(body, fm, contextValues);
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
       const dest = resolve(rulesDir, `${fm.name}.mdc`);
       const mdc = `---\ndescription: ${fm.name} (${fm.layer ?? "public-core"})\nalwaysApply: false\n---\n\n${resolved}\n`;
       writeFileSync(dest, mdc, "utf8");
@@ -80,7 +92,7 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT) {
   if (target === "antigravity") {
     for (const { path, kind } of files) {
       const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
-      const resolved = resolveBody(body, fm, contextValues);
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
       if (kind === "skill") {
         const dest = resolve(outDir, ".agent", "skills", fm.name, "SKILL.md");
         mkdirSync(dirname(dest), { recursive: true });
@@ -159,23 +171,25 @@ function main() {
   const ctxFile = getArg("--context");
   const includeMcp = args.includes("--include-mcp");
   const includeTemplates = args.includes("--include-templates");
+  const strict = args.includes("--strict");
 
   if (!target || !outDirRaw) {
-    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates]");
+    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--strict]");
     return 1;
   }
 
   let contextValues = {};
   if (ctxFile) {
-    if (!existsSync(ctxFile)) {
+    const resolvedCtx = existsSync(resolve(ctxFile)) ? resolve(ctxFile) : resolve(ROOT, ctxFile);
+    if (!existsSync(resolvedCtx)) {
       console.error(`ERROR: Context file not found: ${ctxFile}`);
       return 1;
     }
-    contextValues = parseContextYaml(ctxFile);
+    contextValues = parseContextYaml(resolvedCtx);
   }
 
   const outDir = resolve(outDirRaw);
-  const written = exportArtifacts(target, outDir, contextValues, ROOT);
+  const written = exportArtifacts(target, outDir, contextValues, ROOT, { strict });
   if (includeMcp) written.push(exportMcpConfig(outDir, ROOT));
   if (includeTemplates) written.push(...exportTemplates(outDir, ROOT));
   console.log(`Exported ${written.length} file(s) for target '${target}'.`);

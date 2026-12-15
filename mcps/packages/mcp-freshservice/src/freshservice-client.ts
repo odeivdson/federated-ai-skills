@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fetchJsonWithRetry } from "@dev-context-mcps/shared";
 
 export interface ComponentVersion {
   name: string;
@@ -395,9 +396,9 @@ export class HttpFreshserviceClient implements FreshserviceClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}/api/v2${path}`;
-    const response = await fetch(url, {
+    return fetchJsonWithRetry<T>(url, {
       ...init,
-      signal: AbortSignal.timeout(this.timeoutMs),
+      timeoutMs: this.timeoutMs,
       headers: {
         Authorization: this.authHeader,
         Accept: "application/json",
@@ -405,13 +406,6 @@ export class HttpFreshserviceClient implements FreshserviceClient {
         ...(init.headers ?? {}),
       },
     });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      throw new Error(`Freshservice API ${response.status} ${response.statusText}: ${errText.slice(0, 300)}`);
-    }
-    if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
   }
 
   private mapChange(raw: Record<string, unknown>, compact = false): ChangeSummary {

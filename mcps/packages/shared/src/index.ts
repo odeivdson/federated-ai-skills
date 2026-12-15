@@ -1,12 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * Shared utilities for stdio MCP servers.
  * All logs write strictly to stderr so stdout remains reserved for JSON-RPC frames.
  */
 
-export function loadDotEnvIfPresent(candidatePaths: string[] = [resolve(process.cwd(), ".env"), resolve(process.cwd(), "mcps/.env")]): void {
+const __sharedDir = dirname(fileURLToPath(import.meta.url));
+
+export function loadDotEnvIfPresent(
+  candidatePaths: string[] = [
+    resolve(process.cwd(), ".env"),
+    resolve(process.cwd(), "mcps/.env"),
+    resolve(__sharedDir, "../../../.env"),
+  ],
+): void {
   for (const envPath of candidatePaths) {
     if (!existsSync(envPath)) continue;
     const content = readFileSync(envPath, "utf8");
@@ -23,7 +32,6 @@ export function loadDotEnvIfPresent(candidatePaths: string[] = [resolve(process.
         process.env[key] = val;
       }
     }
-    break;
   }
 }
 
@@ -70,11 +78,29 @@ export function toToolTextResult(
     };
   }
 
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const clone: Record<string, unknown> = { ...(data as Record<string, unknown>), truncated: true };
+    const arrayKeys = Object.keys(clone).filter((k) => Array.isArray(clone[k]));
+    if (arrayKeys.length > 0) {
+      let targetKey = arrayKeys.sort((a, b) => (clone[b] as unknown[]).length - (clone[a] as unknown[]).length)[0];
+      let arr = [...(clone[targetKey] as unknown[])];
+      while (arr.length > 0) {
+        arr = arr.slice(0, Math.max(0, Math.floor(arr.length / 2)));
+        clone[targetKey] = arr;
+        const candidate = JSON.stringify(clone);
+        if (candidate.length <= maxChars) {
+          return { content: [{ type: "text", text: candidate }] };
+        }
+      }
+    }
+  }
+
+  const previewLimit = Math.max(0, maxChars - 120);
   const envelope = JSON.stringify({
     truncated: true,
     originalChars: serialized.length,
     maxChars,
-    preview: serialized.slice(0, maxChars),
+    preview: serialized.slice(0, previewLimit),
   });
   return {
     content: [{ type: "text", text: envelope }],
@@ -89,4 +115,81 @@ export function toToolErrorResult(message: string): {
     isError: true,
     content: [{ type: "text", text: message }],
   };
+}
+
+export function assertSafeHttpUrl(rawUrl: string): string {
+  const parsed = new URL(rawUrl);
+  const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
+  if (parsed.protocol !== "https:" && !isLocal && !optionalBool("ALLOW_INSECURE_HTTP", false)) {
+    throw new Error(`Insecure HTTP URL blocked (${parsed.origin}). Use https:// or set ALLOW_INSECURE_HTTP=true.`);
+  }
+  return rawUrl;
+}
+
+export function sanitizeHttpErrorText(text: string, maxLen = 300): string {
+  return text
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\b(Bearer|Basic|ApiKey)\s+[A-Za-z0-9._+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+export async function fetchJsonWithRetry<T>(
+  url: string,
+  init: RequestInit & { timeoutMs?: number; maxRetries?: number } = {},
+): Promise<T> {
+  assertSafeHttpUrl(url);
+  const timeoutMs = init.timeoutMs ?? 10000;
+  const maxRetries = init.maxRetries ?? 2;
+  const retryStatuses = new Set([429, 502, 503]);
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const resp = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (retryStatuses.has(resp.status) && attempt < maxRetries) {
+      const retryAfterSec = Number.parseInt(resp.headers.get("retry-after") ?? "", 10);
+      const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+        ? Math.min(retryAfterSec * 1000, 5000)
+        : 300 * (attempt + 1);
+      await new Promise((r) => setTimeout(r, delayMs));
+      continue;
+    }
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      throw new Error(`HTTP ${resp.status} ${resp.statusText}: ${sanitizeHttpErrorText(errText)}`);
+    }
+
+    if (resp.status === 204) {
+      return undefined as T;
+    }
+    return (await resp.json()) as T;
+  }
+
+  throw new Error("Unexpected retry loop termination.");
+}
+
+export function registerGracefulShutdown(serviceName: string, cleanup: () => Promise<void> | void): void {
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logInfo(serviceName, `Received ${signal}, shutting down gracefully`);
+    try {
+      await cleanup();
+    } catch (err) {
+      logError(serviceName, "Error during shutdown", err);
+    }
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("unhandledRejection", (reason) => {
+    logError(serviceName, "Unhandled promise rejection", reason);
+  });
 }

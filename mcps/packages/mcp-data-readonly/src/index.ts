@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { loadDotEnvIfPresent, logError, logInfo, optionalInt } from "@dev-context-mcps/shared";
+import { loadDotEnvIfPresent, logError, logInfo, optionalInt, registerGracefulShutdown } from "@dev-context-mcps/shared";
 import { LiveDataClient } from "./clients.js";
 import { registerDataTools } from "./tools.js";
 
@@ -23,6 +23,10 @@ async function main(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  registerGracefulShutdown("mcp-data-readonly", async () => {
+    await client.close();
+    await server.close();
+  });
   logInfo("mcp-data-readonly", "Read-only Data MCP server connected over stdio", {
     hasMongo: Boolean(process.env.MONGODB_URI),
     hasSybase: Boolean(process.env.SYBASE_CONNECTION_STRING),

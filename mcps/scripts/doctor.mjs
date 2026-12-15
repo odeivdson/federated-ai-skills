@@ -4,7 +4,7 @@
  * Usage: npm run doctor
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadDotEnvIfPresent } from "../packages/shared/dist/index.js";
@@ -30,8 +30,14 @@ async function probeHttp(label, url, headers = {}) {
 console.log("=== MCP Environment Doctor ===");
 console.log(`Node.js: ${process.version}`);
 
-for (const pkg of ["shared", "mcp-jira", "mcp-observability", "mcp-data-readonly", "mcp-freshservice"]) {
-  const built = existsSync(resolve(mcpsDir, "packages", pkg, "dist", "index.js"));
+const packagesDir = resolve(mcpsDir, "packages");
+const discoveredPackages = readdirSync(packagesDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(resolve(packagesDir, d.name, "package.json")))
+  .map((d) => d.name)
+  .sort();
+
+for (const pkg of discoveredPackages) {
+  const built = existsSync(resolve(packagesDir, pkg, "dist", "index.js"));
   console.log(`${built ? "[OK]  " : "[MISS]"} packages/${pkg}/dist/index.js`);
 }
 

@@ -1,0 +1,88 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { discoverInstalledTools, installForTool } from "./install-global.mjs";
+
+describe("install-global", () => {
+  it("discovers installed AI tools in home directory and includes universal", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-home-"));
+    try {
+      assert.deepEqual(discoverInstalledTools(fakeHome), []);
+
+      mkdirSync(join(fakeHome, ".gemini", "config"), { recursive: true });
+      mkdirSync(join(fakeHome, ".copilot"), { recursive: true });
+
+      const found = discoverInstalledTools(fakeHome);
+      const ids = found.map((t) => t.id);
+      assert.deepEqual(ids, ["antigravity", "copilot", "universal"]);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("installs skills with catalog descriptions, orchestrator rules, and cleans stale files", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-install-"));
+    try {
+      mkdirSync(join(fakeHome, ".gemini", "config", "skills", "user-custom-skill"), { recursive: true });
+      const userSkill = join(fakeHome, ".gemini", "config", "skills", "user-custom-skill", "SKILL.md");
+      writeFileSync(userSkill, "# User Custom Skill\n", "utf8");
+
+      // Simulate a stale managed file from an earlier install
+      const staleSkillDir = join(fakeHome, ".gemini", "config", "skills", "deprecated-skill");
+      mkdirSync(staleSkillDir, { recursive: true });
+      const staleFile = join(staleSkillDir, "SKILL.md");
+      writeFileSync(staleFile, "# Old\n", "utf8");
+      writeFileSync(
+        join(fakeHome, ".gemini", "config", ".federated-ai-skills-manifest.json"),
+        JSON.stringify({ managedFiles: [staleFile] }),
+        "utf8",
+      );
+
+      const dry = installForTool("antigravity", fakeHome, { dryRun: true });
+      assert.ok(dry.written.length > 0);
+      assert.equal(existsSync(staleFile), true);
+
+      const res = installForTool("antigravity", fakeHome);
+      assert.equal(existsSync(staleFile), false);
+      assert.equal(existsSync(userSkill), true);
+      assert.equal(res.removed.length, 1);
+
+      const specSkill = join(fakeHome, ".gemini", "config", "skills", "spec-to-plan", "SKILL.md");
+      assert.equal(existsSync(specSkill), true);
+      const specContent = readFileSync(specSkill, "utf8");
+      assert.match(specContent, /^---\nname: "spec-to-plan"\ndescription: "/);
+      assert.match(specContent, /\nversion: "\d+\.\d+\.\d+"\n/);
+      assert.match(specContent, /\ncatalog_version: "\d+\.\d+\.\d+"\n/);
+
+      const orchestratorAgent = join(fakeHome, ".gemini", "config", "agents", "engineering-orchestrator.md");
+      assert.equal(existsSync(orchestratorAgent), true);
+      const orchestratorAgentText = readFileSync(orchestratorAgent, "utf8");
+      assert.match(orchestratorAgentText, /\nmainAgent: true\n/);
+      assert.match(orchestratorAgentText, /\n  - write_file\n/);
+      assert.match(orchestratorAgentText, /\n  - edit_file\n/);
+      assert.match(orchestratorAgentText, /\n  - run_command\n/);
+
+      const orchestratorRule = join(fakeHome, ".gemini", "config", "rules", "federated-engineering-orchestrator.md");
+      assert.equal(existsSync(orchestratorRule), true);
+      assert.match(readFileSync(orchestratorRule, "utf8"), /## Version Check Protocol/);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("exports copilot agents with .agent.md extension", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-copilot-"));
+    try {
+      mkdirSync(join(fakeHome, ".copilot"), { recursive: true });
+      installForTool("copilot", fakeHome);
+      assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".copilot", "skills", "test-edge-cases", "SKILL.md")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+});
