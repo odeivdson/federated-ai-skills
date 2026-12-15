@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const mcpsDir = resolve(scriptDir, "..");
 
-async function testMcpServer(name, entryRelPath, env, expectedTools) {
+async function testMcpServer(name, entryRelPath, env, expectedTools, toolCallCheck = null) {
   const entryPath = resolve(mcpsDir, entryRelPath);
   const child = spawn(process.execPath, [entryPath], {
     env: { ...process.env, ...env },
@@ -45,24 +45,26 @@ async function testMcpServer(name, entryRelPath, env, expectedTools) {
   });
   send({ jsonrpc: "2.0", method: "notifications/initialized" });
   send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+  if (toolCallCheck) {
+    send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: toolCallCheck });
+  }
 
   const deadline = Date.now() + 5000;
   let toolsListResp;
+  let toolCallResp;
 
   while (Date.now() < deadline) {
     const lines = stdoutBuf.split(/\r?\n/).filter(Boolean);
     for (const line of lines) {
       try {
         const parsed = JSON.parse(line);
-        if (parsed.id === 2) {
-          toolsListResp = parsed;
-          break;
-        }
+        if (parsed.id === 2) toolsListResp = parsed;
+        if (parsed.id === 3) toolCallResp = parsed;
       } catch {
         // wait for complete line
       }
     }
-    if (toolsListResp) break;
+    if (toolsListResp && (!toolCallCheck || toolCallResp)) break;
     await new Promise((r) => setTimeout(r, 50));
   }
 
@@ -72,7 +74,12 @@ async function testMcpServer(name, entryRelPath, env, expectedTools) {
   for (const expected of expectedTools) {
     assert.ok(toolNames.includes(expected), `${name}: missing expected tool '${expected}' in [${toolNames.join(", ")}]`);
   }
-  console.log(`SMOKE OK: ${name} (${toolNames.length} tools registered)`);
+  if (toolCallCheck) {
+    assert.ok(toolCallResp && !toolCallResp.error, `${name}: tools/call failed: ${JSON.stringify(toolCallResp)}`);
+    const text = toolCallResp.result?.content?.[0]?.text ?? "";
+    assert.match(text, /"dryRun":true/);
+  }
+  console.log(`SMOKE OK: ${name} (${toolNames.length} tools registered${toolCallCheck ? ", dryRun call ok" : ""})`);
 }
 
 await testMcpServer(
@@ -85,6 +92,7 @@ await testMcpServer(
     JIRA_ALLOW_WRITES: "false",
   },
   ["jira_get_issue", "jira_create_issue", "jira_update_issue", "xray_get_tests_for_story", "xray_create_test"],
+  { name: "jira_add_comment", arguments: { issueKey: "PROJ-1", comment: "smoke dryRun check" } },
 );
 
 await testMcpServer(

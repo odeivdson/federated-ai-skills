@@ -8,6 +8,7 @@ import {
   buildExecutiveSummaryDescription,
   buildExecutiveSummaryHtml,
   findWindowConflicts,
+  HttpFreshserviceClient,
   loadFreshserviceDefaults,
   validateChangePayloadAgainstSchema,
 } from "./freshservice-client.js";
@@ -145,4 +146,27 @@ test("findWindowConflicts detects overlapping changes for same group or shared a
   assert.equal(conflicts.length, 1);
   assert.equal(conflicts[0].id, 10);
   assert.match(conflicts[0].reason, /same group/);
+});
+
+test("HttpFreshserviceClient sanitizes asset search query and handles mocked HTTP response", async () => {
+  const origFetch = globalThis.fetch;
+  let capturedUrl = "";
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    capturedUrl = String(url);
+    return new Response(JSON.stringify({ assets: [{ id: 1, display_id: 101, name: "orders-api" }] }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const client = new HttpFreshserviceClient({
+      baseUrl: "https://example.freshservice.com",
+      apiKey: "dummy",
+      timeoutMs: 5000,
+    });
+    const assets = await client.searchAssets("orders'; DROP", 5);
+    assert.equal(assets.length, 1);
+    assert.equal(assets[0].displayId, 101);
+    assert.equal(capturedUrl.includes("'DROP"), false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

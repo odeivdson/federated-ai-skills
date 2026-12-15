@@ -96,7 +96,18 @@ export function registerJiraTools(
     },
     async ({ jql, maxResults }) => {
       try {
-        const issues = await client.searchIssues(jql, maxResults);
+        const allowedProjects = (process.env.JIRA_ALLOWED_PROJECT_KEYS ?? "")
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => /^[A-Z][A-Z0-9_]+$/.test(s));
+        let scopedJql = jql;
+        if (allowedProjects.length > 0) {
+          const orderMatch = jql.match(/^(.*?)\s+(ORDER\s+BY\s+[\s\S]+)$/i);
+          const filterPart = orderMatch ? orderMatch[1].trim() : jql.trim();
+          const orderPart = orderMatch ? ` ${orderMatch[2].trim()}` : "";
+          scopedJql = `project IN (${allowedProjects.join(", ")}) AND (${filterPart})${orderPart}`;
+        }
+        const issues = await client.searchIssues(scopedJql, maxResults);
         return toToolTextResult({ count: issues.length, issues });
       } catch (err) {
         return toToolErrorResult(err instanceof Error ? err.message : String(err));
@@ -184,7 +195,7 @@ export function registerJiraTools(
           });
         }
 
-        await client.updateDescription(issueKey, merged);
+        await client.updateDescription(issueKey, merged, issue.rawDescription);
         return toToolTextResult({ updated: true, issueKey });
       } catch (err) {
         return toToolErrorResult(err instanceof Error ? err.message : String(err));
@@ -208,7 +219,7 @@ export function registerJiraTools(
         return toToolTextResult({
           dryRun: true,
           blockedBy: "JIRA_ALLOW_WRITES=false",
-          previewPayload: buildCreateIssuePayload(input, "3"),
+          previewPayload: buildCreateIssuePayload(input, client.getApiVersion()),
         });
       }
       try {

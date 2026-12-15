@@ -127,12 +127,32 @@ export function assertSafeHttpUrl(rawUrl: string): string {
 }
 
 export function sanitizeHttpErrorText(text: string, maxLen = 300): string {
+  return maskSensitiveText(
+    text
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ).slice(0, maxLen);
+}
+
+export function maskSensitiveText(text: string): string {
   return text
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\b(Bearer|Basic|ApiKey)\s+[A-Za-z0-9._+/=-]+/gi, "$1 [REDACTED]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLen);
+    .replace(/\b(Bearer|Basic|ApiKey|Api-Token)\s+[A-Za-z0-9._+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/("(?:password|passwd|pwd|secret|token|apiKey|api_key|cpf)"\s*:\s*)"[^"]*"/gi, '$1"[REDACTED]"')
+    .replace(/\b(password|passwd|pwd|secret|token|apiKey|api_key)=([^\s&;]+)/gi, "$1=[REDACTED]")
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "[REDACTED_CPF]");
+}
+
+function parseRetryAfterMs(headerVal: string | null): number | null {
+  if (!headerVal) return null;
+  const sec = Number.parseInt(headerVal, 10);
+  if (Number.isFinite(sec) && sec > 0) return Math.min(sec * 1000, 5000);
+  const targetMs = Date.parse(headerVal);
+  if (!Number.isNaN(targetMs)) {
+    const delta = targetMs - Date.now();
+    if (delta > 0) return Math.min(delta, 5000);
+  }
+  return null;
 }
 
 export async function fetchJsonWithRetry<T>(
@@ -145,16 +165,24 @@ export async function fetchJsonWithRetry<T>(
   const retryStatuses = new Set([429, 502, 503]);
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const resp = await fetch(url, {
-      ...init,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    let resp: Response;
+    try {
+      resp = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+      const isTransient = /TimeoutError|AbortError|ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg);
+      if (isTransient && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
 
     if (retryStatuses.has(resp.status) && attempt < maxRetries) {
-      const retryAfterSec = Number.parseInt(resp.headers.get("retry-after") ?? "", 10);
-      const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
-        ? Math.min(retryAfterSec * 1000, 5000)
-        : 300 * (attempt + 1);
+      const delayMs = parseRetryAfterMs(resp.headers.get("retry-after")) ?? 300 * (attempt + 1);
       await new Promise((r) => setTimeout(r, delayMs));
       continue;
     }

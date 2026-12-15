@@ -1,4 +1,4 @@
-import { fetchJsonWithRetry } from "@dev-context-mcps/shared";
+import { fetchJsonWithRetry, maskSensitiveText } from "@dev-context-mcps/shared";
 
 export interface LogEntrySummary {
   timestamp: string;
@@ -126,7 +126,7 @@ export class HttpObservabilityClient implements ObservabilityClient {
         level: src.level ? String(src.level) : undefined,
         service: src.service ? String(src.service) : undefined,
         correlationId: src.correlationId ? String(src.correlationId) : undefined,
-        message: String(src.message ?? JSON.stringify(src).slice(0, 300)),
+        message: maskSensitiveText(String(src.message ?? JSON.stringify(src).slice(0, 300))),
       };
     });
   }
@@ -172,12 +172,31 @@ export class HttpObservabilityClient implements ObservabilityClient {
     });
   }
 
+  private assertValidDynatraceFrom(from: string): string {
+    const trimmed = from.trim();
+    const isRelative = /^now-\d+[mhdw]$/.test(trimmed);
+    const isIso = /^\d{4}-\d{2}-\d{2}(?:T[\d:.+-Z]+)?$/.test(trimmed) && !Number.isNaN(Date.parse(trimmed));
+    if (!isRelative && !isIso) {
+      throw new Error(`Invalid Dynatrace 'from' timeframe '${from}'. Expected 'now-<N><m|h|d|w>' or ISO-8601.`);
+    }
+    return trimmed;
+  }
+
+  private assertValidMetricSelector(metricSelector: string): string {
+    const trimmed = metricSelector.trim();
+    if (!trimmed || trimmed.length > 500 || /[\r\n;]/.test(trimmed)) {
+      throw new Error("Invalid Dynatrace metricSelector.");
+    }
+    return trimmed;
+  }
+
   async getDynatraceProblems(from: string, status: string): Promise<DynatraceProblemSummary[]> {
     if (!this.config.dynatraceUrl || !this.config.dynatraceToken) {
       throw new Error("DYNATRACE_URL and DYNATRACE_API_TOKEN are required.");
     }
+    const safeFrom = this.assertValidDynatraceFrom(from);
     const baseUrl = this.config.dynatraceUrl.replace(/\/+$/, "");
-    const qs = new URLSearchParams({ from, problemSelector: `status("${status}")`, pageSize: "25" });
+    const qs = new URLSearchParams({ from: safeFrom, problemSelector: `status("${status}")`, pageSize: "25" });
     const data = await this.fetchJson<{ problems?: Array<Record<string, unknown>> }>(
       `${baseUrl}/api/v2/problems?${qs.toString()}`,
       { headers: { Authorization: `Api-Token ${this.config.dynatraceToken}` } },
@@ -198,8 +217,10 @@ export class HttpObservabilityClient implements ObservabilityClient {
     if (!this.config.dynatraceUrl || !this.config.dynatraceToken) {
       throw new Error("DYNATRACE_URL and DYNATRACE_API_TOKEN are required.");
     }
+    const safeSelector = this.assertValidMetricSelector(metricSelector);
+    const safeFrom = this.assertValidDynatraceFrom(from);
     const baseUrl = this.config.dynatraceUrl.replace(/\/+$/, "");
-    const qs = new URLSearchParams({ metricSelector, from });
+    const qs = new URLSearchParams({ metricSelector: safeSelector, from: safeFrom });
     const raw = await this.fetchJson<{
       result?: Array<{
         metricId?: string;

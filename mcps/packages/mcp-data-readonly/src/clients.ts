@@ -38,6 +38,7 @@ type OdbcModule = {
 
 export class LiveDataClient implements DataClient {
   private mongoClient: MongoClient | null = null;
+  private mongoConnectPromise: Promise<MongoClient> | null = null;
 
   constructor(private readonly config: DataConfig) {}
 
@@ -46,14 +47,24 @@ export class LiveDataClient implements DataClient {
       throw new Error("MONGODB_URI and MONGODB_DB are required.");
     }
     if (!this.mongoClient) {
-      const client = new MongoClient(this.config.mongoUri, {
-        serverSelectionTimeoutMS: this.config.timeoutMs,
-        socketTimeoutMS: this.config.timeoutMs,
-      });
-      await client.connect();
-      this.mongoClient = client;
+      if (!this.mongoConnectPromise) {
+        const client = new MongoClient(this.config.mongoUri, {
+          serverSelectionTimeoutMS: this.config.timeoutMs,
+          socketTimeoutMS: this.config.timeoutMs,
+        });
+        this.mongoConnectPromise = client
+          .connect()
+          .then(() => {
+            this.mongoClient = client;
+            return client;
+          })
+          .finally(() => {
+            this.mongoConnectPromise = null;
+          });
+      }
+      await this.mongoConnectPromise;
     }
-    return this.mongoClient.db(this.config.mongoDb);
+    return this.mongoClient!.db(this.config.mongoDb);
   }
 
   async listMongoCollections(): Promise<string[]> {
@@ -93,10 +104,13 @@ export class LiveDataClient implements DataClient {
     return maskSensitiveFields(docs);
   }
 
-  private async withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  private async withTimeout<T>(promise: Promise<T>, label: string, onTimeout?: () => void): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${label} timed out after ${this.config.timeoutMs}ms`)), this.config.timeoutMs);
+      timer = setTimeout(() => {
+        onTimeout?.();
+        reject(new Error(`${label} timed out after ${this.config.timeoutMs}ms`));
+      }, this.config.timeoutMs);
     });
     try {
       return await Promise.race([promise, timeoutPromise]);
@@ -120,9 +134,12 @@ export class LiveDataClient implements DataClient {
     }
 
     const conn = await this.withTimeout(odbc.connect(this.config.sybaseConnectionString), "Sybase connect");
+    const abortConn = () => {
+      void conn.close().catch(() => undefined);
+    };
     try {
-      await this.withTimeout(conn.query(`SET ROWCOUNT ${capped}`), "Sybase SET ROWCOUNT");
-      const rows = await this.withTimeout(conn.query(safeSql), "Sybase query");
+      await this.withTimeout(conn.query(`SET ROWCOUNT ${capped}`), "Sybase SET ROWCOUNT", abortConn);
+      const rows = await this.withTimeout(conn.query(safeSql), "Sybase query", abortConn);
       return Array.isArray(rows) ? rows.slice(0, capped) : [];
     } finally {
       await conn.close().catch(() => undefined);

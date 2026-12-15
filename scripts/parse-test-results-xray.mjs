@@ -4,7 +4,7 @@
  * Usage: node scripts/parse-test-results-xray.mjs --input <file> [--format junit|trx] [--test-plan PROJ-50]
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -117,6 +117,11 @@ function main() {
   const input = getArg("--input");
   if (!input || !existsSync(input)) {
     console.error("Usage: node scripts/parse-test-results-xray.mjs --input <junit.xml|results.trx> [--format junit|trx] [--test-plan PROJ-50]");
+    return 1;
+  }
+  const maxBytes = 20 * 1024 * 1024;
+  if (statSync(input).size > maxBytes) {
+    console.error(`ERROR: Input file exceeds 20MB limit: ${input}`);
     return 1;
   }
   const format = (getArg("--format") ?? (extname(input).toLowerCase() === ".trx" ? "trx" : "junit")).toLowerCase();

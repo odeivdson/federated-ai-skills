@@ -21,7 +21,11 @@ describe("check-updates", () => {
       toGithubRawCatalogUrl(sshRemote, "develop"),
       "https://raw.githubusercontent.com/odeivdson/federated-ai-skills/develop/catalog.json",
     );
-    assert.equal(toGithubRawCatalogUrl("https://gitlab.example.com/team/repo.git"), null);
+    assert.equal(
+      toGithubRawCatalogUrl("https://gitlab.example.com/team/repo.git"),
+      "https://gitlab.example.com/team/repo/-/raw/main/catalog.json",
+    );
+    assert.equal(toGithubRawCatalogUrl("https://git.custom.org/team/repo.git"), null);
   });
 
   it("detects updates across catalogVersion, skills, agents, and mcps", () => {

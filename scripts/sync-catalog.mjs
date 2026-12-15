@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * Sync catalog.json artifact versions (skills, agents, mcps) from source files.
+ * Usage: node scripts/sync-catalog.mjs [--check | --write]
+ */
+
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { CATALOG_PATH, findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
+
+export function syncCatalog({ root = ROOT, catalogPath = CATALOG_PATH, write = false } = {}) {
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const artifactMap = new Map();
+
+  for (const { path } of findSkillAndAgentFiles(root)) {
+    const rel = relative(root, path).replaceAll("\\", "/");
+    const { fm } = parseFrontmatter(readFileSync(path, "utf8"));
+    artifactMap.set(rel, { version: fm.version, status: fm.status });
+  }
+
+  const updates = [];
+  for (const section of ["skills", "agents"]) {
+    for (const entry of catalog[section] ?? []) {
+      const meta = artifactMap.get(entry.path);
+      if (meta && (entry.version !== meta.version || entry.status !== meta.status)) {
+        updates.push({ section, name: entry.name, from: entry.version, to: meta.version });
+        entry.version = meta.version;
+        entry.status = meta.status;
+      }
+    }
+  }
+
+  for (const entry of catalog.mcps ?? []) {
+    const pkgPath = resolve(root, entry.path, "package.json");
+    if (!existsSync(pkgPath)) continue;
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    if (pkg.version && entry.version !== pkg.version) {
+      updates.push({ section: "mcps", name: entry.name, from: entry.version, to: pkg.version });
+      entry.version = pkg.version;
+    }
+  }
+
+  if (write && updates.length > 0) {
+    writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`, "utf8");
+  }
+
+  return { inSync: updates.length === 0, updates };
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const write = args.includes("--write");
+  const check = args.includes("--check") || !write;
+  const res = syncCatalog({ write });
+
+  if (res.inSync) {
+    console.log("catalog.json is already in sync.");
+    return 0;
+  }
+
+  for (const u of res.updates) {
+    console.log(`[${u.section}] ${u.name}: ${u.from} -> ${u.to}`);
+  }
+  if (write) {
+    console.log(`Updated ${res.updates.length} entry(ies) in catalog.json.`);
+    return 0;
+  }
+  return check ? 1 : 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(main());
+}

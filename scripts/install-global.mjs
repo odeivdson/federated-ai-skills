@@ -13,7 +13,7 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -379,6 +379,20 @@ export function installForTool(
   };
 }
 
+function cleanStaleMcpsFiles(srcDir, destDir) {
+  if (!existsSync(destDir)) return;
+  for (const entry of readdirSync(destDir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === ".env") continue;
+    const destPath = join(destDir, entry.name);
+    const srcPath = join(srcDir, entry.name);
+    if (!existsSync(srcPath)) {
+      rmSync(destPath, { recursive: true, force: true });
+    } else if (entry.isDirectory()) {
+      cleanStaleMcpsFiles(srcPath, destPath);
+    }
+  }
+}
+
 export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, buildMcps = false } = {}) {
   const srcMcpsDir = resolve(root, "mcps");
   const destMcpsDir = join(homeDir, ".agents", "mcps");
@@ -390,6 +404,7 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
 
   if (!dryRun) {
     mkdirSync(destMcpsDir, { recursive: true });
+    cleanStaleMcpsFiles(srcMcpsDir, destMcpsDir);
     cpSync(srcMcpsDir, destMcpsDir, {
       recursive: true,
       force: true,
@@ -447,6 +462,7 @@ function printUsage() {
       "  --no-clean            Keep previously installed managed files not in current catalog",
       "  --no-mcps             Skip copying mcps/ into ~/.agents/mcps",
       "  --build-mcps          Run npm ci/install && npm run build inside ~/.agents/mcps",
+      "  --print-mcp           Print generated ~/.agents/mcp-config.json to stdout",
       "  -h, --help            Show this help",
     ].join("\n"),
   );
@@ -469,6 +485,7 @@ function main() {
   const clean = !args.includes("--no-clean");
   const skipMcps = args.includes("--no-mcps");
   const buildMcps = args.includes("--build-mcps");
+  const printMcp = args.includes("--print-mcp");
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
   const targetsArg = getArg("--targets");
   const ctxFile = getArg("--context");
@@ -519,6 +536,12 @@ function main() {
     if (mcpRes.copied) {
       const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
       console.log(`${modeLabel} bundled MCP servers into ${mcpRes.targetDir}${mcpRes.configPath ? ` (config: ${mcpRes.configPath})` : ""}.`);
+      if (!dryRun) {
+        console.log(`Next: configure credentials in ${join(mcpRes.targetDir, ".env")} (see .env.example if present) and run: node ${join(mcpRes.targetDir, "scripts", "doctor.mjs")}`);
+        if (printMcp && mcpRes.configPath && existsSync(mcpRes.configPath)) {
+          console.log(readFileSync(mcpRes.configPath, "utf8"));
+        }
+      }
     }
   }
 

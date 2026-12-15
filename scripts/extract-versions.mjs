@@ -44,8 +44,10 @@ export function extractVersionFromContent(filePath, content) {
 
   if (base === "Dockerfile") {
     const labelMatch = content.match(/LABEL\s+(?:org\.opencontainers\.image\.)?version=["']?([^"'\s]+)["']?/i);
-    if (labelMatch) {
-      return { name: basename(resolve(filePath, "..")) || "container", version: labelMatch[1] };
+    const argMatch = content.match(/^ARG\s+(?:APP_)?VERSION=["']?([^"'\s]+)["']?/im);
+    const version = labelMatch?.[1] ?? argMatch?.[1];
+    if (version) {
+      return { name: basename(resolve(filePath, "..")) || "container", version };
     }
   }
 
@@ -54,6 +56,30 @@ export function extractVersionFromContent(filePath, content) {
     const goMatch = content.match(/^go\s+([^\s]+)/m);
     if (modMatch && goMatch) {
       return { name: modMatch[1].split("/").pop() ?? modMatch[1], version: `go-${goMatch[1]}` };
+    }
+  }
+
+  if (base === "pom.xml") {
+    const cleaned = content.replace(/<parent>[\s\S]*?<\/parent>/gi, "");
+    const verMatch = cleaned.match(/<version>\s*([^<\s]+)\s*<\/version>/i);
+    const artifactMatch = cleaned.match(/<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i);
+    if (verMatch) {
+      return { name: artifactMatch?.[1] ?? "maven-artifact", version: verMatch[1] };
+    }
+  }
+
+  if (base === "build.gradle" || base === "build.gradle.kts") {
+    const verMatch = content.match(/^\s*version\s*=\s*["']([^"']+)["']/m);
+    if (verMatch) {
+      return { name: basename(resolve(filePath, "..")) || "gradle-project", version: verMatch[1] };
+    }
+  }
+
+  if (base === "pyproject.toml") {
+    const nameMatch = content.match(/^name\s*=\s*["']([^"']+)["']/m);
+    const verMatch = content.match(/^version\s*=\s*["']([^"']+)["']/m);
+    if (verMatch) {
+      return { name: nameMatch?.[1] ?? "python-package", version: verMatch[1] };
     }
   }
 

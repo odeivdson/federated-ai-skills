@@ -9,6 +9,17 @@ import {
   validateChangePayloadAgainstSchema,
 } from "./freshservice-client.js";
 
+function assertValidChangeWindow(plannedStartDate: string, plannedEndDate: string): void {
+  const startMs = Date.parse(plannedStartDate);
+  const endMs = Date.parse(plannedEndDate);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    throw new Error("plannedStartDate and plannedEndDate must be valid ISO-8601 timestamps.");
+  }
+  if (startMs >= endMs) {
+    throw new Error("plannedStartDate must be strictly earlier than plannedEndDate.");
+  }
+}
+
 export interface FreshserviceToolOptions {
   allowWrites: boolean;
   defaultsPath?: string;
@@ -154,7 +165,8 @@ export function registerFreshserviceTools(
     },
     async ({ plannedStartDate, plannedEndDate, groupId, associatedAssetIds }) => {
       try {
-        const changes = await client.searchChanges(20);
+        assertValidChangeWindow(plannedStartDate, plannedEndDate);
+        const changes = await client.searchChanges(50);
         const conflicts = findWindowConflicts(changes, plannedStartDate, plannedEndDate, groupId, associatedAssetIds);
         return toToolTextResult({
           hasConflicts: conflicts.length > 0,
@@ -191,6 +203,7 @@ export function registerFreshserviceTools(
     },
     async (input) => {
       try {
+        assertValidChangeWindow(input.plannedStartDate, input.plannedEndDate);
         const defaults = loadFreshserviceDefaults(options.defaultsPath);
         const payload = buildCreateChangePayload(input, defaults);
         const fields = await client.listChangeFields(false);
@@ -225,16 +238,17 @@ export function registerFreshserviceTools(
       customFields: z.record(z.string(), z.unknown()).optional(),
     },
     async (input) => {
-      if (!options.allowWrites) {
-        const defaults = loadFreshserviceDefaults(options.defaultsPath);
-        const previewPayload = buildCreateChangePayload(input, defaults);
-        return toToolTextResult({
-          dryRun: true,
-          blockedBy: "FRESHSERVICE_ALLOW_WRITES=false",
-          previewPayload,
-        });
-      }
       try {
+        assertValidChangeWindow(input.plannedStartDate, input.plannedEndDate);
+        if (!options.allowWrites) {
+          const defaults = loadFreshserviceDefaults(options.defaultsPath);
+          const previewPayload = buildCreateChangePayload(input, defaults);
+          return toToolTextResult({
+            dryRun: true,
+            blockedBy: "FRESHSERVICE_ALLOW_WRITES=false",
+            previewPayload,
+          });
+        }
         const created = await client.createChange(input);
         return toToolTextResult({ created: true, changeId: created.id });
       } catch (err) {

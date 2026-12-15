@@ -101,8 +101,58 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT, { st
       } else {
         const dest = resolve(outDir, ".agent", "agents", `${fm.name}.md`);
         mkdirSync(dirname(dest), { recursive: true });
-        writeFileSync(dest, `${resolved}\n`, "utf8");
+        const tools =
+          fm.name === "pr-reviewer"
+            ? ["read_file", "run_command", "search_web", "ask_question"]
+            : ["read_file", "edit_file", "write_file", "run_command", "invoke_subagent", "send_message", "manage_subagents", "manage_task", "search_web", "ask_question", "update_steps", "update_focus"];
+        const fmBlock = [
+          "---",
+          `name: "${fm.name}"`,
+          `description: "Exported agent ${fm.name}"`,
+          "mainAgent: true",
+          "subagent: true",
+          "inheritMcp: true",
+          "tools:",
+          ...tools.map((t) => `  - ${t}`),
+          "---",
+        ].join("\n");
+        writeFileSync(dest, `${fmBlock}\n\n${resolved}\n`, "utf8");
         written.push(dest);
+      }
+    }
+    return written;
+  }
+
+  if (target === "claude") {
+    for (const { path, kind } of files) {
+      const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
+      const dest =
+        kind === "skill"
+          ? resolve(outDir, ".claude", "skills", fm.name, "SKILL.md")
+          : resolve(outDir, ".claude", "agents", `${fm.name}.md`);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, `---\nname: ${fm.name}\ndescription: Exported ${kind} ${fm.name}\n---\n\n${resolved}\n`, "utf8");
+      written.push(dest);
+    }
+    return written;
+  }
+
+  if (target === "codex") {
+    for (const { path, kind } of files) {
+      const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
+      const dest =
+        kind === "skill"
+          ? resolve(outDir, ".codex", "skills", fm.name, "SKILL.md")
+          : resolve(outDir, ".codex", "agents", `${fm.name}.md`);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, `---\nname: ${fm.name}\ndescription: Exported ${kind} ${fm.name}\n---\n\n${resolved}\n`, "utf8");
+      written.push(dest);
+      if (kind === "agent" && fm.name === "engineering-orchestrator") {
+        const agentsMd = resolve(outDir, "AGENTS.md");
+        writeFileSync(agentsMd, `${resolved}\n`, "utf8");
+        written.push(agentsMd);
       }
     }
     return written;
@@ -174,7 +224,7 @@ function main() {
   const strict = args.includes("--strict");
 
   if (!target || !outDirRaw) {
-    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--strict]");
+    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity|claude|codex> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--strict]");
     return 1;
   }
 

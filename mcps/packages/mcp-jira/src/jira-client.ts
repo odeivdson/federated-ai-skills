@@ -8,6 +8,7 @@ export interface JiraIssueSummary {
   labels: string[];
   parentKey?: string;
   descriptionText: string;
+  rawDescription?: unknown;
   subtasks: Array<{ key: string; summary: string; status: string }>;
   recentComments: Array<{ author: string; created: string; bodyText: string }>;
 }
@@ -34,13 +35,14 @@ export interface XrayExecutionTestResult {
 }
 
 export interface JiraClient {
+  getApiVersion(): "2" | "3";
   getIssue(issueKey: string): Promise<JiraIssueSummary>;
   searchIssues(jql: string, maxResults: number): Promise<JiraIssueSummary[]>;
   createIssue(input: CreateIssueInput): Promise<{ key: string }>;
   updateIssue(issueKey: string, input: UpdateIssueInput): Promise<void>;
   linkIssues(inwardIssueKey: string, outwardIssueKey: string, linkTypeName: string): Promise<void>;
   addComment(issueKey: string, body: string): Promise<void>;
-  updateDescription(issueKey: string, newDescription: string): Promise<void>;
+  updateDescription(issueKey: string, newDescription: string, rawExistingAdf?: unknown): Promise<void>;
   importXrayExecution(payload: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -53,6 +55,36 @@ export interface JiraConfig {
   xrayCloudBaseUrl?: string;
   xrayClientId?: string;
   xrayClientSecret?: string;
+}
+
+function parseInlineAdf(text: string): Array<Record<string, unknown>> {
+  const nodes: Array<Record<string, unknown>> = [];
+  const tokenRe = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  let lastIndex = 0;
+  for (const match of text.matchAll(tokenRe)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      nodes.push({ type: "text", text: text.slice(lastIndex, idx) });
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push({ type: "text", text: token.slice(2, -2), marks: [{ type: "strong" }] });
+    } else {
+      const linkMatch = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+      if (linkMatch) {
+        nodes.push({
+          type: "text",
+          text: linkMatch[1],
+          marks: [{ type: "link", attrs: { href: linkMatch[2] } }],
+        });
+      }
+    }
+    lastIndex = idx + token.length;
+  }
+  if (lastIndex < text.length) {
+    nodes.push({ type: "text", text: text.slice(lastIndex) });
+  }
+  return nodes.length > 0 ? nodes : [{ type: "text", text: "" }];
 }
 
 export function textToAdfDocument(text: string): Record<string, unknown> {
@@ -72,13 +104,22 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
     }
 
     const lines = block.split(/\r?\n/).map((l) => l.trimEnd());
+    const isBlockquote = lines.every((l) => /^>\s?/.test(l.trim()));
+    if (isBlockquote) {
+      const quoteText = lines.map((l) => l.trim().replace(/^>\s?/, "")).join("\n");
+      return {
+        type: "blockquote",
+        content: [{ type: "paragraph", content: parseInlineAdf(quoteText) }],
+      };
+    }
+
     const isBulletList = lines.every((l) => /^[-*•]\s+/.test(l.trim()));
     if (isBulletList) {
       return {
         type: "bulletList",
         content: lines.map((l) => ({
           type: "listItem",
-          content: [{ type: "paragraph", content: [{ type: "text", text: l.trim().replace(/^[-*•]\s+/, "") }] }],
+          content: [{ type: "paragraph", content: parseInlineAdf(l.trim().replace(/^[-*•]\s+/, "")) }],
         })),
       };
     }
@@ -89,7 +130,7 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
         type: "orderedList",
         content: lines.map((l) => ({
           type: "listItem",
-          content: [{ type: "paragraph", content: [{ type: "text", text: l.trim().replace(/^\d+\.\s+/, "") }] }],
+          content: [{ type: "paragraph", content: parseInlineAdf(l.trim().replace(/^\d+\.\s+/, "")) }],
         })),
       };
     }
@@ -99,13 +140,13 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
       return {
         type: "heading",
         attrs: { level: headingMatch[1].length },
-        content: [{ type: "text", text: headingMatch[2] }],
+        content: parseInlineAdf(headingMatch[2]),
       };
     }
 
     return {
       type: "paragraph",
-      content: [{ type: "text", text: lines.join("\n") }],
+      content: parseInlineAdf(lines.join("\n")),
     };
   });
 
@@ -212,6 +253,10 @@ export class HttpJiraClient implements JiraClient {
     }
   }
 
+  getApiVersion(): "2" | "3" {
+    return this.apiVersion;
+  }
+
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}/rest/api/${this.apiVersion}${path}`;
     return fetchJsonWithRetry<T>(url, {
@@ -248,6 +293,7 @@ export class HttpJiraClient implements JiraClient {
       labels: Array.isArray(fields.labels) ? fields.labels.map(String) : [],
       parentKey: typeof parentObj.key === "string" ? parentObj.key : undefined,
       descriptionText,
+      ...(compact ? {} : { rawDescription: fields.description }),
       subtasks: compact
         ? []
         : rawSubtasks.map((st) => {
@@ -391,15 +437,33 @@ export class HttpJiraClient implements JiraClient {
     });
   }
 
-  async updateDescription(issueKey: string, newDescription: string): Promise<void> {
-    const payload =
-      this.apiVersion === "3"
-        ? { fields: { description: textToAdfDocument(newDescription) } }
-        : { fields: { description: newDescription } };
+  async updateDescription(issueKey: string, newDescription: string, rawExistingAdf?: unknown): Promise<void> {
+    const marker = "--- Technical Notes (AI-Assisted) ---";
+    let body: unknown;
+    if (
+      this.apiVersion === "3" &&
+      rawExistingAdf &&
+      typeof rawExistingAdf === "object" &&
+      Array.isArray((rawExistingAdf as { content?: unknown[] }).content) &&
+      newDescription.includes(marker)
+    ) {
+      const existingContent = (rawExistingAdf as { content: Array<Record<string, unknown>> }).content;
+      const markerIdx = existingContent.findIndex((node) => JSON.stringify(node).includes(marker));
+      const preserved = markerIdx >= 0 ? existingContent.slice(0, markerIdx) : existingContent;
+      const notesStart = newDescription.indexOf(marker);
+      const notesAdf = textToAdfDocument(newDescription.slice(notesStart));
+      body = {
+        type: "doc",
+        version: 1,
+        content: [...preserved, ...((notesAdf.content as Array<Record<string, unknown>>) ?? [])],
+      };
+    } else {
+      body = this.apiVersion === "3" ? textToAdfDocument(newDescription) : newDescription;
+    }
 
     await this.request(`/issue/${encodeURIComponent(issueKey)}`, {
       method: "PUT",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ fields: { description: body } }),
     });
   }
 }

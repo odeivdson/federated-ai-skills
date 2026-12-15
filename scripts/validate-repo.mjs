@@ -92,6 +92,7 @@ export function parseFrontmatter(text) {
   let inCompatible = false;
   let inContract = false;
   let contractSection = null;
+  let contractSectionIndent = null;
   let currentItem = null;
 
   for (const raw of fmLines) {
@@ -125,12 +126,16 @@ export function parseFrontmatter(text) {
     } else if (inCompatible && stripped.startsWith("- ")) {
       data.compatible_with.push(stripQuotes(stripped.slice(2)));
     } else if (inContract) {
-      if (indent === 2 && (stripped.endsWith(":") || /^([a-z_]+):\s*\[\]$/.test(stripped))) {
+      if (
+        (contractSectionIndent === null || indent === contractSectionIndent) &&
+        (stripped.endsWith(":") || /^([a-z_]+):\s*\[\]$/.test(stripped))
+      ) {
         const sec = stripped.replace(/:\s*(\[\])?$/, "").trim();
         if (sec !== "required" && sec !== "optional") {
           throw new Error(`Unknown context_contract section: ${sec}`);
         }
         contractSection = sec;
+        contractSectionIndent = indent;
         currentItem = null;
       } else if (contractSection && stripped.startsWith("- ")) {
         currentItem = {};
@@ -301,20 +306,50 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
   }
 
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const allowedRootKeys = new Set(["catalogVersion", "layer", "compatibleWith", "skills", "agents", "mcps"]);
+  for (const k of Object.keys(catalog)) {
+    if (!allowedRootKeys.has(k)) {
+      errors.push(`catalog.json contains unknown top-level property '${k}'.`);
+    }
+  }
   if (!SEMVER_RE.test(catalog.catalogVersion ?? "")) {
     errors.push(`catalog.json has invalid catalogVersion '${catalog.catalogVersion ?? ""}'.`);
   }
   const catalogEntries = {};
+  const allowedEntryKeys = new Set(["name", "path", "version", "status", "summary"]);
+  const validStatuses = new Set(["draft", "stable", "deprecated"]);
 
   for (const [section, kind] of [
     ["skills", "skill"],
     ["agents", "agent"],
   ]) {
     for (const entry of catalog[section] ?? []) {
+      for (const ek of Object.keys(entry)) {
+        if (!allowedEntryKeys.has(ek)) {
+          errors.push(`catalog.json entry '${entry.name ?? entry.path}' in '${section}' has unknown property '${ek}'.`);
+        }
+      }
       if (!entry.summary || typeof entry.summary !== "string" || entry.summary.trim().length < 5) {
         errors.push(`catalog.json entry '${entry.name ?? entry.path}' in '${section}' missing valid summary.`);
       }
       catalogEntries[entry.path ?? ""] = { ...entry, kind };
+    }
+  }
+
+  for (const entry of catalog.mcps ?? []) {
+    for (const ek of Object.keys(entry)) {
+      if (!allowedEntryKeys.has(ek)) {
+        errors.push(`catalog.json entry '${entry.name ?? entry.path}' in 'mcps' has unknown property '${ek}'.`);
+      }
+    }
+    if (!SEMVER_RE.test(entry.version ?? "")) {
+      errors.push(`catalog.json mcp '${entry.name ?? entry.path}' has invalid semver version '${entry.version ?? ""}'.`);
+    }
+    if (!validStatuses.has(entry.status ?? "")) {
+      errors.push(`catalog.json mcp '${entry.name ?? entry.path}' has invalid status '${entry.status ?? ""}'.`);
+    }
+    if (!entry.summary || typeof entry.summary !== "string" || entry.summary.trim().length < 5) {
+      errors.push(`catalog.json mcp '${entry.name ?? entry.path}' missing valid summary.`);
     }
   }
 
@@ -372,7 +407,7 @@ function walkFiles(dir) {
     const full = resolve(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) {
-      if (entry === ".git" || entry === "node_modules" || entry === "dist") continue;
+      if (entry === ".git" || entry === "node_modules" || entry === "dist" || entry === ".agents") continue;
       files.push(...walkFiles(full));
     } else {
       files.push(full);
@@ -397,6 +432,9 @@ export function validateSanitization(root = ROOT) {
       if (line.includes("sanitize-ignore")) continue;
       for (const [label, pattern] of LEAK_PATTERNS) {
         if (pattern.test(line)) {
+          if (label === "email address" && /@(?:example\.(?:com|org)|your-org\.com)\b/i.test(line)) {
+            continue;
+          }
           errors.push(`Sanitization failure (${label}) in ${rel}:${idx + 1}`);
         }
       }

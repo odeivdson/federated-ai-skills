@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
-const DEFAULT_REMOTE = "https://github.com/odeivdson/federated-ai-skills.git";
+const DEFAULT_REMOTE = process.env.FEDERATED_SKILLS_REMOTE?.trim() || "https://github.com/odeivdson/federated-ai-skills.git";
 const DEFAULT_BRANCH = "main";
 const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
 
@@ -41,13 +41,25 @@ export function compareSemver(a, b) {
 export function toGithubRawCatalogUrl(remoteUrl, branch = DEFAULT_BRANCH) {
   if (!remoteUrl) return null;
   const trimmed = remoteUrl.trim().replace(/\.git$/, "");
-  const httpsMatch = trimmed.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)$/);
-  if (httpsMatch) {
-    return `https://raw.githubusercontent.com/${httpsMatch[1]}/${httpsMatch[2]}/${branch}/catalog.json`;
+  const ghHttps = trimmed.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)$/);
+  if (ghHttps) {
+    return `https://raw.githubusercontent.com/${ghHttps[1]}/${ghHttps[2]}/${branch}/catalog.json`;
   }
-  const sshMatch = trimmed.match(/^git@github\.com:([^/]+)\/([^/]+)$/);
-  if (sshMatch) {
-    return `https://raw.githubusercontent.com/${sshMatch[1]}/${sshMatch[2]}/${branch}/catalog.json`;
+  const ghSsh = trimmed.match(/^git@github\.com:([^/]+)\/([^/]+)$/);
+  if (ghSsh) {
+    return `https://raw.githubusercontent.com/${ghSsh[1]}/${ghSsh[2]}/${branch}/catalog.json`;
+  }
+  const glHttps = trimmed.match(/^https:\/\/([^/]*gitlab[^/]*)\/(.+)$/i);
+  if (glHttps) {
+    return `https://${glHttps[1]}/${glHttps[2]}/-/raw/${branch}/catalog.json`;
+  }
+  const glSsh = trimmed.match(/^git@([^:]*gitlab[^:]*):(.+)$/i);
+  if (glSsh) {
+    return `https://${glSsh[1]}/${glSsh[2]}/-/raw/${branch}/catalog.json`;
+  }
+  const bbHttps = trimmed.match(/^https:\/\/bitbucket\.org\/([^/]+)\/([^/]+)$/);
+  if (bbHttps) {
+    return `https://bitbucket.org/${bbHttps[1]}/${bbHttps[2]}/raw/${branch}/catalog.json`;
   }
   return null;
 }
@@ -188,6 +200,7 @@ async function main() {
         "  --check-only     Only check git for newer versions without prompting or applying",
         "  --apply, --yes   Download latest from git and replace installed files in ~",
         "  --build-mcps     Also run npm install && npm run build for cached MCP packages",
+        "  --remote <url>   Override git remote URL (or set FEDERATED_SKILLS_REMOTE)",
         "  --json           Output check result as JSON",
         "  --home <dir>     Override home directory (defaults to os.homedir())",
       ].join("\n"),
@@ -205,10 +218,11 @@ async function main() {
   const buildMcps = args.includes("--build-mcps");
   const jsonOut = args.includes("--json");
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
+  const remoteOverride = getArg("--remote");
 
   const manifest = findInstalledManifest(homeDir);
   const localState = manifest?.data ?? { catalogVersion: "0.0.0", versions: {} };
-  const gitRemote = localState.gitRemote ?? DEFAULT_REMOTE;
+  const gitRemote = remoteOverride ?? localState.gitRemote ?? DEFAULT_REMOTE;
   const gitBranch = localState.gitBranch ?? DEFAULT_BRANCH;
 
   const remote = await fetchRemoteCatalog({ gitRemote, gitBranch });

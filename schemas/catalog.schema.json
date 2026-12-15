@@ -11,6 +11,13 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
+    "layer": {
+      "type": "string"
+    },
+    "compatibleWith": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "skills": {
       "type": "array",
       "items": { "$ref": "#/$defs/artifactEntry" }

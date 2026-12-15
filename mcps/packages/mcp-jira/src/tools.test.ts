@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toToolTextResult } from "@dev-context-mcps/shared";
-import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription, textToAdfDocument } from "./jira-client.js";
+import { buildCreateIssuePayload, buildXrayExecutionPayload, extractTextFromDescription, HttpJiraClient, textToAdfDocument } from "./jira-client.js";
 import { extractChecklistItems, formatXrayTestDescription, mergeTechnicalNotes } from "./tools.js";
 
 test("extractTextFromDescription handles plain text and ADF objects", () => {
@@ -96,4 +96,47 @@ test("toToolTextResult outputs compact JSON and truncates oversized payloads", (
   assert.equal(parsed.truncated, true);
   assert.equal(parsed.maxChars, 50);
   assert.ok(parsed.originalChars > 200);
+});
+
+test("textToAdfDocument supports bold, links, and blockquotes", () => {
+  const adf = textToAdfDocument("> Quoted **important** [link](https://example.com/docs)") as {
+    content: Array<{ type: string; content: Array<{ content: Array<Record<string, unknown>> }> }>;
+  };
+  assert.equal(adf.content[0].type, "blockquote");
+  const inline = adf.content[0].content[0].content;
+  assert.ok(inline.some((n) => n.text === "important"));
+  assert.ok(inline.some((n) => n.text === "link"));
+});
+
+test("HttpJiraClient caches Xray Cloud JWT token across consecutive imports", async () => {
+  const origFetch = globalThis.fetch;
+  let authCalls = 0;
+  let importCalls = 0;
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    const u = String(url);
+    if (u.endsWith("/api/v2/authenticate")) {
+      authCalls++;
+      return new Response(JSON.stringify("jwt-token-1"), { status: 200 });
+    }
+    importCalls++;
+    return new Response(JSON.stringify({ id: "exec-1" }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const client = new HttpJiraClient({
+      baseUrl: "https://example.atlassian.net",
+      authMode: "cloud",
+      email: "bot@example.com",
+      apiToken: "tok",
+      timeoutMs: 5000,
+      xrayClientId: "cid",
+      xrayClientSecret: "csec",
+    });
+    await client.importXrayExecution({ tests: [] });
+    await client.importXrayExecution({ tests: [] });
+    assert.equal(authCalls, 1);
+    assert.equal(importCalls, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

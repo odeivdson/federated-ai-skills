@@ -463,7 +463,10 @@ export class HttpFreshserviceClient implements FreshserviceClient {
     const perPage = Math.min(Math.max(limit, 1), 25);
     const qs = new URLSearchParams({ per_page: String(perPage) });
     if (query.trim()) {
-      qs.set("query", `"name:'${query.trim().replace(/"/g, "")}'"`);
+      const sanitized = query.trim().replace(/['";\r\n]/g, "");
+      if (sanitized) {
+        qs.set("query", `"name:'${sanitized}'"`);
+      }
     }
     const data = await this.request<{ assets?: Array<Record<string, unknown>> }>(`/assets?${qs.toString()}`);
     return (data.assets ?? []).map((a) => ({
@@ -476,10 +479,13 @@ export class HttpFreshserviceClient implements FreshserviceClient {
   }
 
   async searchChanges(limit: number, filterQuery?: string): Promise<ChangeSummary[]> {
-    const perPage = Math.min(Math.max(limit, 1), 20);
+    const perPage = Math.min(Math.max(limit, 1), 50);
     const qs = new URLSearchParams({ per_page: String(perPage) });
     if (filterQuery?.trim()) {
-      qs.set("query", `"${filterQuery.trim().replace(/"/g, "")}"`);
+      const sanitized = filterQuery.trim().replace(/["';\r\n]/g, "");
+      if (sanitized) {
+        qs.set("query", `"${sanitized}"`);
+      }
     }
     const data = await this.request<{ changes?: Array<Record<string, unknown>> }>(`/changes?${qs.toString()}`);
     return (data.changes ?? []).map((c) => this.mapChange(c, true));
