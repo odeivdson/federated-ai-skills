@@ -86,6 +86,18 @@ describe("install-global", () => {
     }
   });
 
+  it("creates target directories automatically when ~/.copilot or ~/.claude do not exist yet", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-fresh-"));
+    try {
+      installForTool("copilot", fakeHome);
+      installForTool("claude", fakeHome);
+      assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".claude", "agents", "engineering-orchestrator.md")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
   it("installs bundled MCP servers into ~/.agents/mcps and writes resolved mcp-config.json", () => {
     const fakeHome = mkdtempSync(join(tmpdir(), "fais-mcps-"));
     try {

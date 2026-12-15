@@ -501,12 +501,12 @@ function main() {
 
   if (listOnly) return 0;
 
+  const effectiveTargets = targetIds.length > 0 ? targetIds : ["universal"];
   if (targetIds.length === 0) {
-    console.log("No target tools found or specified. Use --targets universal to install into ~/.agents.");
-    return 0;
+    console.log("No IDE-specific directories found; defaulting to 'universal' (~/.agents). Use --targets <a,b> to create specific IDE directories.");
   }
 
-  for (const toolId of targetIds) {
+  for (const toolId of effectiveTargets) {
     const res = installForTool(toolId, homeDir, { root: ROOT, contextValues, dryRun, clean });
     const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
     console.log(`${modeLabel} ${res.written.length} file(s) for '${res.toolId}' into ${res.targetDir} (removed stale: ${res.removed.length}).`);
