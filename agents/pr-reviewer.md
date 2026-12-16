@@ -82,7 +82,9 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
    - Check idempotency keys, transactional outbox/atomic writes, bounded timeouts/retries, and DLQ handling.
 5. **Observability (`{{POL_OBSERVABILITY}}`):**
    - Verify structured error codes, correlation propagation, and absence of silent `catch` blocks.
-6. **Verification (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
+6. **Code Clarity & Pragmatic Engineering:**
+   - Flag cross-team pattern drift (reimplementing existing repo helpers or introducing competing styles), duplicated logic, deep nesting/confusing control flow, and academic over-engineering (speculative single-use abstractions/wrappers).
+7. **Verification (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
    - Confirm edge-case and regression test coverage exists for modified logic.
 
 ## Output Format

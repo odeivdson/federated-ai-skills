@@ -1,6 +1,6 @@
 ---
 name: contract-driven-implementation
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -44,8 +44,11 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
 1. **Anchor on the Contract:**
    - Inspect the target contract in `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` event schema or `CatalogSearch` API spec) before editing code.
    - Verify request/event validation, required fields, and backward compatibility.
-2. **Implement Within Boundaries:**
-   - Follow `{{PROJECT_ARCH_PATTERN}}` and `{{PROJECT_STACK}}` idioms.
+2. **Implement Within Boundaries (Real-World Engineering, Not Academic):**
+   - **Follow Repo Conventions First:** Inspect neighboring modules before coding; reuse existing helpers, error types, and patterns instead of introducing a competing cross-team style.
+   - **Clarity Over Cleverness:** Write small, focused functions with **early returns** and shallow nesting; use explicit data mappings/tables instead of repetitive `if/else` branches.
+   - **Pragmatic Abstractions (No Over-Engineering):** Avoid speculative interfaces, factories, or wrapper layers with a single implementation unless required by `{{PROJECT_ARCH_PATTERN}}` or a concrete test seam.
+   - **No Duplication & Explicit Side Effects:** Consolidate duplicated logic locally and keep DB/network/state mutations explicit—never hide I/O inside constructors or getters.
    - Enforce domain invariants from `{{CTX_DOMAIN_RULES}}` using explicit, named error types/exceptions.
    - Apply `{{POL_OBSERVABILITY}}` at service boundaries (structured logs, correlation propagation).
    - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).

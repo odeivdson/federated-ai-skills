@@ -29,6 +29,10 @@ flowchart LR
 | [`@dev-context-mcps/mcp-observability`](packages/mcp-observability/README.md) | **Phase 2 Ready** | Read-only log/metric/trace queries across Kibana/Elasticsearch, Grafana, and Dynatrace |
 | [`@dev-context-mcps/mcp-data-readonly`](packages/mcp-data-readonly/README.md) | **Phase 3 Ready** | Read-only schema sampling & bounded queries for MongoDB and Sybase |
 | [`@dev-context-mcps/mcp-freshservice`](packages/mcp-freshservice/README.md) | **Phase 4 Ready** | Freshservice Change/GMUD schema discovery, Executive Summary creation, and Change Tasks |
+| `@dev-context-mcps/mcp-git-hosting` | **Ready** | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (GitHub/GitLab) |
+| `@dev-context-mcps/mcp-confluence-docs` | **Ready** | Search CQL and read Confluence runbooks, ADRs, and RFCs in plain text |
+| `@dev-context-mcps/mcp-messaging-brokers` | **Ready** | Read-only Kafka consumer lag and RabbitMQ queue/DLQ peek with PII masking |
+| `@dev-context-mcps/mcp-postgres-redis` | **Ready** | Read-only bounded PostgreSQL queries (`SELECT`/`WITH`/`EXPLAIN`) and Redis key/TTL inspection |
 
 ---
 
@@ -64,6 +68,46 @@ cp .env.example .env
 ```
 
 > **Security Default:** `JIRA_ALLOW_WRITES=false` keeps `mcp-jira` read-only (write tools return a dry-run preview). Set `JIRA_ALLOW_WRITES=true` only when you want the agent to post comments or update technical notes.
+
+---
+
+## Permanent Environment Variables (Linux & Windows)
+
+All MCP servers use `loadDotEnvIfPresent()`, so you can either store credentials in a `.env` file **or** set them permanently in your OS user environment (referenced via `${VAR_NAME}` in `mcp-config.json`).
+
+### Option 1: `.env` File (Recommended for Local Isolation)
+- **Per-repo:** copy `mcps/.env.example` to `mcps/.env` and fill in your credentials (`.env` is gitignored).
+- **Global (`~`) install:** place `.env` at `~/.agents/mcps/.env` so every repository shares the same MCP credentials without duplicating secrets.
+
+### Option 2: Linux / macOS (Permanent Shell Profile)
+Add `export` lines to `~/.bashrc` (Bash) or `~/.zshrc` (Zsh):
+
+```bash
+cat << 'EOF' >> ~/.bashrc
+export JIRA_EMAIL="you@example.com"
+export JIRA_API_TOKEN="your-token"
+export GIT_TOKEN="your-git-token"
+EOF
+
+source ~/.bashrc
+```
+
+> **IDE Tip (Linux/macOS):** If you launch your IDE from a desktop shortcut instead of a terminal, also add the exports to `~/.profile` (or `~/.zprofile`) and log out/in (or launch the IDE from a terminal) so it inherits the variables.
+
+### Option 3: Windows (Permanent User Variables)
+
+**PowerShell (Recommended — avoids `setx` 1024-character limit):**
+```powershell
+[Environment]::SetEnvironmentVariable("JIRA_EMAIL", "you@example.com", "User")
+[Environment]::SetEnvironmentVariable("JIRA_API_TOKEN", "your-token", "User")
+[Environment]::SetEnvironmentVariable("GIT_TOKEN", "your-git-token", "User")
+```
+
+**Or via Windows GUI:**
+1. Press `Win + R`, run `sysdm.cpl`, and open **Advanced** -> **Environment Variables...**
+2. Under **User variables for `<you>`**, click **New...** and add each variable/value.
+
+> **Important:** After setting permanent environment variables on Windows or Linux, **fully restart your terminal and IDE** so MCP child processes receive the updated environment. Verify with `node ~/.agents/mcps/scripts/doctor.mjs` (or `node mcps/scripts/doctor.mjs`).
 
 ---
 

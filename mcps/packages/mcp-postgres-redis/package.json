@@ -1,0 +1,17 @@
+{
+  "name": "@dev-context-mcps/mcp-postgres-redis",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "mcp-postgres-redis": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/tools.test.js"
+  },
+  "dependencies": {
+    "@dev-context-mcps/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -8,16 +8,16 @@
     {
       "name": "spec-to-plan",
       "path": "skills/spec-to-plan/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Transforms requirements and event/API contracts into an incremental, verifiable engineering plan."
     },
     {
       "name": "contract-driven-implementation",
       "path": "skills/contract-driven-implementation/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
-      "summary": "Implements changes strictly guided by input/output contracts, domain boundaries, and automated verification."
+      "summary": "Implements changes strictly guided by input/output contracts, pragmatic real-world engineering standards, and automated verification."
     },
     {
       "name": "test-edge-cases",
@@ -253,6 +253,34 @@
       "version": "0.1.0",
       "status": "stable",
       "summary": "Read and dry-run/create Freshservice Change Requests and Tasks."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-git-hosting",
+      "path": "mcps/packages/mcp-git-hosting",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read Pull Requests, diffs, review comments, CI check runs, and masked job log tails from GitHub/GitLab."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-confluence-docs",
+      "path": "mcps/packages/mcp-confluence-docs",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Search and read Confluence runbooks, ADRs, and RFCs in plain text."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-messaging-brokers",
+      "path": "mcps/packages/mcp-messaging-brokers",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read-only Kafka consumer lag and RabbitMQ queue/DLQ peek with PII masking."
+    },
+    {
+      "name": "@dev-context-mcps/mcp-postgres-redis",
+      "path": "mcps/packages/mcp-postgres-redis",
+      "version": "0.1.0",
+      "status": "stable",
+      "summary": "Read-only bounded PostgreSQL queries (SELECT/WITH/EXPLAIN) and Redis key/TTL inspection."
     }
   ]
 }

@@ -1,6 +1,6 @@
 ---
 name: spec-to-plan
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -43,7 +43,7 @@ Transform a feature specification, RFC, or contract change into an incremental, 
    - Identify what `{{PROJECT_NAME}}` owns vs. what upstream/downstream services own (e.g., in an `OrderProcessing` or `InventoryReservation` flow).
    - Inspect `{{CTX_CONTRACTS_DIR}}` and `{{CTX_ADR_DIR}}` to surface existing schemas and prior architectural decisions.
 2. **Contract-First Decomposition:**
-   - Break the requirement into small, sequential steps respecting `{{PROJECT_ARCH_PATTERN}}`.
+   - Break the requirement into small, sequential steps respecting `{{PROJECT_ARCH_PATTERN}}` and existing repository conventions (reuse existing helpers/modules; avoid speculative abstractions or competing cross-team patterns).
    - Flag any additive vs. breaking schema changes in `{{CTX_CONTRACTS_DIR}}` and list impacted producers/consumers.
 3. **Verification Plan:**
    - Define concrete acceptance checks per step (unit tests, edge-case tests, and `{{CMD_TEST}}`).

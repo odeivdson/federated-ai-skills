@@ -44,6 +44,42 @@
         "FRESHSERVICE_API_KEY": "${FRESHSERVICE_API_KEY}",
         "FRESHSERVICE_ALLOW_WRITES": "false"
       }
+    },
+    "mcp-git-hosting": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-git-hosting/dist/index.js"],
+      "env": {
+        "GIT_PROVIDER": "github",
+        "GIT_API_URL": "https://api.github.com",
+        "GIT_TOKEN": "${GIT_TOKEN}"
+      }
+    },
+    "mcp-confluence-docs": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-confluence-docs/dist/index.js"],
+      "env": {
+        "CONFLUENCE_BASE_URL": "https://your-org.atlassian.net",
+        "CONFLUENCE_EMAIL": "${CONFLUENCE_EMAIL}",
+        "CONFLUENCE_API_TOKEN": "${CONFLUENCE_API_TOKEN}"
+      }
+    },
+    "mcp-messaging-brokers": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-messaging-brokers/dist/index.js"],
+      "env": {
+        "KAFKA_REST_URL": "${KAFKA_REST_URL}",
+        "RABBITMQ_MGMT_URL": "${RABBITMQ_MGMT_URL}",
+        "RABBITMQ_USERNAME": "${RABBITMQ_USERNAME}",
+        "RABBITMQ_PASSWORD": "${RABBITMQ_PASSWORD}"
+      }
+    },
+    "mcp-postgres-redis": {
+      "command": "node",
+      "args": ["mcps/packages/mcp-postgres-redis/dist/index.js"],
+      "env": {
+        "POSTGRES_URL": "${POSTGRES_URL}",
+        "REDIS_URL": "${REDIS_URL}"
+      }
     }
   }
 }

@@ -1,0 +1,89 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { toToolErrorResult, toToolTextResult } from "@dev-context-mcps/shared";
+import { z } from "zod";
+import { HttpGitHostingClient } from "./clients.js";
+
+export function registerGitHostingTools(server: McpServer, client: HttpGitHostingClient): void {
+  server.tool(
+    "git_get_pull_request",
+    "Read Pull Request / Merge Request metadata, state, and description.",
+    {
+      repo: z.string().min(3).describe("Repository path (e.g., owner/repo or group/project)"),
+      prNumber: z.number().int().positive(),
+    },
+    async ({ repo, prNumber }) => {
+      try {
+        return toToolTextResult(await client.getPullRequest(repo, prNumber));
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+
+  server.tool(
+    "git_list_pr_files",
+    "List changed files and diff stats for a Pull Request / Merge Request.",
+    {
+      repo: z.string().min(3),
+      prNumber: z.number().int().positive(),
+      perPage: z.number().int().min(1).max(100).default(50),
+    },
+    async ({ repo, prNumber, perPage }) => {
+      try {
+        return toToolTextResult(await client.listPrFiles(repo, prNumber, perPage));
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+
+  server.tool(
+    "git_get_pr_comments",
+    "Read review comments and discussion threads on a Pull Request / Merge Request.",
+    {
+      repo: z.string().min(3),
+      prNumber: z.number().int().positive(),
+      perPage: z.number().int().min(1).max(100).default(50),
+    },
+    async ({ repo, prNumber, perPage }) => {
+      try {
+        return toToolTextResult(await client.getPrComments(repo, prNumber, perPage));
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+
+  server.tool(
+    "git_get_pipeline_status",
+    "Read CI check runs / pipeline status for a branch or commit SHA.",
+    {
+      repo: z.string().min(3),
+      ref: z.string().min(1).describe("Branch name, tag, or commit SHA"),
+    },
+    async ({ repo, ref }) => {
+      try {
+        return toToolTextResult(await client.getPipelineStatus(repo, ref));
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+
+  server.tool(
+    "git_get_job_log_tail",
+    "Fetch bounded, masked tail lines of a failed CI job log.",
+    {
+      repo: z.string().min(3),
+      jobId: z.number().int().positive(),
+      tailLines: z.number().int().min(10).max(300).default(120),
+    },
+    async ({ repo, jobId, tailLines }) => {
+      try {
+        return toToolTextResult(await client.getJobLogTail(repo, jobId, tailLines));
+      } catch (err) {
+        return toToolErrorResult(err instanceof Error ? err.message : String(err));
+      }
+    },
+  );
+}
