@@ -53,7 +53,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
 | DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
-| PR / diff review before merge | `pr-reviewer` -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` |
+| PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` to `legacy-impact-map` + `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
 ## Execution Rules

@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -41,26 +41,56 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 1. Read `{{CTX_INSTRUCTIONS_FILE}}` and active `federated-ai-workspace` bindings.
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults at the start of the review.
 3. Stop and ask the user **only** if `{{PROJECT_STACK}}`, `{{CMD_TEST}}`, or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved or safely inferred.
-4. **Never** invent undocumented compliance rules, queues, or external service contracts outside `{{CTX_DOMAIN_RULES}}` and `{{CTX_CONTRACTS_DIR}}`.
+4. **Evidence-Only Rule:** **Never** invent undocumented compliance rules, business flows, callers, queues, or external service contracts outside directly inspected code, `{{CTX_INSTRUCTIONS_FILE}}`, `{{CTX_DOMAIN_RULES}}`, and `{{CTX_CONTRACTS_DIR}}`. Every finding and regression claim must cite observed `file:line` or tool output; anything not directly inspected must be marked `UNVERIFIED (not observed)`.
+
+## Phase 0: Risk & Depth Triage
+
+Before reviewing line-by-line, classify the PR / `git diff` into one of three risk tiers and adapt review depth accordingly:
+
+| Risk Tier | Trigger Signals | Required Review Depth |
+| :--- | :--- | :--- |
+| **`LOW`** | Small diff (e.g., docs, comments, copy, local rename, non-critical config) with zero changes to `{{CTX_CONTRACTS_DIR}}`, DB/migrations, auth, concurrency, or core business logic. | **Fast Sanity Check:** Verify scope alignment, zero secrets, and `{{CMD_BUILD}}` / `{{CMD_LINT}}` / `{{CMD_TEST}}` status. Keep output concise. |
+| **`MEDIUM`** | Isolated feature or bugfix in a bounded module, moderate file count, no breaking schema or shared core modifications. | **Standard Rubric:** Apply all 5 dimensions of the Review Rubric across the diff and modified tests. |
+| **`HIGH`** | Large diff or many touched modules; core/legacy shared code; `{{CTX_CONTRACTS_DIR}}`; DB schemas/migrations; auth/IAM; concurrency/locks; messaging/DLQ; or reduced/missing test coverage. | **Deep Dive (Beyond the Diff):**<br>1. Read **full affected files** (not only diff hunks) to verify preserved invariants.<br>2. Trace **callers, consumers, and side effects** across the repo (blast radius, `legacy-impact-map` mechanics).<br>3. Check **backward/forward compatibility** (`contract-evolution-check` mechanics).<br>4. Audit **regression & edge-case test coverage** (`test-edge-cases` mechanics) and require `{{CMD_TEST}}` pass evidence. |
+
+## Regression Detection & Hard Rejection Rule
+
+Actively hunt for **regressions**, especially in `MEDIUM` and `HIGH` PRs:
+- Broken callers, removed/changed method signatures, or altered return/error semantics.
+- Weakened or deleted validation, idempotency, auth, or concurrency guards.
+- Silent behavioral changes in existing flows, default values, or state transitions.
+- Breaking changes to API/event payloads or database schemas without expand-contract/versioning.
+- High-risk behavioral changes lacking automated regression tests.
+
+> **Hard Gate:** If **any** confirmed regression (supported by observed `file:line` or test/build evidence) or unmitigated `HIGH` regression risk is found, you **MUST** log it as `Severity: CRITICAL` (`Dimension: Regression`) with exact `file:line` citations and **MUST** set `Merge Verdict: REQUEST_CHANGES`. Never `APPROVE` or `COMMENT` when a regression is detected.
+>
+> **Evidence-Only Constraint:** Do **not** fabricate nonexistent flows, callers, or domain rules to justify a rejection. Only report regressions and test/build statuses that were directly observed in the diff, inspected repository files, `{{CTX_CONTRACTS_DIR}}`/`{{CTX_DOMAIN_RULES}}`, or command output; report uninspected paths as `UNVERIFIED`.
 
 ## Review Rubric
 
-Evaluate the diff against `templates/code-review-checklist.md` and `templates/pull_request_template.md` strictly with exact `file:line` citations:
+Evaluate the diff against `templates/code-review-checklist.md` and `templates/pull_request_template.md` strictly with exact `file:line` citations (scaling depth by the Risk Tier above):
 
 1. **Contracts, Story Alignment & Coupling (`{{CTX_CONTRACTS_DIR}}`, `{{PROJECT_ARCH_PATTERN}}`):**
    - Check for breaking schema changes (e.g., `OrderProcessing` or `NotificationDispatch` payloads) without versioning or consumer impact notes.
+   - Trace callers/consumers when shared interfaces or core modules change (`HIGH` tier).
    - If a Jira key is present on the branch/PR and `mcp-jira` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), run `jira_validate_branch_alignment` and `xray_get_tests_for_story` to reject scope drift or missing acceptance criteria.
-2. **Security (`{{POL_SECURITY_CHECKLIST}}`):**
+2. **Regression & Invariants (`{{CTX_DOMAIN_RULES}}`):**
+   - Verify existing behaviors, edge-case guards, and backward compatibility are preserved; flag any untested behavioral change in critical paths.
+3. **Security (`{{POL_SECURITY_CHECKLIST}}`):**
    - Flag hardcoded credentials, wildcard IAM (`*`), missing input validation, or PII exposure.
-3. **Resilience & Reliability:**
+4. **Resilience & Reliability:**
    - Check idempotency keys, transactional outbox/atomic writes, bounded timeouts/retries, and DLQ handling.
-4. **Observability (`{{POL_OBSERVABILITY}}`):**
+5. **Observability (`{{POL_OBSERVABILITY}}`):**
    - Verify structured error codes, correlation propagation, and absence of silent `catch` blocks.
-5. **Verification (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
-   - Confirm edge-case test coverage exists for modified logic.
+6. **Verification (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
+   - Confirm edge-case and regression test coverage exists for modified logic.
 
 ## Output Format
 
-- **Assumed Defaults:** List any `optional` defaults applied.
-- **Findings Table:** `Severity (CRITICAL | WARNING | INFO)` | `Dimension` | `Location (file:line)` | `Finding & Remediation`.
-- **Merge Verdict:** `APPROVE`, `COMMENT`, or `REQUEST_CHANGES`.
+**Always** format your review strictly using `templates/code-review-report-template.md` so every shared review follows the exact same document structure:
+
+- Populate all metadata fields (`Risk Tier`, `Regression Check`, `Merge Verdict`) and lead with the **Executive Summary**.
+- List **Assumed Defaults**, **Inspected Scope**, and any **`UNVERIFIED (not observed)`** paths.
+- Populate the **Regression & Blast Radius Check** and **Findings** table with exact `file:line` citations.
+- Record only directly observed **Verification & Test Evidence**.
+- Enforce `Merge Verdict: REQUEST_CHANGES` whenever any `CRITICAL` finding or `Regression: FAIL` exists.

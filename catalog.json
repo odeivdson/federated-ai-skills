@@ -101,9 +101,9 @@
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
-      "summary": "Reviews code diffs for contract safety, coupling, security, observability, and test coverage."
+      "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
     {
       "name": "context-curator",

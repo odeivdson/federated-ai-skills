@@ -4,6 +4,7 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 
 - [`pull_request_template.md`](pull_request_template.md) — PR summary, Jira Story link, contract/DB/observability impact, and test evidence.
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
+- [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
 - [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria** with a **Technical Description** section.
 - [`jira-task-business.md`](jira-task-business.md) — Business/PO/QA validation subtask template.
 - [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template.

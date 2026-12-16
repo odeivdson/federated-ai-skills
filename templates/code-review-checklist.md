@@ -2,14 +2,17 @@
 
 - **PR / Branch:** `<branch-name>`
 - **Jira Story:** `<PROJ-123>`
+- **Risk Tier:** `LOW` | `MEDIUM` | `HIGH`
 
 ## 1. Story & Scope Alignment
 - [ ] Every acceptance criterion in `<PROJ-123>` is implemented.
 - [ ] No unrelated changes or silent scope drift.
 
-## 2. Architecture & Contracts
+## 2. Architecture, Contracts & Regression Safety
 - [ ] Respects service boundaries and Clean Architecture / DDD layering.
 - [ ] Contract changes are additive or versioned (`v2` / expand-contract).
+- [ ] Existing callers, downstream consumers, and domain invariants are preserved (no behavioral regression).
+- [ ] On `HIGH` risk PRs: full affected files and blast radius inspected beyond the diff.
 
 ## 3. Security & Reliability
 - [ ] No hardcoded secrets, tokens, or wildcard IAM (`*`).
