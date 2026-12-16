@@ -193,6 +193,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction."
+    },
+    {
+      "name": "atomic-commit-hygiene",
+      "path": "skills/atomic-commit-hygiene/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Splits mixed-responsibility working trees into cohesive, single-responsibility Conventional Commits."
     }
   ],
   "agents": [

@@ -50,6 +50,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`iac-terraform-helm-review`](skills/iac-terraform-helm-review/SKILL.md) | Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and reliability | `stable` |
 | [`repo-bootstrap`](skills/repo-bootstrap/SKILL.md) | Inspects repositories to generate `.ai/context.yaml` and `AGENTS.md` from observed files | `stable` |
 | [`god-class-decomposition`](skills/god-class-decomposition/SKILL.md) | Incrementally decomposes 2k+ line God Classes and patchwork services safely | `stable` |
+| [`atomic-commit-hygiene`](skills/atomic-commit-hygiene/SKILL.md) | Splits mixed-responsibility changes into cohesive, single-responsibility commits | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -70,6 +71,10 @@ One `git clone` also includes modular **Node.js / TypeScript MCP servers** so lo
 | [`@dev-context-mcps/mcp-observability`](mcps/packages/mcp-observability/README.md) | Read-Only | Query **Kibana/Elasticsearch** logs, **Grafana** dashboards/alerts, and **Dynatrace** problems/metrics |
 | [`@dev-context-mcps/mcp-data-readonly`](mcps/packages/mcp-data-readonly/README.md) | Read-Only | Schema sampling & bounded queries for **MongoDB** and **Sybase** (ODBC) |
 | [`@dev-context-mcps/mcp-freshservice`](mcps/packages/mcp-freshservice/README.md) | Read + Gated Writes | Query Change Requests/assets/windows and prepare **Freshservice** GMUDs with `dryRun` gate |
+| [`@dev-context-mcps/mcp-git-hosting`](mcps/packages/mcp-git-hosting/package.json) | Read-Only | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (**GitHub / GitLab**) |
+| [`@dev-context-mcps/mcp-confluence-docs`](mcps/packages/mcp-confluence-docs/package.json) | Read-Only | Search CQL and read **Confluence** runbooks, ADRs, and RFCs in plain text |
+| [`@dev-context-mcps/mcp-messaging-brokers`](mcps/packages/mcp-messaging-brokers/package.json) | Read-Only | Inspect **Kafka** consumer lag and **RabbitMQ** queues/DLQs with PII masking |
+| [`@dev-context-mcps/mcp-postgres-redis`](mcps/packages/mcp-postgres-redis/package.json) | Read-Only | Bounded **PostgreSQL** queries (`SELECT`/`WITH`/`EXPLAIN`) and **Redis** key/TTL inspection |
 
 ```bash
 # Build & test all bundled MCP servers (or run `node mcps/scripts/ensure-ready.mjs` from repo root)
@@ -79,7 +84,7 @@ npm run build
 npm test
 ```
 
-Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your IDE MCP configuration to register all four servers. Skills and agents automatically check MCP readiness (`node mcps/scripts/ensure-ready.mjs`) when external tools are needed.
+Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your IDE MCP configuration to register all eight servers. Skills and agents automatically check MCP readiness (`node mcps/scripts/ensure-ready.mjs`) when external tools are needed. See [`mcps/README.md`](mcps/README.md) for permanent environment variable setup on Linux and Windows.
 
 ---
 

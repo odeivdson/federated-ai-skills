@@ -19,6 +19,7 @@
 - [ ] Input validation and explicit named domain errors enforced.
 - [ ] State mutations are atomic and idempotent; errors are never swallowed silently.
 
-## 4. Observability & Tests
+## 4. Observability, Docs & Tests
 - [ ] Structured logs include `correlationId` and `errorCode` without PII.
+- [ ] `README.md` updated if meaningful features, commands, or setup changed.
 - [ ] Edge cases (null/zero, duplicates, timeouts, poison pills) have automated tests.

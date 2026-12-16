@@ -52,6 +52,7 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
    - Enforce domain invariants from `{{CTX_DOMAIN_RULES}}` using explicit, named error types/exceptions.
    - Apply `{{POL_OBSERVABILITY}}` at service boundaries (structured logs, correlation propagation).
    - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).
-3. **Verify Real Execution:**
+3. **Verify Real Execution & Update Documentation:**
    - Run `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}`.
+   - If the change introduces new capabilities, commands, config, or behaviors worth documenting, update `README.md` in the same change.
    - Report only observed command outputs and file paths; never claim unexecuted checks passed.

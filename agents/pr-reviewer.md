@@ -84,8 +84,9 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
    - Verify structured error codes, correlation propagation, and absence of silent `catch` blocks.
 6. **Code Clarity & Pragmatic Engineering:**
    - Flag cross-team pattern drift (reimplementing existing repo helpers or introducing competing styles), duplicated logic, deep nesting/confusing control flow, and academic over-engineering (speculative single-use abstractions/wrappers).
-7. **Verification (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
+7. **Verification & Documentation (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
    - Confirm edge-case and regression test coverage exists for modified logic.
+   - Verify `README.md` is updated whenever the PR adds or changes user/developer-facing capabilities, commands, or setup.
 
 ## Output Format
 
