@@ -249,6 +249,27 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Drafts evidence-based BLUF updates and STAR impact narratives for Tech Leads and stakeholders."
+    },
+    {
+      "name": "frontend-a11y-perf-audit",
+      "path": "skills/frontend-a11y-perf-audit/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Audits frontend apps for WCAG accessibility, Core Web Vitals/bundle bloat, client security, and API contract alignment."
+    },
+    {
+      "name": "oncall-shift-handoff",
+      "path": "skills/oncall-shift-handoff/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Generates an evidence-based on-call shift handoff covering active alerts, deploys, and DLQ/lag watch items."
+    },
+    {
+      "name": "tl-mentoring-feedback",
+      "path": "skills/tl-mentoring-feedback/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Turns recurring PR/code patterns into constructive SBI mentoring feedback and a 2-week growth plan."
     }
   ],
   "agents": [

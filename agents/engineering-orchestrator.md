@@ -71,6 +71,9 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Executive release / sprint status briefing | `release-status-briefing` | Use `templates/release-briefing-template.md`; mark unqueried tools `UNVERIFIED` |
 | Developer onboarding guide for a service | `service-onboarding-guide` | Cite only observed commands, entry points, and `{{CTX_ADR_DIR}}` |
 | Writing executive BLUF updates or STAR narratives | `executive-bluf-star` | Use `templates/bluf-star-template.md`; never invent metrics (`UNVERIFIED` if unmeasured) |
+| Frontend accessibility, performance & UI contract audit | `frontend-a11y-perf-audit` | Cite `file:line`; run `{{CMD_TEST}}` and report observed results |
+| On-call shift handoff summary | `oncall-shift-handoff` | Mark unqueried telemetry/ticketing sources `UNVERIFIED (not checked)` |
+| Tech Lead 1:1 mentoring / constructive PR feedback | `tl-mentoring-feedback` | Ground SBI feedback in observed PR/code examples only |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |

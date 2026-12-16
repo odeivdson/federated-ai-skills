@@ -58,6 +58,9 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`release-status-briefing`](skills/release-status-briefing/SKILL.md) | Consolidates PRs, Jira, Xray, alerts, and GMUDs into an executive release briefing | `stable` |
 | [`service-onboarding-guide`](skills/service-onboarding-guide/SKILL.md) | Generates an evidence-based onboarding guide with entry points, pitfalls, and setup | `stable` |
 | [`executive-bluf-star`](skills/executive-bluf-star/SKILL.md) | Drafts evidence-based BLUF executive updates and STAR impact narratives | `stable` |
+| [`frontend-a11y-perf-audit`](skills/frontend-a11y-perf-audit/SKILL.md) | Audits frontend apps for WCAG accessibility, web performance, and UI contracts | `stable` |
+| [`oncall-shift-handoff`](skills/oncall-shift-handoff/SKILL.md) | Generates an evidence-based on-call shift handoff for alerts, deploys, and DLQs | `stable` |
+| [`tl-mentoring-feedback`](skills/tl-mentoring-feedback/SKILL.md) | Turns recurring PR patterns into constructive SBI mentoring feedback and growth plans | `stable` |
 
 ### Agents (`agents/*.md`)
 
