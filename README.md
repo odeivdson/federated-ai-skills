@@ -51,6 +51,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`repo-bootstrap`](skills/repo-bootstrap/SKILL.md) | Inspects repositories to generate `.ai/context.yaml` and `AGENTS.md` from observed files | `stable` |
 | [`god-class-decomposition`](skills/god-class-decomposition/SKILL.md) | Incrementally decomposes 2k+ line God Classes and patchwork services safely | `stable` |
 | [`atomic-commit-hygiene`](skills/atomic-commit-hygiene/SKILL.md) | Splits mixed-responsibility changes into cohesive, single-responsibility commits | `stable` |
+| [`proactive-app-audit`](skills/proactive-app-audit/SKILL.md) | Performs exploratory, evidence-based health audits across architecture, resilience, and security | `stable` |
 
 ### Agents (`agents/*.md`)
 

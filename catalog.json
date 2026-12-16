@@ -200,6 +200,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Splits mixed-responsibility working trees into cohesive, single-responsibility Conventional Commits."
+    },
+    {
+      "name": "proactive-app-audit",
+      "path": "skills/proactive-app-audit/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests."
     }
   ],
   "agents": [

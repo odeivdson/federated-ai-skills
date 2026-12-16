@@ -6,6 +6,7 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 - [`pipeline-state-template.md`](pipeline-state-template.md) — Externalized `.ai/pipeline-state.md` checkpoint for resuming multi-step pipelines across sessions.
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
 - [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
+- [`app-audit-report-template.md`](app-audit-report-template.md) — Standardized Proactive Application Audit Report (scorecard, impact-ranked findings & opportunities) enforced by `proactive-app-audit`.
 - [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria** with a **Technical Description** section.
 - [`jira-task-business.md`](jira-task-business.md) — Business/PO/QA validation subtask template.
 - [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template.

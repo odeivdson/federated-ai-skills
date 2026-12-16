@@ -64,6 +64,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Concurrency / race condition / lock audit | `concurrency-race-audit` -> `test-edge-cases` | Require atomic guard and parallel/duplicate test coverage |
 | Dockerfile / Kubernetes / Helm / Terraform review | `iac-terraform-helm-review` -> `security-auditor` | Enforce least-privilege IAM and non-root containers |
 | New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
+| Proactive application / service health audit (no prior incident) | `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line`); output prioritized `P0/P1/P2` remediation roadmap |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
