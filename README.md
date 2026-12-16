@@ -36,14 +36,28 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`feature-kickoff`](skills/feature-kickoff/SKILL.md) | Reads Jira Epic/Story and drafts technical notes, subtasks, and Xray test cases | `stable` |
 | [`incident-root-cause`](skills/incident-root-cause/SKILL.md) | Correlates Grafana, Dynatrace, Kibana, and read-only DB state for root-cause analysis | `stable` |
 | [`change-request-prep`](skills/change-request-prep/SKILL.md) | Prepares concise Freshservice Change Requests (Executive Summary, versions, tasks, rollback) | `stable` |
+| [`db-migration-safety`](skills/db-migration-safety/SKILL.md) | Validates database migrations for lock safety, expand-contract compatibility, and rollback | `stable` |
+| [`api-client-resilience`](skills/api-client-resilience/SKILL.md) | Hardens outbound HTTP/gRPC clients with timeouts, idempotent retries, and circuit breakers | `stable` |
+| [`security-threat-model`](skills/security-threat-model/SKILL.md) | Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before coding | `stable` |
+| [`ci-pipeline-failure-triage`](skills/ci-pipeline-failure-triage/SKILL.md) | Diagnoses failed CI/CD pipeline steps from observed logs and verifies minimal fixes | `stable` |
+| [`postmortem-blameless-writer`](skills/postmortem-blameless-writer/SKILL.md) | Drafts blameless postmortems from incident evidence into `postmortem-template.md` | `stable` |
+| [`kafka-broker-lag-triage`](skills/kafka-broker-lag-triage/SKILL.md) | Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure | `stable` |
+| [`rollback-playbook-exec`](skills/rollback-playbook-exec/SKILL.md) | Guides safe, schema-checked rollback execution and post-rollback verification | `stable` |
+| [`finops-cost-guardrail`](skills/finops-cost-guardrail/SKILL.md) | Detects cloud, database, and observability cost anti-patterns in code and manifests | `stable` |
+| [`dependency-upgrade-triage`](skills/dependency-upgrade-triage/SKILL.md) | Evaluates dependency updates for breaking changes, call-site impact, and tests | `stable` |
+| [`performance-profiling-opt`](skills/performance-profiling-opt/SKILL.md) | Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks | `stable` |
+| [`concurrency-race-audit`](skills/concurrency-race-audit/SKILL.md) | Audits concurrent handlers and persistence layers for race conditions and deadlocks | `stable` |
+| [`iac-terraform-helm-review`](skills/iac-terraform-helm-review/SKILL.md) | Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and reliability | `stable` |
+| [`repo-bootstrap`](skills/repo-bootstrap/SKILL.md) | Inspects repositories to generate `.ai/context.yaml` and `AGENTS.md` from observed files | `stable` |
 
 ### Agents (`agents/*.md`)
 
 | Agent | Purpose | Status |
 | :--- | :--- | :--- |
-| [`pr-reviewer`](agents/pr-reviewer.md) | Reviews diffs for contract safety, coupling, security, observability, and test coverage | `stable` |
+| [`pr-reviewer`](agents/pr-reviewer.md) | Reviews diffs with risk-adaptive depth (`LOW`/`MEDIUM`/`HIGH`) and regression gate | `stable` |
+| [`security-auditor`](agents/security-auditor.md) | Independent read-only security subagent for vulnerabilities, authz, and secret/PII leaks | `stable` |
 | [`context-curator`](agents/context-curator.md) | Extracts recurring architectural learnings into `{{CTX_INSTRUCTIONS_FILE}}` or ADRs without noise | `stable` |
-| [`engineering-orchestrator`](agents/engineering-orchestrator.md) | Routes tasks via `catalog.json` to the right skill pipeline with lazy loading and checkpoints | `stable` |
+| [`engineering-orchestrator`](agents/engineering-orchestrator.md) | Routes tasks via `catalog.json` to parallel/sequential skill pipelines with checkpoints | `stable` |
 
 ### MCP Servers (`mcps/packages/*`)
 

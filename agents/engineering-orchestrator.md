@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -49,19 +49,33 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
 | Prepare a Freshservice Change / GMUD | `change-request-prep` | Require `dryRun` preview & human confirmation before creating Change or Tasks |
-| Release readiness / pre-deploy gate (PR + Jira + Health + GMUD) | `pr-reviewer` -> `jira-story-alignment` -> `incident-root-cause` (active alerts check) -> `change-request-prep` | Require green tests, zero active prod alerts, zero window conflicts, and `dryRun` approval |
-| Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` | Read-only telemetry/DB queries only; verify regression test before fix |
+| Release readiness / pre-deploy gate (PR + Jira + Health + GMUD) | `pr-reviewer` + `security-auditor` + `jira-story-alignment` (parallel) -> `incident-root-cause` (active alerts check) -> `change-request-prep` | Require green tests, security `PASS`, zero active prod alerts, zero window conflicts, and `dryRun` approval |
+| Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` -> `postmortem-blameless-writer` | Read-only telemetry/DB queries only; verify regression test before fix |
+| Active deploy failure / emergency rollback | `rollback-playbook-exec` -> `postmortem-blameless-writer` | Require schema-compatibility check and human confirmation before rollback |
 | DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
+| Consumer lag / rebalance storm / backpressure | `kafka-broker-lag-triage` -> `test-edge-cases` | Verify partition/config impact before changing consumer settings |
+| Database migration / DDL change | `db-migration-safety` -> `test-edge-cases` | Require zero-downtime expand-contract plan and rollback script |
+| Outbound HTTP/gRPC client resilience | `api-client-resilience` -> `test-edge-cases` | Require bounded timeouts and idempotent-only retries |
+| Threat modeling / new auth or sensitive flow | `security-threat-model` -> `spec-to-plan` | Require threat-mitigation table before implementation |
+| CI/CD build or test pipeline failure | `ci-pipeline-failure-triage` | Reproduce locally and fix without relaxing assertions |
+| Dependency / Renovate / Dependabot upgrade | `dependency-upgrade-triage` | Run `{{CMD_TEST}}` and verify call-site compatibility |
+| Latency / N+1 query / FinOps cost optimization | `performance-profiling-opt` / `finops-cost-guardrail` -> `test-edge-cases` | Require measured/observed evidence; no speculative numbers |
+| Concurrency / race condition / lock audit | `concurrency-race-audit` -> `test-edge-cases` | Require atomic guard and parallel/duplicate test coverage |
+| Dockerfile / Kubernetes / Helm / Terraform review | `iac-terraform-helm-review` -> `security-auditor` | Enforce least-privilege IAM and non-root containers |
+| New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
-| PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` to `legacy-impact-map` + `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
+| PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
 ## Execution Rules
 
 1. **Lazy Skill Loading:** Never preload all skills into context; read only the `SKILL.md` or `agents/*.md` needed for the current step.
-2. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
+2. **Parallel Subagent Execution:** For `HIGH`-risk PR reviews and release-readiness gates, dispatch independent read-only checks (`pr-reviewer`, `security-auditor`, `jira-story-alignment`) in parallel and synthesize their findings before the human checkpoint.
+3. **Pipeline State Checkpoint:** For multi-step pipelines (3+ steps), record completed steps, pending approvals, and observed artifacts in a concise checkpoint (e.g., `.ai/pipeline-state.md` if requested) so interrupted sessions can resume without repeating finished steps.
+4. **Evidence-Only Discipline:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`.
+5. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
    - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`, `freshservice_*`) are already active in the session.
    - If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.
    - If the IDE has not yet registered the server, instruct the user to register `mcps/mcp-config.example.json` (with their `.env` credentials) and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
-3. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
-4. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.
+6. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
+7. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.

@@ -95,6 +95,97 @@
       "version": "1.1.0",
       "status": "stable",
       "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira."
+    },
+    {
+      "name": "db-migration-safety",
+      "path": "skills/db-migration-safety/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Validates database migrations for lock safety, expand-contract compatibility, and rollback readiness."
+    },
+    {
+      "name": "api-client-resilience",
+      "path": "skills/api-client-resilience/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Hardens outbound HTTP/gRPC clients with bounded timeouts, idempotent retries, and circuit breakers."
+    },
+    {
+      "name": "security-threat-model",
+      "path": "skills/security-threat-model/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation."
+    },
+    {
+      "name": "ci-pipeline-failure-triage",
+      "path": "skills/ci-pipeline-failure-triage/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Diagnoses failed CI/CD pipeline steps from observed logs and verifies minimal local fixes."
+    },
+    {
+      "name": "postmortem-blameless-writer",
+      "path": "skills/postmortem-blameless-writer/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Drafts blameless postmortems from incident evidence into templates/postmortem-template.md."
+    },
+    {
+      "name": "kafka-broker-lag-triage",
+      "path": "skills/kafka-broker-lag-triage/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure."
+    },
+    {
+      "name": "rollback-playbook-exec",
+      "path": "skills/rollback-playbook-exec/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Guides safe, schema-checked rollback execution and post-rollback observability verification."
+    },
+    {
+      "name": "finops-cost-guardrail",
+      "path": "skills/finops-cost-guardrail/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Detects cloud, database, and observability cost anti-patterns in code and infra manifests."
+    },
+    {
+      "name": "dependency-upgrade-triage",
+      "path": "skills/dependency-upgrade-triage/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Evaluates dependency updates for breaking changes, call-site impact, and test verification."
+    },
+    {
+      "name": "performance-profiling-opt",
+      "path": "skills/performance-profiling-opt/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks without regressions."
+    },
+    {
+      "name": "concurrency-race-audit",
+      "path": "skills/concurrency-race-audit/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates."
+    },
+    {
+      "name": "iac-terraform-helm-review",
+      "path": "skills/iac-terraform-helm-review/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and rollout safety."
+    },
+    {
+      "name": "repo-bootstrap",
+      "path": "skills/repo-bootstrap/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Inspects repositories to generate accurate .ai/context.yaml and AGENTS.md from observed manifests."
     }
   ],
   "agents": [
@@ -106,6 +197,13 @@
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
     {
+      "name": "security-auditor",
+      "path": "agents/security-auditor.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks."
+    },
+    {
       "name": "context-curator",
       "path": "agents/context-curator.md",
       "version": "1.0.0",
@@ -115,9 +213,9 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
-      "summary": "Routes developer requests via catalog.json to the right skill pipeline with lazy loading and human checkpoints."
+      "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }
   ],
   "mcps": [
