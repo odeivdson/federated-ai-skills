@@ -98,3 +98,34 @@ if (process.env.FRESHSERVICE_BASE_URL && process.env.FRESHSERVICE_API_KEY) {
 } else {
   console.log("[SKIP] Freshservice (FRESHSERVICE_BASE_URL / FRESHSERVICE_API_KEY not set)");
 }
+
+console.log(
+  process.env.GIT_TOKEN
+    ? `[CFG]  Git Hosting (${process.env.GIT_PROVIDER ?? "github"}) token configured`
+    : "[SKIP] Git Hosting (GIT_TOKEN not set)",
+);
+console.log(
+  process.env.CONFLUENCE_BASE_URL && process.env.CONFLUENCE_API_TOKEN
+    ? "[CFG]  Confluence Docs configured"
+    : "[SKIP] Confluence Docs (CONFLUENCE_BASE_URL / CONFLUENCE_API_TOKEN not set)",
+);
+console.log(
+  process.env.KAFKA_REST_URL
+    ? "[CFG]  Kafka REST Proxy configured"
+    : "[SKIP] Kafka REST Proxy (KAFKA_REST_URL not set)",
+);
+console.log(
+  process.env.RABBITMQ_MGMT_URL
+    ? "[CFG]  RabbitMQ Management configured"
+    : "[SKIP] RabbitMQ Management (RABBITMQ_MGMT_URL not set)",
+);
+console.log(
+  process.env.POSTGRES_URL
+    ? "[CFG]  PostgreSQL URL configured"
+    : "[SKIP] PostgreSQL (POSTGRES_URL not set)",
+);
+console.log(
+  process.env.REDIS_URL
+    ? "[CFG]  Redis URL configured"
+    : "[SKIP] Redis (REDIS_URL not set)",
+);

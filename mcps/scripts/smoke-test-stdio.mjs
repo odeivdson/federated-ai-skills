@@ -128,3 +128,31 @@ await testMcpServer(
     "freshservice_update_change_task",
   ],
 );
+
+await testMcpServer(
+  "mcp-git-hosting",
+  "packages/mcp-git-hosting/dist/index.js",
+  { GIT_PROVIDER: "github", GIT_API_URL: "https://api.github.com" },
+  ["git_get_pull_request", "git_list_pr_files", "git_get_pr_comments", "git_get_pipeline_status", "git_get_job_log_tail"],
+);
+
+await testMcpServer(
+  "mcp-confluence-docs",
+  "packages/mcp-confluence-docs/dist/index.js",
+  {},
+  ["docs_search_pages", "docs_get_page"],
+);
+
+await testMcpServer(
+  "mcp-messaging-brokers",
+  "packages/mcp-messaging-brokers/dist/index.js",
+  {},
+  ["broker_get_kafka_consumer_lag", "broker_list_rabbit_queues", "broker_peek_rabbit_dlq"],
+);
+
+await testMcpServer(
+  "mcp-postgres-redis",
+  "packages/mcp-postgres-redis/dist/index.js",
+  {},
+  ["postgres_query_readonly", "redis_inspect_key"],
+);
