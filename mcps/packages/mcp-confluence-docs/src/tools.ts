@@ -3,6 +3,18 @@ import { toToolErrorResult, toToolTextResult } from "@dev-context-mcps/shared";
 import { z } from "zod";
 import { HttpConfluenceClient } from "./clients.js";
 
+export function buildConfluenceCql(query: string, spaceKey?: string): string {
+  const safeQuery = query.replace(/[\\"]/g, "").trim();
+  if (!safeQuery) {
+    throw new Error("Search query cannot be empty after sanitization.");
+  }
+  if (spaceKey) {
+    const safeSpace = spaceKey.replace(/[\\"]/g, "").trim();
+    return `space = "${safeSpace}" AND text ~ "${safeQuery}"`;
+  }
+  return `text ~ "${safeQuery}"`;
+}
+
 export function registerConfluenceTools(server: McpServer, client: HttpConfluenceClient): void {
   server.tool(
     "docs_search_pages",
@@ -14,9 +26,7 @@ export function registerConfluenceTools(server: McpServer, client: HttpConfluenc
     },
     async ({ query, spaceKey, limit }) => {
       try {
-        const cql = spaceKey
-          ? `space = "${spaceKey.replace(/"/g, "")}" AND text ~ "${query.replace(/"/g, "")}"`
-          : `text ~ "${query.replace(/"/g, "")}"`;
+        const cql = buildConfluenceCql(query, spaceKey);
         return toToolTextResult(await client.searchPages(cql, limit));
       } catch (err) {
         return toToolErrorResult(err instanceof Error ? err.message : String(err));

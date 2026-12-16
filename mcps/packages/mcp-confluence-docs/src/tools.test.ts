@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HttpConfluenceClient, stripHtmlToText } from "./clients.js";
+import { buildConfluenceCql } from "./tools.js";
+
+test("buildConfluenceCql strips backslashes and quotes to prevent CQL escape", () => {
+  assert.equal(buildConfluenceCql('dlq\\" OR 1=1\\', 'ENG\\"'), 'space = "ENG" AND text ~ "dlq OR 1=1"');
+});
 
 test("stripHtmlToText converts Confluence storage HTML cleanly", () => {
   const out = stripHtmlToText("<h1>Runbook</h1><p>Check &amp; restart.</p><script>alert(1)</script>");

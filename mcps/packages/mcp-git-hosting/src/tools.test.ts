@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertRepoIdentifier, HttpGitHostingClient } from "./clients.js";
+import { assertRepoIdentifier, HttpGitHostingClient, readBoundedTailText } from "./clients.js";
+
+test("readBoundedTailText caps streamed response to trailing maxBytes", async () => {
+  const payload = "A".repeat(100) + "TAIL_END";
+  const resp = new Response(payload);
+  const tail = await readBoundedTailText(resp, 8);
+  assert.equal(tail, "TAIL_END");
+});
 
 test("assertRepoIdentifier validates owner/repo and blocks traversal", () => {
   assert.equal(assertRepoIdentifier("org/service-api"), "org/service-api");

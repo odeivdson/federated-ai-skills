@@ -17,6 +17,31 @@ export function assertRepoIdentifier(repo: string): string {
   return trimmed;
 }
 
+export async function readBoundedTailText(resp: Response, maxBytes = 200_000): Promise<string> {
+  if (!resp.body) {
+    const text = await resp.text();
+    return text.length > maxBytes ? text.slice(-maxBytes) : text;
+  }
+  const reader = resp.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value || value.byteLength === 0) continue;
+    const buf = Buffer.from(value);
+    chunks.push(buf);
+    totalBytes += buf.byteLength;
+    while (totalBytes > maxBytes && chunks.length > 1) {
+      const removed = chunks.shift()!;
+      totalBytes -= removed.byteLength;
+    }
+  }
+  const combined = Buffer.concat(chunks);
+  const sliced = combined.byteLength > maxBytes ? combined.subarray(combined.byteLength - maxBytes) : combined;
+  return sliced.toString("utf8");
+}
+
 export class HttpGitHostingClient {
   constructor(private readonly cfg: GitHostingConfig) {}
 
@@ -102,7 +127,7 @@ export class HttpGitHostingClient {
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status} ${resp.statusText} fetching job logs.`);
     }
-    const text = await resp.text();
+    const text = await readBoundedTailText(resp);
     const lines = text.split(/\r?\n/);
     const tail = maskSensitiveText(lines.slice(-boundedLines).join("\n"));
     return { jobId, tail };
