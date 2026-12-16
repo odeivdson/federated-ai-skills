@@ -49,6 +49,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`concurrency-race-audit`](skills/concurrency-race-audit/SKILL.md) | Audits concurrent handlers and persistence layers for race conditions and deadlocks | `stable` |
 | [`iac-terraform-helm-review`](skills/iac-terraform-helm-review/SKILL.md) | Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and reliability | `stable` |
 | [`repo-bootstrap`](skills/repo-bootstrap/SKILL.md) | Inspects repositories to generate `.ai/context.yaml` and `AGENTS.md` from observed files | `stable` |
+| [`god-class-decomposition`](skills/god-class-decomposition/SKILL.md) | Incrementally decomposes 2k+ line God Classes and patchwork services safely | `stable` |
 
 ### Agents (`agents/*.md`)
 

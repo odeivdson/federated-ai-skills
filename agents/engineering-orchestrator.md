@@ -43,6 +43,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | :--- | :--- | :--- |
 | New feature / RFC / endpoint / event | `spec-to-plan` -> `contract-evolution-check` (if schema changes) -> `contract-driven-implementation` -> `test-edge-cases` -> `pr-reviewer` | Pause for approval after `spec-to-plan` if `{{CTX_CONTRACTS_DIR}}` changes |
 | Refactoring or modifying legacy code | `legacy-impact-map` -> `spec-to-plan` -> `contract-driven-implementation` -> `test-edge-cases` | Pause for approval after `legacy-impact-map` on `HIGH` blast radius |
+| Decomposing God Classes (1k–2k+ lines) / patchwork services | `legacy-impact-map` -> `god-class-decomposition` -> `test-edge-cases` -> `pr-reviewer` | Require characterization tests green before extraction and `{{CMD_TEST}}` after each step |
 | Harden tests / bug reproduction | `test-edge-cases` | Run `{{CMD_TEST}}` and report observed pass/fail |
 | Add logging / tracing / metrics | `observability-instrumentation` -> `test-edge-cases` | Verify zero PII exposure and run `{{CMD_TEST}}` |
 | API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |

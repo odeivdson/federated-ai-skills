@@ -186,6 +186,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Inspects repositories to generate accurate .ai/context.yaml and AGENTS.md from observed manifests."
+    },
+    {
+      "name": "god-class-decomposition",
+      "path": "skills/god-class-decomposition/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction."
     }
   ],
   "agents": [
