@@ -52,6 +52,11 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`god-class-decomposition`](skills/god-class-decomposition/SKILL.md) | Incrementally decomposes 2k+ line God Classes and patchwork services safely | `stable` |
 | [`atomic-commit-hygiene`](skills/atomic-commit-hygiene/SKILL.md) | Splits mixed-responsibility changes into cohesive, single-responsibility commits | `stable` |
 | [`proactive-app-audit`](skills/proactive-app-audit/SKILL.md) | Performs exploratory, evidence-based health audits across architecture, resilience, and security | `stable` |
+| [`rfc-design-doc-writer`](skills/rfc-design-doc-writer/SKILL.md) | Authors RFCs / Technical Design Docs with non-goals, contracts, security, and rollback | `stable` |
+| [`tech-debt-business-case`](skills/tech-debt-business-case/SKILL.md) | Translates technical debt into impact-ranked business cases and sprint-ready proposals | `stable` |
+| [`cross-team-dependency-map`](skills/cross-team-dependency-map/SKILL.md) | Maps cross-squad dependencies, shared contracts, and safe multi-team deploy sequences | `stable` |
+| [`release-status-briefing`](skills/release-status-briefing/SKILL.md) | Consolidates PRs, Jira, Xray, alerts, and GMUDs into an executive release briefing | `stable` |
+| [`service-onboarding-guide`](skills/service-onboarding-guide/SKILL.md) | Generates an evidence-based onboarding guide with entry points, pitfalls, and setup | `stable` |
 
 ### Agents (`agents/*.md`)
 

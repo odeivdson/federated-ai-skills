@@ -207,6 +207,41 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests."
+    },
+    {
+      "name": "rfc-design-doc-writer",
+      "path": "skills/rfc-design-doc-writer/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Authors comprehensive RFCs and Technical Design Docs covering non-goals, contracts, security, rollout, and rollback."
+    },
+    {
+      "name": "tech-debt-business-case",
+      "path": "skills/tech-debt-business-case/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Translates technical debt and audit findings into impact-ranked business cases and sprint-ready Jira proposals."
+    },
+    {
+      "name": "cross-team-dependency-map",
+      "path": "skills/cross-team-dependency-map/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Maps cross-squad service dependencies, shared contracts, blockers, and safe multi-team deploy sequences."
+    },
+    {
+      "name": "release-status-briefing",
+      "path": "skills/release-status-briefing/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Consolidates PRs, Jira Stories, Xray tests, prod health, and GMUD status into an executive release briefing."
+    },
+    {
+      "name": "service-onboarding-guide",
+      "path": "skills/service-onboarding-guide/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Generates an evidence-based onboarding guide with entry points, conventions, known pitfalls, and local setup."
     }
   ],
   "agents": [

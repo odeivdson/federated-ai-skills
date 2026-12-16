@@ -65,6 +65,11 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Dockerfile / Kubernetes / Helm / Terraform review | `iac-terraform-helm-review` -> `security-auditor` | Enforce least-privilege IAM and non-root containers |
 | New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
 | Proactive application / service health audit (no prior incident) | `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line`); output prioritized `P0/P1/P2` remediation roadmap |
+| Authoring or reviewing an RFC / Technical Design Doc | `rfc-design-doc-writer` | Use `templates/rfc-design-doc-template.md`; confirm non-goals & rollback |
+| Prioritizing technical debt for PO / sprint roadmap | `tech-debt-business-case` | Ground risk/cost claims in observed code, audit, or incident evidence |
+| Cross-team dependency mapping / multi-squad deploy order | `cross-team-dependency-map` | Verify producer/consumer contract compatibility and safe rollout order |
+| Executive release / sprint status briefing | `release-status-briefing` | Use `templates/release-briefing-template.md`; mark unqueried tools `UNVERIFIED` |
+| Developer onboarding guide for a service | `service-onboarding-guide` | Cite only observed commands, entry points, and `{{CTX_ADR_DIR}}` |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |

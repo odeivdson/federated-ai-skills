@@ -7,6 +7,8 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
 - [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
 - [`app-audit-report-template.md`](app-audit-report-template.md) — Standardized Proactive Application Audit Report (scorecard, impact-ranked findings & opportunities) enforced by `proactive-app-audit`.
+- [`rfc-design-doc-template.md`](rfc-design-doc-template.md) — Standardized RFC / Technical Design Doc enforced by `rfc-design-doc-writer`.
+- [`release-briefing-template.md`](release-briefing-template.md) — Executive Release & Sprint Status Briefing enforced by `release-status-briefing`.
 - [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria** with a **Technical Description** section.
 - [`jira-task-business.md`](jira-task-business.md) — Business/PO/QA validation subtask template.
 - [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template.
