@@ -31,7 +31,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 
 ## Context Resolution Protocol
 
-1. Read `{{CTX_INSTRUCTIONS_FILE}}` and any local context file (`.ai/workspace.context.yaml` or `.ai/context.yaml` if present).
+1. Read `{{CTX_INSTRUCTIONS_FILE}}`, any local context file (`.ai/workspace.context.yaml` or `.ai/context.yaml` if present), and `.ai/pipeline-state.md` (if present, to auto-resume interrupted work).
 2. Read `catalog.json` before loading any `SKILL.md` body.
 3. Apply `default` values for missing `optional` placeholders and list assumed defaults at the top of your response.
 4. Halt and ask the user **only** if `{{PROJECT_STACK}}` or `{{CTX_INSTRUCTIONS_FILE}}` cannot be resolved or safely inferred.
@@ -66,17 +66,19 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
 | PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
+| Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
 ## Execution Rules
 
 1. **Lazy Skill Loading:** Never preload all skills into context; read only the `SKILL.md` or `agents/*.md` needed for the current step.
 2. **Parallel Subagent Execution:** For `HIGH`-risk PR reviews and release-readiness gates, dispatch independent read-only checks (`pr-reviewer`, `security-auditor`, `jira-story-alignment`) in parallel and synthesize their findings before the human checkpoint.
-3. **Pipeline State Checkpoint:** For multi-step pipelines (3+ steps), record completed steps, pending approvals, and observed artifacts in a concise checkpoint (e.g., `.ai/pipeline-state.md` if requested) so interrupted sessions can resume without repeating finished steps.
-4. **Evidence-Only Discipline:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`.
-5. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
+3. **Pipeline State Checkpoint & Auto-Resume:** For multi-step pipelines (3+ steps), maintain `.ai/pipeline-state.md` using `templates/pipeline-state-template.md` after each completed milestone/approval so any new or compacted session resumes without losing working memory.
+4. **Atomic Commit Discipline:** Never bundle unrelated refactors, migrations, and features into a single mega-commit; split into single-responsibility commits via `atomic-commit-hygiene`.
+5. **Evidence-Only Discipline:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`.
+6. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
    - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`, `freshservice_*`) are already active in the session.
    - If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.
    - If the IDE has not yet registered the server, instruct the user to register `mcps/mcp-config.example.json` (with their `.env` credentials) and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
-6. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
-7. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.
+7. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
+8. **Fallback:** If no existing skill fits the task cleanly in `{{PROJECT_NAME}}` (`{{PROJECT_STACK}}`), state the gap and suggest scaffolding a new skill via `skill-scaffolder`.
