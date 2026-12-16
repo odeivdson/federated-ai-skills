@@ -242,6 +242,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Generates an evidence-based onboarding guide with entry points, conventions, known pitfalls, and local setup."
+    },
+    {
+      "name": "executive-bluf-star",
+      "path": "skills/executive-bluf-star/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Drafts evidence-based BLUF updates and STAR impact narratives for Tech Leads and stakeholders."
     }
   ],
   "agents": [

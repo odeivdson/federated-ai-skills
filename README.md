@@ -57,6 +57,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`cross-team-dependency-map`](skills/cross-team-dependency-map/SKILL.md) | Maps cross-squad dependencies, shared contracts, and safe multi-team deploy sequences | `stable` |
 | [`release-status-briefing`](skills/release-status-briefing/SKILL.md) | Consolidates PRs, Jira, Xray, alerts, and GMUDs into an executive release briefing | `stable` |
 | [`service-onboarding-guide`](skills/service-onboarding-guide/SKILL.md) | Generates an evidence-based onboarding guide with entry points, pitfalls, and setup | `stable` |
+| [`executive-bluf-star`](skills/executive-bluf-star/SKILL.md) | Drafts evidence-based BLUF executive updates and STAR impact narratives | `stable` |
 
 ### Agents (`agents/*.md`)
 
