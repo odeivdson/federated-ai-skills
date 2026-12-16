@@ -6,6 +6,7 @@
 | **Repository / Branch** | `<repo> (<branch-or-commit>)` |
 | **Stack** | `<language / framework / runtime>` |
 | **Overall Health** | `HEALTHY` \| `AT_RISK` \| `CRITICAL` |
+| **Context Isolation** | `BLIND_SUBAGENT` \| `SINGLE_SESSION_FALLBACK` |
 | **Regressions Status** | `NONE_OBSERVED` \| `FOUND` \| `UNVERIFIED` |
 
 ## Executive Summary
@@ -35,9 +36,9 @@
 ## 3. Failures, Regressions, Gaps & Technical Debt (Descending Order of Impact)
 > **Evidence-Only:** Ranked strictly from highest (`P0 Critical`) to lowest (`P3 Low`) impact. Every row must cite directly observed `file:line` or command output.
 
-| Rank | Impact | Type | Pillar | Location (`file:line`) | Observed Evidence & Risk | Recommended Skill / Action |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `P0 Critical` | `Regression \| Failure \| Gap \| Tech Debt` | `<pillar>` | `path/to/file:line` | `<what was observed and concrete risk>` | `<skill or fix>` |
+| Rank | Impact | Epistemic Status | Type | Pillar | Location (`file:line`) | Observed Evidence & Risk | Falsification Check | Recommended Skill / Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `1` | `P0 Critical` | `PROVEN \| OBSERVED_INFERENCE \| UNVERIFIED` | `Regression \| Failure \| Gap \| Tech Debt` | `<pillar>` | `path/to/file:line` | `<what was observed and concrete risk>` | `<what was checked to rule out false positive>` | `<skill or fix>` |
 
 ## 4. Mapped Opportunities (Descending Order of Impact)
 > Ranked strictly from highest (`HIGH`) to lowest (`LOW`) expected impact.

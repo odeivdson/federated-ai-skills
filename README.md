@@ -61,6 +61,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`frontend-a11y-perf-audit`](skills/frontend-a11y-perf-audit/SKILL.md) | Audits frontend apps for WCAG accessibility, web performance, and UI contracts | `stable` |
 | [`oncall-shift-handoff`](skills/oncall-shift-handoff/SKILL.md) | Generates an evidence-based on-call shift handoff for alerts, deploys, and DLQs | `stable` |
 | [`tl-mentoring-feedback`](skills/tl-mentoring-feedback/SKILL.md) | Turns recurring PR patterns into constructive SBI mentoring feedback and growth plans | `stable` |
+| [`critical-evidence-gate`](skills/critical-evidence-gate/SKILL.md) | Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -144,6 +145,7 @@ Validate schemas, official placeholders, `catalog.json`, harness scripts, and co
 ```bash
 node --test scripts/*.test.mjs
 node scripts/validate-repo.mjs
+node scripts/verify-evidence.mjs <report-path>
 ```
 
 Behavioral regression scenarios for `pr-reviewer` and `dlq-incident-triage` live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)).

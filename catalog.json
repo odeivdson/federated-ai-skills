@@ -270,6 +270,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Turns recurring PR/code patterns into constructive SBI mentoring feedback and a 2-week growth plan."
+    },
+    {
+      "name": "critical-evidence-gate",
+      "path": "skills/critical-evidence-gate/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses."
     }
   ],
   "agents": [

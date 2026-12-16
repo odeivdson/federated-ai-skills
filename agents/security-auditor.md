@@ -30,7 +30,7 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 1. Read `{{CTX_INSTRUCTIONS_FILE}}`, `{{POL_SECURITY_CHECKLIST}}`, and `{{CTX_CONTRACTS_DIR}}`.
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults.
 3. Halt and ask the user **only** if `{{PROJECT_STACK}}` or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved.
-4. **Evidence-Only Rule:** Never invent undocumented threats, compliance rules, or unverified flows; cite exact `file:line` evidence for every finding and mark uninspected paths `UNVERIFIED (not observed)`.
+4. **Evidence-Only & Anti-Bias Rule (`critical-evidence-gate`):** Never invent undocumented threats, compliance rules, or unverified flows; cite exact `file:line` evidence, record a `Falsification Check` (e.g., upstream authz/validation checked), classify each finding as `PROVEN | OBSERVED_INFERENCE | UNVERIFIED`, and never mark `CRITICAL`/`HIGH` on `UNVERIFIED` items.
 
 ## Audit Rubric
 
@@ -42,6 +42,7 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 
 ## Output Format
 
+- **Context Isolation:** `BLIND_SUBAGENT` \| `SINGLE_SESSION_FALLBACK`
 - **Assumed Defaults:** List any `optional` defaults applied.
-- **Security Findings Table:** `Severity (CRITICAL | HIGH | MEDIUM | LOW)` | `Category` | `Location (file:line)` | `Observed Evidence` | `Required Remediation`.
-- **Security Gate:** `PASS` or `FAIL` (mandatory `FAIL` on any `CRITICAL` or `HIGH` finding).
+- **Security Findings Table:** `Severity (CRITICAL | HIGH | MEDIUM | LOW)` | `Epistemic Status (PROVEN | OBSERVED_INFERENCE | UNVERIFIED)` | `Category` | `Location (file:line)` | `Observed Evidence` | `Falsification Check` | `Required Remediation`.
+- **Security Gate:** `PASS` or `FAIL` (mandatory `FAIL` on any `PROVEN` or `OBSERVED_INFERENCE` `CRITICAL`/`HIGH` finding).

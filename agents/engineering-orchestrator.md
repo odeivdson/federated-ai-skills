@@ -51,9 +51,9 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
 | Prepare a Freshservice Change / GMUD | `change-request-prep` | Require `dryRun` preview & human confirmation before creating Change or Tasks |
 | Release readiness / pre-deploy gate (PR + Jira + Health + GMUD) | `pr-reviewer` + `security-auditor` + `jira-story-alignment` (parallel) -> `incident-root-cause` (active alerts check) -> `change-request-prep` | Require green tests, security `PASS`, zero active prod alerts, zero window conflicts, and `dryRun` approval |
-| Production / staging incident investigation (E2E telemetry + DBs) | `incident-root-cause` -> `test-edge-cases` -> `postmortem-blameless-writer` | Read-only telemetry/DB queries only; verify regression test before fix |
+| Production / staging incident investigation (E2E telemetry + DBs) | `critical-evidence-gate` + `incident-root-cause` -> `test-edge-cases` -> `postmortem-blameless-writer` | Read-only telemetry/DB queries only; require >=2 competing hypotheses and regression test before fix |
 | Active deploy failure / emergency rollback | `rollback-playbook-exec` -> `postmortem-blameless-writer` | Require schema-compatibility check and human confirmation before rollback |
-| DLQ spike / poison-pill / consumer idempotency incident | `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
+| DLQ spike / poison-pill / consumer idempotency incident | `critical-evidence-gate` + `dlq-incident-triage` -> `test-edge-cases` | Block DLQ redrive until consumer idempotency is verified |
 | Consumer lag / rebalance storm / backpressure | `kafka-broker-lag-triage` -> `test-edge-cases` | Verify partition/config impact before changing consumer settings |
 | Database migration / DDL change | `db-migration-safety` -> `test-edge-cases` | Require zero-downtime expand-contract plan and rollback script |
 | Outbound HTTP/gRPC client resilience | `api-client-resilience` -> `test-edge-cases` | Require bounded timeouts and idempotent-only retries |
@@ -64,7 +64,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Concurrency / race condition / lock audit | `concurrency-race-audit` -> `test-edge-cases` | Require atomic guard and parallel/duplicate test coverage |
 | Dockerfile / Kubernetes / Helm / Terraform review | `iac-terraform-helm-review` -> `security-auditor` | Enforce least-privilege IAM and non-root containers |
 | New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
-| Proactive application / service health audit (no prior incident) | `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line`); output prioritized `P0/P1/P2` remediation roadmap |
+| Proactive application / service health audit (no prior incident) | `critical-evidence-gate` + `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line` + falsification check); output prioritized `P0/P1/P2` remediation roadmap |
 | Authoring or reviewing an RFC / Technical Design Doc | `rfc-design-doc-writer` | Use `templates/rfc-design-doc-template.md`; confirm non-goals & rollback |
 | Prioritizing technical debt for PO / sprint roadmap | `tech-debt-business-case` | Ground risk/cost claims in observed code, audit, or incident evidence |
 | Cross-team dependency mapping / multi-squad deploy order | `cross-team-dependency-map` | Verify producer/consumer contract compatibility and safe rollout order |
@@ -75,7 +75,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | On-call shift handoff summary | `oncall-shift-handoff` | Mark unqueried telemetry/ticketing sources `UNVERIFIED (not checked)` |
 | Tech Lead 1:1 mentoring / constructive PR feedback | `tl-mentoring-feedback` | Ground SBI feedback in observed PR/code examples only |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
-| PR / diff review before merge | `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed regression |
+| PR / diff review before merge | `critical-evidence-gate` + `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed (`PROVEN`/`OBSERVED_INFERENCE`) regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
@@ -85,7 +85,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 2. **Parallel Subagent Execution:** For `HIGH`-risk PR reviews and release-readiness gates, dispatch independent read-only checks (`pr-reviewer`, `security-auditor`, `jira-story-alignment`) in parallel and synthesize their findings before the human checkpoint.
 3. **Pipeline State Checkpoint & Auto-Resume:** For multi-step pipelines (3+ steps), maintain `.ai/pipeline-state.md` using `templates/pipeline-state-template.md` after each completed milestone/approval so any new or compacted session resumes without losing working memory.
 4. **Atomic Commit Discipline:** Never bundle unrelated refactors, migrations, and features into a single mega-commit; split into single-responsibility commits via `atomic-commit-hygiene`.
-5. **Evidence-Only Discipline:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`.
+5. **Evidence-Only & Anti-Bias Gate:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`. For critical read-only analyses (Code Review, Security/App Audit, Bug/Incident RCA, DLQ Triage), automatically load `critical-evidence-gate`, dispatch independent subagent(s) with **raw artifacts only** (omitting author rationale or prior hypotheses to prevent anchoring, or explicitly mark `SINGLE_SESSION_FALLBACK` if subagent isolation is unavailable), require `Epistemic Status` + `Falsification Check` (or >=2 competing hypotheses for RCA), and verify generated reports via `node scripts/verify-evidence.mjs <report-path>` when available.
 6. **MCP Pre-Flight & Initialization:** When a selected skill requires external delivery/runtime context (`mcp-jira` for Jira/Xray, `mcp-observability` for Kibana/Grafana/Dynatrace, `mcp-data-readonly` for MongoDB/Sybase, `mcp-freshservice` for Change/GMUD management):
    - First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`, `freshservice_*`) are already active in the session.
    - If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.

@@ -6,6 +6,7 @@
 | **Jira Story** | `<PROJ-123 or N/A>` |
 | **Repository / Stack** | `<service-name> (<stack>)` |
 | **Risk Tier** | `LOW` \| `MEDIUM` \| `HIGH` |
+| **Context Isolation** | `BLIND_SUBAGENT` \| `SINGLE_SESSION_FALLBACK` |
 | **Regression Check** | `PASS` \| `FAIL` |
 | **Merge Verdict** | `APPROVE` \| `COMMENT` \| `REQUEST_CHANGES` |
 
@@ -38,9 +39,9 @@
 
 ## 4. Findings
 
-| Severity | Dimension | Location (`file:line`) | Evidence & Finding | Remediation |
-| :--- | :--- | :--- | :--- | :--- |
-| `CRITICAL \| WARNING \| INFO` | `Regression \| Contracts \| Security \| Resilience \| Observability \| Tests` | `path/to/file:line` | `<what was observed in code/diff>` | `<concrete fix required>` |
+| Severity | Epistemic Status | Dimension | Location (`file:line`) | Evidence & Finding | Falsification Check | Remediation |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `CRITICAL \| WARNING \| INFO` | `PROVEN \| OBSERVED_INFERENCE \| UNVERIFIED` | `Regression \| Contracts \| Security \| Resilience \| Observability \| Tests` | `path/to/file:line` | `<what was observed in code/diff>` | `<what was checked to rule out false positive>` | `<concrete fix required>` |
 
 *(If no findings: `No findings observed in the inspected scope.`)*
 

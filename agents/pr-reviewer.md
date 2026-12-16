@@ -41,7 +41,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 1. Read `{{CTX_INSTRUCTIONS_FILE}}` and active `federated-ai-workspace` bindings.
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults at the start of the review.
 3. Stop and ask the user **only** if `{{PROJECT_STACK}}`, `{{CMD_TEST}}`, or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved or safely inferred.
-4. **Evidence-Only Rule:** **Never** invent undocumented compliance rules, business flows, callers, queues, or external service contracts outside directly inspected code, `{{CTX_INSTRUCTIONS_FILE}}`, `{{CTX_DOMAIN_RULES}}`, and `{{CTX_CONTRACTS_DIR}}`. Every finding and regression claim must cite observed `file:line` or tool output; anything not directly inspected must be marked `UNVERIFIED (not observed)`.
+4. **Evidence-Only & Anti-Bias Rule (`critical-evidence-gate`):** **Never** invent undocumented compliance rules, business flows, callers, queues, or external service contracts outside directly inspected code, `{{CTX_INSTRUCTIONS_FILE}}`, `{{CTX_DOMAIN_RULES}}`, and `{{CTX_CONTRACTS_DIR}}`. Every finding and regression claim must cite observed `file:line` or tool output, include a `Falsification Check` (what was checked to rule out a false positive), and be classified as `PROVEN | OBSERVED_INFERENCE | UNVERIFIED`. Anything not directly inspected must be marked `UNVERIFIED (not observed)` and must never justify `CRITICAL` or `REQUEST_CHANGES`.
 
 ## Phase 0: Risk & Depth Triage
 
@@ -92,8 +92,8 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 
 **Always** format your review strictly using `templates/code-review-report-template.md` so every shared review follows the exact same document structure:
 
-- Populate all metadata fields (`Risk Tier`, `Regression Check`, `Merge Verdict`) and lead with the **Executive Summary**.
+- Populate all metadata fields (`Risk Tier`, `Context Isolation`, `Regression Check`, `Merge Verdict`) and lead with the **Executive Summary**.
 - List **Assumed Defaults**, **Inspected Scope**, and any **`UNVERIFIED (not observed)`** paths.
-- Populate the **Regression & Blast Radius Check** and **Findings** table with exact `file:line` citations.
+- Populate the **Regression & Blast Radius Check** and **Findings** table with exact `file:line` citations, `Epistemic Status`, and `Falsification Check`.
 - Record only directly observed **Verification & Test Evidence**.
 - Enforce `Merge Verdict: REQUEST_CHANGES` whenever any `CRITICAL` finding or `Regression: FAIL` exists.
