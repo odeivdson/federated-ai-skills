@@ -44,4 +44,5 @@ Validate that a feature branch or Pull Request in `{{PROJECT_NAME}}` strictly sa
    - Flag **CRITICAL** gaps if any criterion is unimplemented, tests are missing, or unrelated changes introduce scope drift—and output `REQUEST_CHANGES` per `{{POL_PR_CHECKLIST}}`.
 4. **Sync Technical Notes & Xray (Only When Aligned & Approved):**
    - Run `{{CMD_TEST}}` and report observed results (or convert JUnit XML / `.trx` reports via `node scripts/parse-test-results-xray.mjs --input <report>`).
+   - Before updating a Jira card (`jira_update_technical_notes`), evaluate the remote card (`jira_get_issue`) against the corresponding local template (`templates/jira-story-template.md`, `templates/jira-task-business.md`, `templates/jira-task-technical.md`, `templates/xray-test-base.md`, or `templates/xray-test-cases.md`). If the remote card is not adherent to the local template, **stop and ask the user** whether to adapt it to the local template or use the remote card itself as the model.
    - Use gated write tools (`jira_update_technical_notes`, `xray_create_test`, `xray_create_test_execution`) only when writes are enabled and aligned with the story.
