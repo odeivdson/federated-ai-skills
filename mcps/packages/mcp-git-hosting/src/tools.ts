@@ -4,11 +4,17 @@ import { z } from "zod";
 import { HttpGitHostingClient } from "./clients.js";
 
 export function registerGitHostingTools(server: McpServer, client: HttpGitHostingClient): void {
+  const repoSchema = z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Repository path (e.g., owner/repo, group/project, or Azure DevOps repo/project/repo). Optional if inferred from local git.");
+
   server.tool(
     "git_get_pull_request",
     "Read Pull Request / Merge Request metadata, state, and description.",
     {
-      repo: z.string().min(3).describe("Repository path (e.g., owner/repo or group/project)"),
+      repo: repoSchema,
       prNumber: z.number().int().positive(),
     },
     async ({ repo, prNumber }) => {
@@ -24,7 +30,7 @@ export function registerGitHostingTools(server: McpServer, client: HttpGitHostin
     "git_list_pr_files",
     "List changed files and diff stats for a Pull Request / Merge Request.",
     {
-      repo: z.string().min(3),
+      repo: repoSchema,
       prNumber: z.number().int().positive(),
       perPage: z.number().int().min(1).max(100).default(50),
     },
@@ -41,7 +47,7 @@ export function registerGitHostingTools(server: McpServer, client: HttpGitHostin
     "git_get_pr_comments",
     "Read review comments and discussion threads on a Pull Request / Merge Request.",
     {
-      repo: z.string().min(3),
+      repo: repoSchema,
       prNumber: z.number().int().positive(),
       perPage: z.number().int().min(1).max(100).default(50),
     },
@@ -56,10 +62,10 @@ export function registerGitHostingTools(server: McpServer, client: HttpGitHostin
 
   server.tool(
     "git_get_pipeline_status",
-    "Read CI check runs / pipeline status for a branch or commit SHA.",
+    "Read CI check runs / pipeline status for a branch, commit SHA, or PR ID.",
     {
-      repo: z.string().min(3),
-      ref: z.string().min(1).describe("Branch name, tag, or commit SHA"),
+      repo: repoSchema,
+      ref: z.string().min(1).describe("Branch name, tag, commit SHA, or Azure DevOps PR ID"),
     },
     async ({ repo, ref }) => {
       try {
@@ -72,10 +78,10 @@ export function registerGitHostingTools(server: McpServer, client: HttpGitHostin
 
   server.tool(
     "git_get_job_log_tail",
-    "Fetch bounded, masked tail lines of a failed CI job log.",
+    "Fetch bounded, masked tail lines of a failed CI job/build log.",
     {
-      repo: z.string().min(3),
-      jobId: z.number().int().positive(),
+      repo: repoSchema,
+      jobId: z.number().int().positive().describe("Job ID (GitHub/GitLab) or Build ID (Azure DevOps)"),
       tailLines: z.number().int().min(10).max(300).default(120),
     },
     async ({ repo, jobId, tailLines }) => {

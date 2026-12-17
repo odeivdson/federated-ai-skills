@@ -350,7 +350,7 @@
       "path": "mcps/packages/mcp-git-hosting",
       "version": "0.1.0",
       "status": "stable",
-      "summary": "Read Pull Requests, diffs, review comments, CI check runs, and masked job log tails from GitHub/GitLab."
+      "summary": "Read Pull Requests, diffs, review comments, CI check runs, and masked job log tails from GitHub/GitLab/Azure DevOps (with local git auto-inference)."
     },
     {
       "name": "@dev-context-mcps/mcp-confluence-docs",
