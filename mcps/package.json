@@ -9,6 +9,8 @@
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build --workspaces --if-present",
     "lint": "cd .. && node mcps/node_modules/eslint/bin/eslint.js scripts mcps/packages mcps/scripts",
+    "lint:fix": "cd .. && node mcps/node_modules/eslint/bin/eslint.js --fix scripts mcps/packages mcps/scripts",
+    "prepare": "cd .. && git config core.hooksPath .githooks || true",
     "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/mcp-jira/tsconfig.json && tsc --noEmit -p packages/mcp-observability/tsconfig.json && tsc --noEmit -p packages/mcp-data-readonly/tsconfig.json && tsc --noEmit -p packages/mcp-freshservice/tsconfig.json && tsc --noEmit -p packages/mcp-git-hosting/tsconfig.json && tsc --noEmit -p packages/mcp-confluence-docs/tsconfig.json && tsc --noEmit -p packages/mcp-messaging-brokers/tsconfig.json && tsc --noEmit -p packages/mcp-postgres-redis/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
     "smoke": "node scripts/smoke-test-stdio.mjs",
