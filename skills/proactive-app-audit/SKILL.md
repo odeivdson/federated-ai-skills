@@ -48,6 +48,7 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
    - Identify oversized God Classes/files (e.g., 500–2,000+ lines), mixed I/O + domain logic, circular dependencies, and cross-team pattern drift.
 2. **Resilience & Concurrency:**
    - Check outbound clients for missing timeouts/unbounded retries, non-atomic dual-writes, race conditions, and silent `catch` blocks.
+   - Check for resource/socket leaks (`new HttpClient()` per call, undisposed `Stream`/`DbConnection`/`Reader`, unremoved listeners) and config drift / missing fail-fast startup validation across `.env`/appsettings/Helm manifests.
 3. **Security & Data Protection (`{{POL_SECURITY_CHECKLIST}}`):**
    - Check authn/authz boundaries (IDOR/missing guards), input validation, hardcoded secrets, wildcard IAM (`*`), and PII exposure.
 4. **Data, Performance & FinOps:**
@@ -57,6 +58,7 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
 6. **Test Coverage & Verification (`{{CMD_TEST}}`):**
    - Identify critical business paths, error handlers, and consumers lacking automated tests, evaluating real coverage against a **>= 90% minimum threshold**.
    - Flag artificial coverage or quality-gate suppressions (`[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, skipped tests) and **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions, testing-the-mock, or anemic DTO/getter padding) as hidden quality risk requiring real test replacement.
+   - Flag DB/ORM/SQL queries and JSON/`enum` serialization boundaries tested exclusively with mocks without serialization or integration contract verification.
 7. **Regression & Contract-Drift Detection:**
    - Compare `{{CTX_CONTRACTS_DIR}}` and `{{CTX_DOMAIN_RULES}}` against current handlers/consumers to detect silent invariant or schema regressions already in the codebase.
    - Inspect recent git history/churn hotspots (if available) for removed validation/idempotency guards, altered defaults, or skipped/weakened tests (`skip`, `ignore`, relaxed assertions).

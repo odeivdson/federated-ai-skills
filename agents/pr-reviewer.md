@@ -81,6 +81,7 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
    - Flag hardcoded credentials, wildcard IAM (`*`), missing input validation, or PII exposure.
 4. **Resilience & Reliability:**
    - Check idempotency keys, transactional outbox/atomic writes, bounded timeouts/retries, and DLQ handling.
+   - Flag resource/socket leaks (`new HttpClient()` per request, `Stream`/`DbConnection`/`Reader`/`Timer` without `using`/`finally`, unremoved listeners) and config drift / missing fail-fast startup validation (new keys in dev/example configs missing from prod `appsettings`/Helm `values`).
 5. **Observability (`{{POL_OBSERVABILITY}}`):**
    - Verify structured error codes, correlation propagation, and absence of silent `catch` blocks.
 6. **Code Clarity & Pragmatic Engineering:**
@@ -91,6 +92,7 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
    - Confirm edge-case and regression test coverage exists for modified logic, targeting **>= 90% real coverage** on business/application code.
    - Flag any introduced or touched `[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, or skipped/assertionless tests hiding business logic from SonarQube/coverage gates.
    - Flag **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions like `Assert.True(true)`, testing-the-mock without real logic, or anemic DTO/getter padding) and **flaky test patterns** (fixed ports, unisolated temp files, or real-clock/timezone assumptions without abstraction), requiring real deterministic tests.
+   - Flag serialization/ORM/query blind spots when SQL/DB mappings or JSON/`enum` contracts are only exercised via in-memory mocks without serialization or integration contract checks.
    - Verify `README.md` is updated whenever the PR adds or changes user/developer-facing capabilities, commands, or setup.
 
 ## Output Format

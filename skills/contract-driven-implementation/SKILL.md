@@ -54,6 +54,8 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
    - Enforce domain invariants from `{{CTX_DOMAIN_RULES}}` using explicit, named error types/exceptions.
    - Apply `{{POL_OBSERVABILITY}}` at service boundaries (structured logs, correlation propagation).
    - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).
+   - **Resource Hygiene & Fail-Fast Config:** Reuse pooled HTTP clients (`IHttpClientFactory`/shared client), always dispose streams/connections/readers (`using`/`await using`/`finally`), validate required configuration fail-fast on startup (keeping `.env.example`/appsettings/Helm `values` in sync), and test serialization/query boundaries rather than mocking everything away.
+   - **UTC Dates, Invariant Culture & Zero New Suppressions (Scoped to Diff):** Use UTC (`UtcNow`/`DateTimeOffset`/ISO `Z`) and `InvariantCulture` in new/modified code, and never introduce new `[ExcludeFromCodeCoverage]`, `NOSONAR`, or assertionless theater tests in your diff (leaving broader legacy cleanup to `test-edge-cases`).
 3. **Verify Real Execution & Update Documentation:**
    - Run `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}`.
    - If the change introduces new capabilities, commands, config, or behaviors worth documenting, update `README.md` in the same change.
