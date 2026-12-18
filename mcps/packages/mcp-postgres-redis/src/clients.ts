@@ -8,23 +8,62 @@ export interface PostgresRedisConfig {
 
 const FORBIDDEN_SQL_PATTERN =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|CALL|DO|EXECUTE|LOCK|VACUUM|SET)\b/i;
+const SENSITIVE_KEY_RE = /^(password|passwd|pwd|token|access_?token|refresh_?token|secret|api_?key|cpf|ssn|credit_?card)$/i;
+
+function stripSqlCommentsAndStrings(sql: string): string {
+  const stripped = sql.replace(/('(?:''|[^'])*'|\/\*[\s\S]*?\*\/|--[^\r\n]*)/g, (match) =>
+    match.startsWith("'") ? "''" : " ",
+  );
+  if (stripped.includes("/*")) {
+    throw new Error("Unclosed SQL block comment.");
+  }
+  return stripped;
+}
+
+export function maskSensitiveRows<T>(value: T): T {
+  if (value === null || value === undefined) {
+    return value;
+  }
+  if (typeof value === "string") {
+    return maskSensitiveText(value) as unknown as T;
+  }
+  if (typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => maskSensitiveRows(item)) as unknown as T;
+  }
+  const masked: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (SENSITIVE_KEY_RE.test(k) && v !== null && v !== undefined) {
+      masked[k] = "[REDACTED]";
+    } else {
+      masked[k] = maskSensitiveRows(v);
+    }
+  }
+  return masked as T;
+}
 
 export function assertReadOnlyPostgresSql(sql: string, maxRows = 50): string {
-  const trimmed = sql.trim().replace(/;+$/, "");
+  const trimmed = sql.trim().replace(/;+\s*$/, "");
   if (!trimmed) {
     throw new Error("SQL query cannot be empty.");
   }
-  if (trimmed.includes(";")) {
+  const stripped = stripSqlCommentsAndStrings(trimmed).trim().replace(/;+\s*$/, "");
+  if (!stripped) {
+    throw new Error("SQL query cannot be empty.");
+  }
+  if (stripped.includes(";")) {
     throw new Error("Stacked SQL statements are forbidden in read-only mode.");
   }
-  if (!/^(SELECT|WITH|EXPLAIN)\b/i.test(trimmed)) {
+  if (!/^(SELECT|WITH|EXPLAIN)\b/i.test(stripped)) {
     throw new Error("Only SELECT, WITH, or EXPLAIN queries are permitted in read-only mode.");
   }
-  if (FORBIDDEN_SQL_PATTERN.test(trimmed)) {
+  if (FORBIDDEN_SQL_PATTERN.test(stripped)) {
     throw new Error("Potentially mutating or privileged SQL keyword detected.");
   }
   const bounded = Math.min(Math.max(1, maxRows), 200);
-  if (/^EXPLAIN\b/i.test(trimmed) || /\bLIMIT\s+\d+\b/i.test(trimmed)) {
+  if (/^EXPLAIN\b/i.test(stripped) || /\bLIMIT\s+\d+\b/i.test(stripped)) {
     return trimmed;
   }
   return `${trimmed} LIMIT ${bounded}`;
@@ -63,7 +102,7 @@ export class ReadOnlyPostgresRedisClient {
     await client.connect();
     try {
       const res = await client.query(safeSql);
-      return { rowCount: res.rowCount ?? res.rows.length, rows: res.rows };
+      return { rowCount: res.rowCount ?? res.rows.length, rows: maskSensitiveRows(res.rows) };
     } finally {
       await client.end().catch(() => {});
     }

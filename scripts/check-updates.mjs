@@ -133,7 +133,9 @@ export async function fetchRemoteCatalog({
   }
 
   try {
-    const out = execFileSync("git", ["ls-remote", gitRemote, `refs/heads/${gitBranch}`], {
+    assertSafeGitRef(gitRemote, "remote");
+    assertSafeGitRef(gitBranch, "branch");
+    const out = execFileSync("git", ["ls-remote", "--", gitRemote, `refs/heads/${gitBranch}`], {
       encoding: "utf8",
       timeout: timeoutMs,
       stdio: ["ignore", "pipe", "pipe"],
@@ -145,24 +147,34 @@ export async function fetchRemoteCatalog({
   }
 }
 
+export function assertSafeGitRef(value, label) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed || trimmed.startsWith("-") || /[\r\n\0]/.test(trimmed)) {
+    throw new Error(`Invalid git ${label}: ${value}`);
+  }
+  return trimmed;
+}
+
 export function syncGitCacheAndInstall({
   homeDir = homedir(),
   gitRemote = DEFAULT_REMOTE,
   gitBranch = DEFAULT_BRANCH,
   buildMcps = false,
 } = {}) {
+  const safeRemote = assertSafeGitRef(gitRemote, "remote");
+  const safeBranch = assertSafeGitRef(gitBranch, "branch");
   const cacheDir = join(homeDir, ".agents", ".cache", "federated-ai-skills");
   mkdirSync(join(homeDir, ".agents", ".cache"), { recursive: true });
 
   if (!existsSync(join(cacheDir, ".git"))) {
-    execFileSync("git", ["clone", "--depth", "1", "--branch", gitBranch, gitRemote, cacheDir], {
+    execFileSync("git", ["clone", "--depth", "1", "--branch", safeBranch, "--", safeRemote, cacheDir], {
       stdio: "inherit",
     });
   } else {
-    execFileSync("git", ["-C", cacheDir, "fetch", "origin", gitBranch, "--depth", "1"], {
+    execFileSync("git", ["-C", cacheDir, "fetch", "origin", safeBranch, "--depth", "1"], {
       stdio: "inherit",
     });
-    execFileSync("git", ["-C", cacheDir, "reset", "--hard", `origin/${gitBranch}`], {
+    execFileSync("git", ["-C", cacheDir, "reset", "--hard", `origin/${safeBranch}`], {
       stdio: "inherit",
     });
   }

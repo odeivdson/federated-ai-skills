@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assertRepoIdentifier, HttpGitHostingClient, readBoundedTailText } from "./clients.js";
 import { parseGitRemoteUrl } from "./git-local.js";
+import { isTrustedGitTokenHost } from "./index.js";
 
 test("readBoundedTailText caps streamed response to trailing maxBytes", async () => {
   const payload = "A".repeat(100) + "TAIL_END";
@@ -133,4 +134,12 @@ test("HttpGitHostingClient supports Azure DevOps PRs, iterations/changes, thread
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("isTrustedGitTokenHost blocks attaching GIT_TOKEN to untrusted inferred hosts unless allowlisted", () => {
+  assert.equal(isTrustedGitTokenHost("dev.azure.com", {}), true);
+  assert.equal(isTrustedGitTokenHost("github.com", {}), true);
+  assert.equal(isTrustedGitTokenHost("evil.example.com", {}), false);
+  assert.equal(isTrustedGitTokenHost("git.example.com", { GIT_ALLOWED_HOSTS: "git.example.com" }), true);
+  assert.equal(isTrustedGitTokenHost("git.example.com", { GIT_API_URL: "https://git.example.com/api/v3" }), true);
 });

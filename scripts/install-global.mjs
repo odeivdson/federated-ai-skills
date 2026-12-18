@@ -426,14 +426,19 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
     }
 
     if (buildMcps) {
-      const useShell = process.platform === "win32";
+      const npmCli = resolve(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+      const runNpm = (npmArgs) =>
+        existsSync(npmCli)
+          ? spawnSync(process.execPath, [npmCli, ...npmArgs], { cwd: destMcpsDir, stdio: "inherit" })
+          : spawnSync("npm", npmArgs, { cwd: destMcpsDir, stdio: "inherit", shell: process.platform === "win32" });
+
       const installArgs = existsSync(join(destMcpsDir, "package-lock.json")) ? ["ci"] : ["install"];
-      const npmInstall = spawnSync("npm", installArgs, { cwd: destMcpsDir, stdio: "inherit", shell: useShell });
+      const npmInstall = runNpm(installArgs);
       if (npmInstall.status !== 0) {
         const detail = npmInstall.error ? ` (${npmInstall.error.message})` : "";
         throw new Error(`MCP npm ${installArgs[0]} failed with exit code ${npmInstall.status}${detail}`);
       }
-      const npmBuild = spawnSync("npm", ["run", "build"], { cwd: destMcpsDir, stdio: "inherit", shell: useShell });
+      const npmBuild = runNpm(["run", "build"]);
       if (npmBuild.status !== 0) {
         const detail = npmBuild.error ? ` (${npmBuild.error.message})` : "";
         throw new Error(`MCP npm run build failed with exit code ${npmBuild.status}${detail}`);
