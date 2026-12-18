@@ -49,6 +49,7 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
    - **Clarity Over Cleverness:** Write small, focused functions with **early returns** and shallow nesting; use explicit data mappings/tables instead of repetitive `if/else` branches.
    - **Pragmatic Abstractions (No Over-Engineering):** Avoid speculative interfaces, factories, or wrapper layers with a single implementation unless required by `{{PROJECT_ARCH_PATTERN}}` or a concrete test seam.
    - **No Duplication & Explicit Side Effects:** Consolidate duplicated logic locally and keep DB/network/state mutations explicit—never hide I/O inside constructors or getters.
+   - **Stop the Bleeding on Bloated Files (>~500–1,000 lines):** When modifying a God Class or a file mixing domain logic with I/O/infra (`{{PROJECT_ARCH_PATTERN}}`), extract the touched seam into a cohesive unit rather than appending more inline branches, and flag it for `god-class-decomposition` (respecting YAGNI—no big-bang rewrites).
    - Enforce domain invariants from `{{CTX_DOMAIN_RULES}}` using explicit, named error types/exceptions.
    - Apply `{{POL_OBSERVABILITY}}` at service boundaries (structured logs, correlation propagation).
    - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).
