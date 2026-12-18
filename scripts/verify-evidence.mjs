@@ -48,14 +48,14 @@ export function parseArgs(argv) {
 }
 
 function splitMarkdownRow(line) {
-  const normalized = line.replace(/\\\|/g, "\u0000").trim();
+  const normalized = line.replace(/\\\|/g, "\uE000").trim();
   if (!normalized.startsWith("|") || !normalized.endsWith("|")) {
     return null;
   }
   return normalized
     .slice(1, -1)
     .split("|")
-    .map((cell) => cell.replace(/\u0000/g, "|").trim());
+    .map((cell) => cell.replace(/\uE000/g, "|").trim());
 }
 
 function isInsideRoot(realRoot, realTarget) {

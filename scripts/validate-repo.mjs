@@ -447,6 +447,63 @@ export function validateSanitization(root = ROOT) {
   return errors;
 }
 
+export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
+  const errors = [];
+  const readmePath = resolve(root, "README.md");
+
+  if (existsSync(readmePath) && existsSync(catalogPath)) {
+    const readmeText = readFileSync(readmePath, "utf8");
+    const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+    for (const group of ["skills", "agents"]) {
+      for (const entry of catalog[group] ?? []) {
+        if (entry?.path && !readmeText.includes(entry.path)) {
+          errors.push(`README.md is missing reference to ${group} entry '${entry.name}' (${entry.path}).`);
+        }
+      }
+    }
+  }
+
+  const mdFilesToCheck = ["README.md", "CONTRIBUTING.md"]
+    .map((rel) => resolve(root, rel))
+    .filter((p) => existsSync(p));
+
+  const linkRe = /\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  for (const mdPath of mdFilesToCheck) {
+    const relMd = relative(root, mdPath).replaceAll("\\", "/");
+    const lines = readFileSync(mdPath, "utf8").split(/\r?\n/);
+    let inFence = false;
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      linkRe.lastIndex = 0;
+      let m;
+      while ((m = linkRe.exec(line)) !== null) {
+        const target = m[1];
+        if (
+          !target ||
+          target.startsWith("#") ||
+          /^(?:https?:|mailto:|file:)/i.test(target) ||
+          target.includes("{{")
+        ) {
+          continue;
+        }
+        const cleanTarget = target.split("#")[0].split("?")[0];
+        if (!cleanTarget) continue;
+        const resolved = resolve(dirname(mdPath), cleanTarget);
+        if (!existsSync(resolved)) {
+          errors.push(`Broken relative link in ${relMd}:${idx + 1} -> ${target}`);
+        }
+      }
+    }
+  }
+
+  return errors;
+}
+
 export function main() {
   const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8"));
   const officialKeys = new Set(schema.$defs.officialPlaceholderKey.enum);
@@ -454,7 +511,12 @@ export function main() {
   const expectedLayer = schema.properties.layer.const;
 
   const { errors: artErrors, discovered } = validateArtifacts(officialKeys, validStatuses, expectedLayer, ROOT);
-  const errors = [...artErrors, ...validateCatalog(discovered, CATALOG_PATH), ...validateSanitization(ROOT)];
+  const errors = [
+    ...artErrors,
+    ...validateCatalog(discovered, CATALOG_PATH),
+    ...validateSanitization(ROOT),
+    ...validateDocsAndLinks(ROOT, CATALOG_PATH),
+  ];
 
   if (errors.length > 0) {
     console.error("VALIDATION FAILED:");

@@ -61,9 +61,9 @@ describe("install-global", () => {
       assert.equal(existsSync(orchestratorAgent), true);
       const orchestratorAgentText = readFileSync(orchestratorAgent, "utf8");
       assert.match(orchestratorAgentText, /\nmainAgent: true\n/);
-      assert.match(orchestratorAgentText, /\n  - write_file\n/);
-      assert.match(orchestratorAgentText, /\n  - edit_file\n/);
-      assert.match(orchestratorAgentText, /\n  - run_command\n/);
+      assert.match(orchestratorAgentText, /\n {2}- write_file\n/);
+      assert.match(orchestratorAgentText, /\n {2}- edit_file\n/);
+      assert.match(orchestratorAgentText, /\n {2}- run_command\n/);
 
       const orchestratorRule = join(fakeHome, ".gemini", "config", "rules", "federated-engineering-orchestrator.md");
       assert.equal(existsSync(orchestratorRule), true);

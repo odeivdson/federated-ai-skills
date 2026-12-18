@@ -17,6 +17,14 @@ Run the zero-dependency Node.js ESM validator and unit tests before opening a PR
 ```bash
 node --test scripts/*.test.mjs
 node scripts/validate-repo.mjs
+npm --prefix mcps run typecheck
+npm --prefix mcps run lint
+```
+
+Enable the repository's lightweight pre-commit hook to catch syntax, lint, catalog, and sanitization issues automatically before commit:
+
+```bash
+git config core.hooksPath .githooks
 ```
 
 To test against custom blocked terms locally:

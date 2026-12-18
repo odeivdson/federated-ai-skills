@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+echo "[pre-commit] Running repository validation..."
+node scripts/validate-repo.mjs
+
+staged_mjs=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.mjs$' || true)
+if [ -n "$staged_mjs" ]; then
+  echo "[pre-commit] Checking syntax of staged .mjs files..."
+  for f in $staged_mjs; do
+    node --check "$f"
+  done
+fi
+
+echo "[pre-commit] Running root unit tests..."
+node --test scripts/*.test.mjs --test-reporter=dot
+
+staged_mcps=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^mcps/' || true)
+if [ -n "$staged_mcps" ] && [ -d "mcps/node_modules" ]; then
+  echo "[pre-commit] Running MCP typecheck and lint..."
+  npm --prefix mcps run typecheck
+  npm --prefix mcps run lint
+fi

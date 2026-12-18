@@ -8,6 +8,7 @@ import {
   parseFrontmatter,
   validateArtifacts,
   validateCatalog,
+  validateDocsAndLinks,
   validateSanitization,
 } from "./validate-repo.mjs";
 
@@ -156,6 +157,29 @@ Uses {{BROKER_TYPE}}.
   });
 });
 
+describe("validateDocsAndLinks", () => {
+  it("flags missing catalog references in README and broken relative links", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "README.md", "# Docs\nSee [missing](docs/missing.md)\n");
+      writeFile(
+        tmp,
+        "catalog.json",
+        JSON.stringify({
+          catalogVersion: "1.0.0",
+          skills: [{ name: "sample-skill", path: "skills/sample-skill/SKILL.md" }],
+          agents: [],
+        }),
+      );
+      const errors = validateDocsAndLinks(tmp, path.join(tmp, "catalog.json"));
+      assert.ok(errors.some((e) => e.includes("README.md is missing reference to skills entry 'sample-skill'")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in README.md:2 -> docs/missing.md")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("validateCatalog", () => {
   it("reports mismatch when catalog.json is out of sync", () => {
     const tmp = makeTempDir();
@@ -211,6 +235,29 @@ describe("validateCatalog", () => {
   });
 });
 
+describe("validateDocsAndLinks", () => {
+  it("flags missing catalog references in README and broken relative links", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "README.md", "# Docs\nSee [missing](docs/missing.md)\n");
+      writeFile(
+        tmp,
+        "catalog.json",
+        JSON.stringify({
+          catalogVersion: "1.0.0",
+          skills: [{ name: "sample-skill", path: "skills/sample-skill/SKILL.md" }],
+          agents: [],
+        }),
+      );
+      const errors = validateDocsAndLinks(tmp, path.join(tmp, "catalog.json"));
+      assert.ok(errors.some((e) => e.includes("README.md is missing reference to skills entry 'sample-skill'")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in README.md:2 -> docs/missing.md")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("validateSanitization", () => {
   it("detects leaked local paths and custom FORBIDDEN_TERMS_REGEX", () => {
     const tmp = makeTempDir();
@@ -229,6 +276,29 @@ describe("validateSanitization", () => {
       } else {
         process.env.FORBIDDEN_TERMS_REGEX = prevRegex;
       }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("validateDocsAndLinks", () => {
+  it("flags missing catalog references in README and broken relative links", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "README.md", "# Docs\nSee [missing](docs/missing.md)\n");
+      writeFile(
+        tmp,
+        "catalog.json",
+        JSON.stringify({
+          catalogVersion: "1.0.0",
+          skills: [{ name: "sample-skill", path: "skills/sample-skill/SKILL.md" }],
+          agents: [],
+        }),
+      );
+      const errors = validateDocsAndLinks(tmp, path.join(tmp, "catalog.json"));
+      assert.ok(errors.some((e) => e.includes("README.md is missing reference to skills entry 'sample-skill'")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in README.md:2 -> docs/missing.md")));
+    } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });

@@ -82,7 +82,7 @@ export function toToolTextResult(
     const clone: Record<string, unknown> = { ...(data as Record<string, unknown>), truncated: true };
     const arrayKeys = Object.keys(clone).filter((k) => Array.isArray(clone[k]));
     if (arrayKeys.length > 0) {
-      let targetKey = arrayKeys.sort((a, b) => (clone[b] as unknown[]).length - (clone[a] as unknown[]).length)[0];
+      const targetKey = arrayKeys.sort((a, b) => (clone[b] as unknown[]).length - (clone[a] as unknown[]).length)[0];
       let arr = [...(clone[targetKey] as unknown[])];
       while (arr.length > 0) {
         arr = arr.slice(0, Math.max(0, Math.floor(arr.length / 2)));

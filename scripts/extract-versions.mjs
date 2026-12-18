@@ -95,7 +95,7 @@ function readGitFile(repoDir, ref, relPath) {
 }
 
 export function extractChangedVersions(baseRef = "origin/main", repoDir = process.cwd()) {
-  let changedFiles = [];
+  let changedFiles;
   try {
     const out = execFileSync("git", ["diff", "--name-only", `${baseRef}...HEAD`], {
       cwd: repoDir,

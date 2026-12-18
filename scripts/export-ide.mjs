@@ -5,7 +5,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, PLACEHOLDER_RE, ROOT } from "./validate-repo.mjs";

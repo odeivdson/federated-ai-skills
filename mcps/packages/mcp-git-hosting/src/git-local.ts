@@ -173,7 +173,7 @@ export function inferLocalGitAuth(remote: InferredGitRemote | null, cwd = proces
 
   // 2. Query git's configured credential helper without interactive prompts
   if (remote?.httpsUrl) {
-    let parsed: URL | null = null;
+    let parsed: URL | null;
     try {
       parsed = new URL(remote.httpsUrl);
     } catch {
