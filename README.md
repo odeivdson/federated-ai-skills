@@ -109,6 +109,9 @@ Install skills, agents, and bundled MCP servers globally into your home director
 # 1. Full one-command installation (all supported IDEs + copy & build MCPs into ~/.agents/mcps)
 node scripts/install-global.mjs --all
 
+# Fast sync of skills/agents/rules only (skip copying/rebuilding MCPs)
+node scripts/install-global.mjs --all --no-mcps
+
 # Or preview discovered tools first
 node scripts/install-global.mjs --dry-run
 

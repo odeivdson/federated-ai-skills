@@ -86,10 +86,11 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 6. **Code Clarity & Pragmatic Engineering:**
    - Flag cross-team pattern drift (reimplementing existing repo helpers or introducing competing styles), duplicated logic, deep nesting/confusing control flow, and academic over-engineering (speculative single-use abstractions/wrappers).
    - Flag user-facing/error message literals duplicated across source and test files (propose centralization) and mixed file encodings (UTF-8-BOM / ANSI vs. UTF-8 without BOM) that can pass locally and break in CI.
+   - Flag **UTC vs. non-UTC date discrepancies** (`DateTime.Now` mixed with `UtcNow`, `DateTimeKind.Unspecified`, naive timestamps without `Z`/offset), implicit locale formatting (`InvariantCulture` missing), and hardcoded `\` paths.
 7. **Verification & Documentation (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
    - Confirm edge-case and regression test coverage exists for modified logic, targeting **>= 90% real coverage** on business/application code.
    - Flag any introduced or touched `[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, or skipped/assertionless tests hiding business logic from SonarQube/coverage gates.
-   - Flag **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions like `Assert.True(true)`, testing-the-mock without real logic, or anemic DTO/getter padding) and require replacing them with real behavioral tests.
+   - Flag **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions like `Assert.True(true)`, testing-the-mock without real logic, or anemic DTO/getter padding) and **flaky test patterns** (fixed ports, unisolated temp files, or real-clock/timezone assumptions without abstraction), requiring real deterministic tests.
    - Verify `README.md` is updated whenever the PR adds or changes user/developer-facing capabilities, commands, or setup.
 
 ## Output Format

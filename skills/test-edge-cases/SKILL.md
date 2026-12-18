@@ -44,6 +44,7 @@ Design and implement high-signal unit and integration tests targeting failure mo
    - **Idempotency & Duplicates:** Same key + same payload (replay without duplicate side effects); same key + different payload (conflict rejection).
    - **Failure & Retry Semantics:** Transient downstream timeouts (retryable, message not acked) vs. poison pills (isolated to DLQ without crashing workers).
    - **Concurrency & Ordering:** Partial batch failures and out-of-order event delivery (e.g., `InventoryReservation` or `NotificationDispatch`).
+   - **UTC vs. Non-UTC & Determinism:** Midnight/timezone-boundary dates (UTC `Z` vs. local offset), explicit `InvariantCulture`, and deterministic isolation (clock abstraction, `tmpdir`, no fixed ports or shared mutable state).
 3. **Execute & Verify:**
    - Inspect target files for artificial coverage/quality suppressions (`[ExcludeFromCodeCoverage]`, `/* istanbul ignore */`, `/* c8 ignore */`, `# pragma: no cover`, `NOSONAR`) hiding business logic; remove them once real tests cover the paths (sparing only generated or trivial bootstrap code).
    - Detect and replace **useless / theater tests** (assertionless tests, `try/catch` swallowing errors, tautological assertions, testing-the-mock without exercising domain logic, or anemic DTO/getter padding) with real behavioral, invariant, and failure-mode tests.
