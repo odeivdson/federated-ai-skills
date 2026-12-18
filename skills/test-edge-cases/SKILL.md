@@ -45,5 +45,7 @@ Design and implement high-signal unit and integration tests targeting failure mo
    - **Failure & Retry Semantics:** Transient downstream timeouts (retryable, message not acked) vs. poison pills (isolated to DLQ without crashing workers).
    - **Concurrency & Ordering:** Partial batch failures and out-of-order event delivery (e.g., `InventoryReservation` or `NotificationDispatch`).
 3. **Execute & Verify:**
-   - Co-locate unit tests with the service source following repository conventions.
+   - Inspect target files for artificial coverage/quality suppressions (`[ExcludeFromCodeCoverage]`, `/* istanbul ignore */`, `/* c8 ignore */`, `# pragma: no cover`, `NOSONAR`) hiding business logic; remove them once real tests cover the paths (sparing only generated or trivial bootstrap code).
+   - Detect and replace **useless / theater tests** (assertionless tests, `try/catch` swallowing errors, tautological assertions, testing-the-mock without exercising domain logic, or anemic DTO/getter padding) with real behavioral, invariant, and failure-mode tests.
+   - Co-locate unit tests with the service source following repository conventions, targeting **>= 90% real test coverage** on business/application logic.
    - Run `{{CMD_TEST}}` (and `{{CMD_LINT}}` if configured) and confirm all new and existing tests pass.

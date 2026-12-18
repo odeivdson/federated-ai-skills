@@ -55,7 +55,8 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
 5. **Observability & Operability (`{{POL_OBSERVABILITY}}`):**
    - Check `correlationId` propagation, structured error codes, health/readiness probes, and rollback/migration safety.
 6. **Test Coverage & Verification (`{{CMD_TEST}}`):**
-   - Identify critical business paths, error handlers, and consumers lacking automated tests.
+   - Identify critical business paths, error handlers, and consumers lacking automated tests, evaluating real coverage against a **>= 90% minimum threshold**.
+   - Flag artificial coverage or quality-gate suppressions (`[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, skipped tests) and **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions, testing-the-mock, or anemic DTO/getter padding) as hidden quality risk requiring real test replacement.
 7. **Regression & Contract-Drift Detection:**
    - Compare `{{CTX_CONTRACTS_DIR}}` and `{{CTX_DOMAIN_RULES}}` against current handlers/consumers to detect silent invariant or schema regressions already in the codebase.
    - Inspect recent git history/churn hotspots (if available) for removed validation/idempotency guards, altered defaults, or skipped/weakened tests (`skip`, `ignore`, relaxed assertions).
