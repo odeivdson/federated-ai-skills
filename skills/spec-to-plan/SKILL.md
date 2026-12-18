@@ -44,6 +44,7 @@ Transform a feature specification, RFC, or contract change into an incremental, 
    - Inspect `{{CTX_CONTRACTS_DIR}}` and `{{CTX_ADR_DIR}}` to surface existing schemas and prior architectural decisions.
 2. **Contract-First Decomposition:**
    - Break the requirement into small, sequential steps respecting `{{PROJECT_ARCH_PATTERN}}` and existing repository conventions (reuse existing helpers/modules; avoid speculative abstractions or competing cross-team patterns).
+   - Check upfront for repeated user-facing/error messages across source and test files (propose centralizing into constants/resources/error codes) and mixed file encodings (UTF-8 vs. UTF-8-BOM/ANSI); include normalization in the plan if found.
    - Flag any additive vs. breaking schema changes in `{{CTX_CONTRACTS_DIR}}` and list impacted producers/consumers.
 3. **Verification Plan:**
    - Define concrete acceptance checks per step (unit tests, edge-case tests, and `{{CMD_TEST}}`).

@@ -4,7 +4,8 @@
  *
  * Checks:
  * 1. `node --check` syntax validation on all `scripts/*.mjs` and `mcps/scripts/*.mjs`
- * 2. AST checks via TypeScript (when `mcps/node_modules/typescript` is installed):
+ * 2. File encoding & BOM consistency (UTF-8 without BOM; flags UTF-8-BOM, UTF-16 BOM, and ANSI/non-UTF-8 bytes)
+ * 3. AST checks via TypeScript (when `mcps/node_modules/typescript` is installed):
  *    - `eqeqeq` (`===`/`!==`, allowing `== null` / `!= null`)
  *    - `no-console` (`console.log`/`info`/`debug` blocked in `mcps/packages/mcp-<name>/src/` stdio servers)
  *    - `noUnusedLocals` and `noUnusedParameters` across `mcps/packages/<pkg>/tsconfig.json`
@@ -31,6 +32,30 @@ function collectFiles(dir, ext, results = []) {
     }
   }
   return results;
+}
+
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+
+export function checkFileEncodings(files, root = ROOT) {
+  const errors = [];
+  for (const filePath of files) {
+    const rel = relative(root, filePath).replaceAll("\\", "/");
+    const buf = readFileSync(filePath);
+    if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+      errors.push(`encoding: UTF-8 BOM detected in ${rel}; normalize to UTF-8 without BOM.`);
+      continue;
+    }
+    if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) {
+      errors.push(`encoding: UTF-16 BOM detected in ${rel}; normalize to UTF-8 without BOM.`);
+      continue;
+    }
+    try {
+      UTF8_DECODER.decode(buf);
+    } catch {
+      errors.push(`encoding: non-UTF-8 (e.g. ANSI/Windows-1252) bytes detected in ${rel}; convert to UTF-8 without BOM.`);
+    }
+  }
+  return errors;
 }
 
 function checkMjsSyntax(files) {
@@ -137,13 +162,21 @@ export async function lintRepo(root = ROOT) {
     ...collectFiles(resolve(root, "scripts"), ".mjs"),
     ...collectFiles(resolve(root, "mcps", "scripts"), ".mjs"),
   ];
-  const errors = [...checkMjsSyntax(mjsFiles)];
+  const tsFiles = collectFiles(resolve(root, "mcps", "packages"), ".ts");
+  const mdFiles = [
+    ...collectFiles(resolve(root, "skills"), ".md"),
+    ...collectFiles(resolve(root, "agents"), ".md"),
+    ...collectFiles(resolve(root, "templates"), ".md"),
+  ];
+  const errors = [
+    ...checkMjsSyntax(mjsFiles),
+    ...checkFileEncodings([...mjsFiles, ...tsFiles, ...mdFiles], root),
+  ];
 
   const tsEntry = resolve(root, "mcps", "node_modules", "typescript", "lib", "typescript.js");
   if (existsSync(tsEntry)) {
     const tsMod = await import(pathToFileURL(tsEntry).href);
     const ts = tsMod.default ?? tsMod;
-    const tsFiles = collectFiles(resolve(root, "mcps", "packages"), ".ts");
     for (const file of [...mjsFiles, ...tsFiles]) {
       errors.push(...checkAstRules(ts, file, root));
     }

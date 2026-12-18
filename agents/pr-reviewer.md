@@ -85,6 +85,7 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
    - Verify structured error codes, correlation propagation, and absence of silent `catch` blocks.
 6. **Code Clarity & Pragmatic Engineering:**
    - Flag cross-team pattern drift (reimplementing existing repo helpers or introducing competing styles), duplicated logic, deep nesting/confusing control flow, and academic over-engineering (speculative single-use abstractions/wrappers).
+   - Flag user-facing/error message literals duplicated across source and test files (propose centralization) and mixed file encodings (UTF-8-BOM / ANSI vs. UTF-8 without BOM) that can pass locally and break in CI.
 7. **Verification & Documentation (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
    - Confirm edge-case and regression test coverage exists for modified logic, targeting **>= 90% real coverage** on business/application code.
    - Flag any introduced or touched `[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, or skipped/assertionless tests hiding business logic from SonarQube/coverage gates.
