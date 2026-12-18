@@ -8,8 +8,7 @@
   ],
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build --workspaces --if-present",
-    "lint": "cd .. && node mcps/node_modules/eslint/bin/eslint.js scripts mcps/packages mcps/scripts",
-    "lint:fix": "cd .. && node mcps/node_modules/eslint/bin/eslint.js --fix scripts mcps/packages mcps/scripts",
+    "lint": "node ../scripts/lint-repo.mjs",
     "prepare": "node -e \"const fs=require('fs'),cp=require('child_process');if(fs.existsSync('../.git')&&fs.existsSync('../.githooks')){try{cp.execFileSync('git',['config','core.hooksPath','.githooks'],{cwd:'..',stdio:'ignore'})}catch{}}\"",
     "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/mcp-jira/tsconfig.json && tsc --noEmit -p packages/mcp-observability/tsconfig.json && tsc --noEmit -p packages/mcp-data-readonly/tsconfig.json && tsc --noEmit -p packages/mcp-freshservice/tsconfig.json && tsc --noEmit -p packages/mcp-git-hosting/tsconfig.json && tsc --noEmit -p packages/mcp-confluence-docs/tsconfig.json && tsc --noEmit -p packages/mcp-messaging-brokers/tsconfig.json && tsc --noEmit -p packages/mcp-postgres-redis/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
@@ -17,11 +16,7 @@
     "doctor": "node scripts/doctor.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/node": "^22.10.0",
-    "eslint": "^10.17.0",
-    "globals": "^17.15.0",
-    "typescript": "^5.7.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript": "^5.7.2"
   }
 }

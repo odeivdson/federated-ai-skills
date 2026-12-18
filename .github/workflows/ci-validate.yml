@@ -15,9 +15,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run validator and harness unit tests
+      - name: Run validator, linter, and harness unit tests
         run: |
-          for f in scripts/*.mjs; do node --check "$f"; done
+          node scripts/lint-repo.mjs
           node --test scripts/*.test.mjs
       - name: Run repository validator
         env:
