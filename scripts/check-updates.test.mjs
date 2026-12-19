@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { assertSafeGitRemote, compareSemver, diffCatalogs, toGithubRawCatalogUrl } from "./check-updates.mjs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assertSafeGitRemote, compareSemver, diffCatalogs, fetchRemoteCatalog, findInstalledManifest, toGithubRawCatalogUrl } from "./check-updates.mjs";
 
 describe("check-updates", () => {
   it("compares SemVer strings accurately", () => {
@@ -24,6 +27,15 @@ describe("check-updates", () => {
     assert.equal(
       toGithubRawCatalogUrl("https://gitlab.example.com/team/repo.git"),
       "https://gitlab.example.com/team/repo/-/raw/main/catalog.json",
+    );
+    const glSsh = ["git", "gitlab.example.com:team/repo.git"].join("@");
+    assert.equal(
+      toGithubRawCatalogUrl(glSsh, "main"),
+      "https://gitlab.example.com/team/repo/-/raw/main/catalog.json",
+    );
+    assert.equal(
+      toGithubRawCatalogUrl("https://bitbucket.org/team/repo.git", "main"),
+      "https://bitbucket.org/team/repo/raw/main/catalog.json",
     );
     assert.equal(toGithubRawCatalogUrl("https://git.custom.org/team/repo.git"), null);
   });
@@ -73,5 +85,46 @@ describe("check-updates", () => {
     assert.throws(() => assertSafeGitRemote("ext::sh -c id"), /Unsupported git remote scheme/);
     assert.throws(() => assertSafeGitRemote("file:///tmp/repo"), /Unsupported git remote scheme/);
     assert.throws(() => assertSafeGitRemote("--upload-pack=evil"), /Invalid git remote/);
+  });
+
+  it("finds installed manifest in ~/.agents and handles prerelease semver", () => {
+    assert.equal(compareSemver("1.0.0-alpha.1", "1.0.0"), -1);
+    assert.equal(compareSemver("1.0.0", "1.0.0-rc.1"), 1);
+    assert.equal(compareSemver("1.0.0-alpha.1", "1.0.0-beta.1"), -1);
+
+    const home = mkdtempSync(join(tmpdir(), "check-updates-home-"));
+    try {
+      assert.equal(findInstalledManifest(home), null);
+      const agentsDir = join(home, ".agents");
+      mkdirSync(agentsDir, { recursive: true });
+      writeFileSync(
+        join(agentsDir, ".federated-ai-skills-manifest.json"),
+        JSON.stringify({ catalogVersion: "1.0.0", versions: { skills: {}, agents: {}, mcps: {} } }),
+        "utf8",
+      );
+      const found = findInstalledManifest(home);
+      assert.ok(found);
+      assert.equal(found.data.catalogVersion, "1.0.0");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("fetches remote catalog JSON via raw URL when available", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ catalogVersion: "1.2.0", skills: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    try {
+      const res = await fetchRemoteCatalog({
+        gitRemote: "https://github.com/odeivdson/federated-ai-skills.git",
+        gitBranch: "main",
+      });
+      assert.equal(res.catalog.catalogVersion, "1.2.0");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

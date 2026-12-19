@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { extractVersionFromContent } from "./extract-versions.mjs";
+import { extractChangedVersions, extractVersionFromContent } from "./extract-versions.mjs";
 import { parseDotnetTrx, parseJunitXml, toXrayExecutionPayload } from "./parse-test-results-xray.mjs";
 
 describe("extract-versions", () => {
@@ -22,6 +22,17 @@ describe("extract-versions", () => {
       extractVersionFromContent("order-api/Dockerfile", "FROM node:22-alpine\nLABEL version=\"1.5.0\"\n"),
       { name: "order-api", version: "1.5.0" }
     );
+    assert.deepEqual(
+      extractVersionFromContent("service/pyproject.toml", 'name = "billing-worker"\nversion = "3.0.1"\n'),
+      { name: "billing-worker", version: "3.0.1" }
+    );
+    assert.equal(extractVersionFromContent("README.md", "# No version here"), null);
+  });
+
+  it("rejects invalid baseRef values starting with '-' or containing control chars", () => {
+    assert.throws(() => extractChangedVersions("--output=/tmp/evil"), /Invalid git baseRef/);
+    assert.throws(() => extractChangedVersions("origin/main\n--evil"), /Invalid git baseRef/);
+    assert.throws(() => extractChangedVersions(""), /Invalid git baseRef/);
   });
 });
 
