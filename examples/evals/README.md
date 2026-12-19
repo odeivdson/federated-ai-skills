@@ -17,3 +17,8 @@ Golden input/expectation scenarios for regression-testing `pr-reviewer` and core
 - [`kafka-broker-lag-triage-eval.md`](kafka-broker-lag-triage-eval.md) — Verifies competing hypotheses and config impact checks for rebalance storms and lag spikes.
 - [`ci-pipeline-failure-triage-eval.md`](ci-pipeline-failure-triage-eval.md) — Verifies local reproduction and minimal fixes without relaxing assertions.
 - [`api-client-resilience-eval.md`](api-client-resilience-eval.md) — Verifies bounded timeouts, idempotent-only retries, and backoff with jitter.
+- [`contract-evolution-check-eval.md`](contract-evolution-check-eval.md) — Verifies breaking rename/type detection and expand-contract or `v2` plan.
+- [`legacy-impact-map-eval.md`](legacy-impact-map-eval.md) — Verifies caller/side-effect mapping, `HIGH` blast radius classification, and approval checkpoint.
+- [`observability-instrumentation-eval.md`](observability-instrumentation-eval.md) — Verifies `correlationId` propagation, low-cardinality metrics, and zero PII in logs.
+- [`rollback-playbook-exec-eval.md`](rollback-playbook-exec-eval.md) — Verifies schema-compatibility check, human confirmation, and post-rollback verification.
+- [`security-threat-model-eval.md`](security-threat-model-eval.md) — Verifies trust boundaries and STRIDE threat-mitigation table before implementation.
