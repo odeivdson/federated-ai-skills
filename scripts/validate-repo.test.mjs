@@ -302,4 +302,29 @@ describe("validateDocsAndLinks", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("flags broken relative links inside skills, references, agents, and docs", () => {
+    const tmp = makeTempDir();
+    try {
+      writeFile(tmp, "README.md", "# Docs\n");
+      writeFile(
+        tmp,
+        "catalog.json",
+        JSON.stringify({ catalogVersion: "1.0.0", skills: [], agents: [] }),
+      );
+      writeFile(tmp, "skills/sample-skill/SKILL.md", validSkillContent("See [ref](references/missing.md)\n"));
+      writeFile(tmp, "skills/sample-skill/references/guide.md", "See [other](../missing-other.md)\n");
+      writeFile(tmp, "agents/sample-agent.md", `${validAgentContent()}\nSee [doc](../docs/missing-agent-doc.md)\n`);
+      writeFile(tmp, "docs/overview.md", "See [valid](../README.md) and [broken](missing-doc.md)\n");
+
+      const errors = validateDocsAndLinks(tmp, path.join(tmp, "catalog.json"));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in skills/sample-skill/SKILL.md:") && e.includes("references/missing.md")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in skills/sample-skill/references/guide.md:") && e.includes("../missing-other.md")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in agents/sample-agent.md:") && e.includes("../docs/missing-agent-doc.md")));
+      assert.ok(errors.some((e) => e.includes("Broken relative link in docs/overview.md:") && e.includes("missing-doc.md")));
+      assert.ok(!errors.some((e) => e.includes("../README.md")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

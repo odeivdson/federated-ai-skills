@@ -467,6 +467,16 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
     .map((rel) => resolve(root, rel))
     .filter((p) => existsSync(p));
 
+  for (const subDir of ["skills", "agents", "docs"]) {
+    const fullSubDir = resolve(root, subDir);
+    if (!existsSync(fullSubDir)) continue;
+    for (const fullPath of walkFiles(fullSubDir)) {
+      if (extname(fullPath).toLowerCase() === ".md") {
+        mdFilesToCheck.push(fullPath);
+      }
+    }
+  }
+
   const linkRe = /\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
   for (const mdPath of mdFilesToCheck) {
     const relMd = relative(root, mdPath).replaceAll("\\", "/");
