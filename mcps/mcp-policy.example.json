@@ -1,0 +1,31 @@
+{
+  "policyVersion": "1.0.0",
+  "defaultMode": "read-only",
+  "environments": {
+    "dev": {
+      "allowGatedWrites": true,
+      "requireDryRun": true,
+      "requireHumanApproval": true
+    },
+    "hml": {
+      "allowGatedWrites": true,
+      "requireDryRun": true,
+      "requireHumanApproval": true
+    },
+    "prod": {
+      "allowGatedWrites": false,
+      "requireDryRun": true,
+      "requireHumanApproval": true
+    }
+  },
+  "servers": {
+    "mcp-confluence-docs": { "mode": "read-only", "allowProdRead": true },
+    "mcp-data-readonly": { "mode": "read-only", "allowProdRead": true },
+    "mcp-freshservice": { "mode": "read-write-gated", "allowProdRead": true, "requireDryRun": true, "requireHumanApproval": true },
+    "mcp-git-hosting": { "mode": "read-only", "allowProdRead": true },
+    "mcp-jira": { "mode": "read-write-gated", "allowProdRead": true, "requireDryRun": true, "requireHumanApproval": true },
+    "mcp-messaging-brokers": { "mode": "read-only", "allowProdRead": true },
+    "mcp-observability": { "mode": "read-only", "allowProdRead": true },
+    "mcp-postgres-redis": { "mode": "read-only", "allowProdRead": true }
+  }
+}

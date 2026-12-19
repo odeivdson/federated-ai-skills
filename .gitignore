@@ -1,6 +1,7 @@
-# Local session handoff & private ITSM defaults
+# Local session handoff, opt-in run feedback log & private ITSM defaults
 .ai/active-story.md
 .ai/freshservice-defaults.json
+.ai/runs.jsonl
 
 # Node.js MCPs
 mcps/node_modules/

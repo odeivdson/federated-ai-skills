@@ -117,3 +117,8 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 15. **PR Description Standard (`templates/pull_request_template.md`):** Whenever drafting or updating a Pull Request description, use `templates/pull_request_template.md` as the single source of truth (never create a duplicate template):
     - **Progressive Depth:** For `LOW`-risk PRs, keep `Contracts & Blast Radius` and `Pre-PR Review` concise (`None observed` / `No findings observed` when true). For `MEDIUM`/`HIGH`-risk PRs, require explicit `Blast Radius`, `Regression Check`, `Context Isolation`, and observed `Verification Evidence`.
     - **Zero Invented Evidence:** Never fabricate pass counts, build/lint output, Jira/Xray keys, or review verdicts; explicitly mark unexecuted checks as `UNVERIFIED (not run)`.
+16. **Circuit Breaker & Manual Fallback:** Stop and hand back to manual execution instead of looping blindly when any of these occur:
+    - **Retry Budget Exhausted:** 2 consecutive fix/review cycles fail on the same error or regression without measurable progress.
+    - **Missing Ground Truth:** Critical requirements, contracts, or runtime evidence remain `UNVERIFIED` after checking local files and read-only MCPs.
+    - **Context / Loop Drift:** Context compaction loses key constraints or the agent starts reverting/re-applying conflicting edits.
+    - **Action on Abort:** Persist current progress, failing checks, and `UNVERIFIED` items into `.ai/pipeline-state.md` (via `templates/pipeline-state-template.md`) and output a concise manual handoff summary (next human action required).
