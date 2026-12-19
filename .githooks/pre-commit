@@ -1,11 +1,11 @@
 #!/bin/sh
 set -e
 
-echo "[pre-commit] Running repository validation and zero-dep lint..."
+echo "[pre-commit] Running repository validation and catalog sync check..."
 node scripts/validate-repo.mjs
-node scripts/lint-repo.mjs
+node scripts/sync-catalog.mjs --check
 
-echo "[pre-commit] Running root unit tests..."
+echo "[pre-commit] Running root unit tests (includes repo lint)..."
 node --test scripts/*.test.mjs --test-reporter=dot
 
 staged_mcps=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^mcps/' || true)

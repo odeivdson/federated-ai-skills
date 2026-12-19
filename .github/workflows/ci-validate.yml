@@ -18,16 +18,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Run validator, linter, and harness unit tests
-        run: |
-          node scripts/lint-repo.mjs
-          node --test --experimental-test-coverage scripts/*.test.mjs
-      - name: Run repository validator and catalog sync check
+      - name: Run harness unit tests (includes repo lint)
+        run: node --test --experimental-test-coverage scripts/*.test.mjs
+      - name: Run repository validator, catalog sync check, and doctor
         env:
           FORBIDDEN_TERMS_REGEX: ${{ secrets.FORBIDDEN_TERMS_REGEX }}
         run: |
           node scripts/validate-repo.mjs
           node scripts/sync-catalog.mjs --check
+          node scripts/doctor.mjs
           node scripts/verify-evidence.mjs templates/app-audit-report-template.md
       - name: Run context readiness check
         run: node scripts/check-context.mjs
@@ -46,14 +45,43 @@ jobs:
         working-directory: mcps
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Detect MCP changes
+        id: mcp_changes
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base_ref="origin/${{ github.base_ref }}"
+          else
+            base_ref="${{ github.event.before }}"
+          fi
+          if [ -z "$base_ref" ] || [ "$base_ref" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify "$base_ref" >/dev/null 2>&1; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$base_ref"...HEAD | grep -qE '^mcps/'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.mcp_changes.outputs.changed == 'true'
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mcps/package-lock.json
       - run: npm ci
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm audit --audit-level=high
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm run build
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm run lint
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm run typecheck
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm test
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm run smoke
+        if: steps.mcp_changes.outputs.changed == 'true'
       - run: npm run doctor
+        if: steps.mcp_changes.outputs.changed == 'true'
