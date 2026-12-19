@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { compareSemver, diffCatalogs, toGithubRawCatalogUrl } from "./check-updates.mjs";
+import { assertSafeGitRemote, compareSemver, diffCatalogs, toGithubRawCatalogUrl } from "./check-updates.mjs";
 
 describe("check-updates", () => {
   it("compares SemVer strings accurately", () => {
@@ -59,5 +59,19 @@ describe("check-updates", () => {
         "mcp:@dev-context-mcps/mcp-jira:0.1.0->0.2.0",
       ],
     );
+  });
+
+  it("allowlists safe git remote schemes and blocks ext:: or file:// helpers", () => {
+    const scpSsh = ["git", "github.com:odeivdson/federated-ai-skills.git"].join("@");
+    const urlSsh = `ssh://${["git", "github.com/odeivdson/federated-ai-skills.git"].join("@")}`;
+    assert.equal(
+      assertSafeGitRemote("https://github.com/odeivdson/federated-ai-skills.git"),
+      "https://github.com/odeivdson/federated-ai-skills.git",
+    );
+    assert.equal(assertSafeGitRemote(scpSsh), scpSsh);
+    assert.equal(assertSafeGitRemote(urlSsh), urlSsh);
+    assert.throws(() => assertSafeGitRemote("ext::sh -c id"), /Unsupported git remote scheme/);
+    assert.throws(() => assertSafeGitRemote("file:///tmp/repo"), /Unsupported git remote scheme/);
+    assert.throws(() => assertSafeGitRemote("--upload-pack=evil"), /Invalid git remote/);
   });
 });

@@ -21,11 +21,14 @@ jobs:
       - name: Run validator, linter, and harness unit tests
         run: |
           node scripts/lint-repo.mjs
-          node --test scripts/*.test.mjs
-      - name: Run repository validator
+          node --test --experimental-test-coverage scripts/*.test.mjs
+      - name: Run repository validator and catalog sync check
         env:
           FORBIDDEN_TERMS_REGEX: ${{ secrets.FORBIDDEN_TERMS_REGEX }}
-        run: node scripts/validate-repo.mjs
+        run: |
+          node scripts/validate-repo.mjs
+          node scripts/sync-catalog.mjs --check
+          node scripts/verify-evidence.mjs templates/app-audit-report-template.md
       - name: Run context readiness check
         run: node scripts/check-context.mjs
       - name: Smoke test IDE exporter

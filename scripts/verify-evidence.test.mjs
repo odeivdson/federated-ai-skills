@@ -78,3 +78,20 @@ test("parseArgs reports missing --root value and unknown flags", () => {
   const unknownFlag = parseArgs(["report.md", "--bogus"]);
   assert.ok(unknownFlag.errors.some((e) => e.includes("Unknown flag: --bogus")));
 });
+
+test("verifyReport ignores HIGH rows inside non-findings Mapped Opportunities tables", () => {
+  withTempWorkspace((dir) => {
+    const report = `Context Isolation: BLIND_SUBAGENT
+
+Checked src/app.js:1.
+
+## Mapped Opportunities
+
+| Rank | Impact | Category | Location | Observed Baseline & Opportunity | Expected Benefit | Recommended Skill / Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | \`HIGH\` | \`Performance\` | \`src/app.js:2\` | Cache lookup | Lower latency | Profile first |
+`;
+    const result = verifyReport(report, dir);
+    assert.deepEqual(result.errors, []);
+  });
+});
