@@ -27,7 +27,7 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 
 ## Context Resolution Protocol
 
-1. Read `{{CTX_INSTRUCTIONS_FILE}}`, `{{POL_SECURITY_CHECKLIST}}`, and `{{CTX_CONTRACTS_DIR}}`.
+1. Read `{{CTX_INSTRUCTIONS_FILE}}` (if present), `{{POL_SECURITY_CHECKLIST}}`, and `{{CTX_CONTRACTS_DIR}}`.
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults.
 3. Halt and ask the user **only** if `{{PROJECT_STACK}}` or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved.
 4. **Evidence-Only & Anti-Bias Rule (`critical-evidence-gate`):** Never invent undocumented threats, compliance rules, or unverified flows; cite exact `file:line` evidence, record a `Falsification Check` (e.g., upstream authz/validation checked), classify each finding as `PROVEN | OBSERVED_INFERENCE | UNVERIFIED`, and never mark `CRITICAL`/`HIGH` on `UNVERIFIED` items.

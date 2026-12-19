@@ -4,6 +4,7 @@ version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
+  - standalone
   - federated-ai-workspace
 context_contract:
   required:
@@ -38,7 +39,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Context Resolution Protocol
 
-1. Read `{{CTX_INSTRUCTIONS_FILE}}` and active `federated-ai-workspace` bindings.
+1. Read `{{CTX_INSTRUCTIONS_FILE}}` (if present) and active `federated-ai-workspace` bindings.
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults at the start of the review.
 3. Stop and ask the user **only** if `{{PROJECT_STACK}}`, `{{CMD_TEST}}`, or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved or safely inferred.
 4. **PR/MR URL Auto-Resolution (`mcp-git-hosting`):** When the user provides a PR/MR URL to review (without needing to ask for MCP explicitly), immediately inspect local git configuration (`git remote -v`, `git config`, local git auth/credential method, and `GIT_*` environment variables) to determine the provider, API URL, and active auth method, and automatically fetch the PR metadata, diff, comments, and CI checks via `mcp-git-hosting` (`git_*` tools) — never printing or logging tokens.

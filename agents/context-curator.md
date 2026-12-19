@@ -4,6 +4,7 @@ version: 1.0.0
 status: stable
 layer: public-core
 compatible_with:
+  - standalone
   - federated-ai-workspace
 context_contract:
   required:

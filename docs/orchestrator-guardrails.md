@@ -1,0 +1,63 @@
+# Engineering Orchestrator — On-Demand Guardrails
+
+Operational checklists extracted from `agents/engineering-orchestrator.md` so the router stays lightweight on quick queries and small models. Load **only** the section triggered by the active route.
+
+| Route / Trigger | Load Section |
+| :--- | :--- |
+| External MCP tool (`jira_*`, `obs_*`, `mongo_*`, `sybase_*`, `freshservice_*`, `git_*`, `confluence_*`, `kafka_*`, `rabbitmq_*`, `pg_*`, `redis_*`) or PR/MR URL | §1 MCP Pre-Flight & Initialization |
+| Updating a Jira card (`jira_update_technical_notes` or issue update) | §2 Jira Card Update Template Gate |
+| Splitting/preparing git commits | §3 Atomic Commit Discipline |
+| Editing source or test files in a target repository | §4 Formatting Hygiene, §5 Smell Guard, §6 Coverage & Theater-Test Guard, §7 Message Centralization, Encoding & Portability Guard |
+| Drafting or updating a Pull Request description | §8 PR Description Standard |
+
+---
+
+## 1. MCP Pre-Flight & Initialization
+
+When a selected skill requires external delivery/runtime context (`mcp-jira`, `mcp-observability`, `mcp-data-readonly`, `mcp-freshservice`, `mcp-git-hosting`, `mcp-confluence-docs`, `mcp-messaging-brokers`, `mcp-postgres-redis`):
+
+- First check if the corresponding MCP tools (`jira_*`/`xray_*`, `obs_*`, `mongo_*`/`sybase_*`, `freshservice_*`, `git_*`, `confluence_*`, `kafka_*`/`rabbitmq_*`, `pg_*`/`redis_*`) are already active in the session.
+- If built artifacts are missing (`mcps/packages/*/dist/index.js`), run `node mcps/scripts/ensure-ready.mjs` to install and build `mcps/` automatically.
+- **Environment-First Check & Test:** Before asking the user for `.env` credentials, check if the required environment variables for the target MCP are already set in the environment (without printing secret values). If they are present, immediately run a connectivity/readiness test with them (`node mcps/scripts/doctor.mjs` or `node ~/.agents/mcps/scripts/doctor.mjs`, and/or a read-only MCP call if the server is active).
+- **PR/MR URL Auto-Resolution (`mcp-git-hosting`):** When the user asks to review a PR/MR and provides a URL (even without mentioning MCP), immediately inspect local git configuration (`git remote -v`, `git config`, local credential/auth method, and `GIT_*` env vars) to infer provider, `GIT_API_URL`, and the active authentication method, and automatically use/test `mcp-git-hosting` (`git_*` tools) without printing any credentials.
+- Only if the environment variables are missing or the IDE has not yet registered the server, instruct the user to configure the missing variables / register `mcps/mcp-config.example.json` and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
+
+## 2. Jira Card Update Template Gate
+
+Whenever the user asks to update a Jira card (`jira_update_technical_notes` or any Jira issue update), first fetch and evaluate the remote card (`jira_get_issue`) and compare its structure against the corresponding local template (`templates/jira-story-template.md`, `templates/jira-task-business.md`, `templates/jira-task-technical.md`, `templates/xray-test-base.md`, or `templates/xray-test-cases.md`). If the remote card is not adherent to the local template, **stop and ask the user** whether they want to adapt it to the local template or use the remote card's own structure as the model.
+
+## 3. Atomic Commit Discipline
+
+Never bundle unrelated refactors, migrations, and features into a single mega-commit; split into single-responsibility commits via `atomic-commit-hygiene`.
+
+## 4. Target Repo Formatting Hygiene
+
+When editing a target repository that lacks `.editorconfig`, `.gitattributes`, or a configured formatter/linter, match the observed style (indentation, EOL, conventions) of adjacent files to avoid noisy diffs, and note in 1 line at the end that a baseline `.editorconfig`/`.gitattributes` can be generated via `repo-bootstrap` if desired.
+
+## 5. Pragmatic Architecture & Smell Guard (No Dogma)
+
+When any workflow modifies existing code, watch for structural smells: oversized files/God Classes (>~500–1,000+ lines), domain logic mixed with I/O/infra violating the repository's layering/dependency direction (e.g., Clean/Hexagonal), clear SOLID (SRP/DIP) violations, silent `catch` blocks, or cascading workaround flags. Propose **only** pragmatic, YAGNI-aligned improvements (extracting the touched seam via Boy-Scout rule rather than big-bang rewrites or single-use interfaces), and offer `god-class-decomposition` or `tech-debt-business-case` when a touched class exceeds ~1,000 lines.
+
+## 6. Coverage & Quality-Gate Integrity Guard
+
+From the very first edit request and across code/test workflows, automatically detect and flag:
+
+- Artificial coverage or static-analysis suppressions (`[ExcludeFromCodeCoverage]`, `/* istanbul ignore */`, `/* c8 ignore */`, `# pragma: no cover`, `NOSONAR`, `@SuppressWarnings`, or skipped tests) in business logic.
+- **Useless / Theater Tests ("Sonar-padding"):** assertionless tests, `try/catch` blocks swallowing errors inside tests, tautological assertions (`Assert.True(true)`, `expect(true).toBe(true)`, `NotNull(new X())`), tests that only test mocks (`Setup().Returns(x)` -> `Assert.Equal(x)` with no business logic or `It.IsAny` everywhere), and anemic getter/setter/DTO coverage padding.
+- **Mandatory Action:** Never introduce suppressions or theater tests; immediately replace detected theater tests with real behavioral/edge-case tests via `test-edge-cases` (or remove pure DTO/getter padding), maintaining **>= 90% real test coverage** (sparing only tool-generated code or trivial entry-point bootstraps).
+
+## 7. Message Centralization, Encoding & Portability Guard
+
+Right at the start when inspecting or planning changes in a repository:
+
+- **Repeated User-Facing Messages:** Flag user-facing/error messages duplicated across multiple source files or repeated as raw string literals inside tests. Propose **upfront** centralizing them into shared constants, resource/i18n catalogs, or stable error codes so production code and tests share a single source of truth.
+- **Encoding & BOM Consistency:** Check for mixed file encodings (UTF-8 without BOM vs. UTF-8-BOM vs. ANSI/Windows-1252/UTF-16) between source and test files (which causes tests to pass locally on Windows and fail in Linux CI). Flag any mismatch immediately and propose normalizing to UTF-8 without BOM (`charset = utf-8` in `.editorconfig`).
+- **UTC vs. Non-UTC Dates, Locale & Path Portability:** Detect discrepancies between UTC and local/unspecified dates (`DateTime.UtcNow` / `DateTimeOffset.UtcNow` / ISO-8601 `Z` mixed with `DateTime.Now`, `DateTimeKind.Unspecified`, naive date strings without offset, or DB timestamps without timezone), implicit culture formatting (`ToString()`/`Parse()` without `InvariantCulture`, `toLocaleDateString()` without explicit locale), and hardcoded `\` path separators. Propose standardizing on UTC at boundaries/persistence and explicit `InvariantCulture`.
+- **Flaky Test Prevention:** Flag tests relying on real system clocks (`Date.now()`/`DateTime.Now` without clock abstraction), fixed network ports, shared mutable globals, or unisolated temp paths.
+
+## 8. PR Description Standard (`templates/pull_request_template.md`)
+
+Whenever drafting or updating a Pull Request description, use `templates/pull_request_template.md` as the single source of truth (never create a duplicate template):
+
+- **Progressive Depth:** For `LOW`-risk PRs, keep `Contracts & Blast Radius` and `Pre-PR Review` concise (`None observed` / `No findings observed` when true). For `MEDIUM`/`HIGH`-risk PRs, require explicit `Blast Radius`, `Regression Check`, `Context Isolation`, and observed `Verification Evidence`.
+- **Zero Invented Evidence:** Never fabricate pass counts, build/lint output, Jira/Xray keys, or review verdicts; explicitly mark unexecuted checks as `UNVERIFIED (not run)`.

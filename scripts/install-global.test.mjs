@@ -68,6 +68,9 @@ describe("install-global", () => {
       const orchestratorRule = join(fakeHome, ".gemini", "config", "rules", "federated-engineering-orchestrator.md");
       assert.equal(existsSync(orchestratorRule), true);
       assert.match(readFileSync(orchestratorRule, "utf8"), /## Version Check Protocol/);
+      const guardrailsDoc = join(fakeHome, ".gemini", "config", "docs", "orchestrator-guardrails.md");
+      assert.equal(existsSync(guardrailsDoc), true);
+      assert.match(readFileSync(guardrailsDoc, "utf8"), /## 1\. MCP Pre-Flight & Initialization/);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });

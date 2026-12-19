@@ -232,6 +232,14 @@ export function installForTool(
     });
   }
 
+  const guardrailsSrc = resolve(root, "docs", "orchestrator-guardrails.md");
+  if (existsSync(guardrailsSrc)) {
+    plannedWrites.push({
+      path: join(targetDir, "docs", "orchestrator-guardrails.md"),
+      content: readFileSync(guardrailsSrc, "utf8"),
+    });
+  }
+
   const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
   if (existsSync(updaterSrc)) {
     const updaterContent = readFileSync(updaterSrc, "utf8");
