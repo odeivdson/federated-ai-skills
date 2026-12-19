@@ -277,6 +277,34 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses."
+    },
+    {
+      "name": "design-pattern-guide",
+      "path": "skills/design-pattern-guide/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Guides pragmatic GoF pattern selection pre-code (anti-YAGNI-violation) and detects wrong assumptions or over-engineering in PRs/refactors."
+    },
+    {
+      "name": "immutable-data-compliance",
+      "path": "skills/immutable-data-compliance/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Separates systems of record from derived data and audits privacy/deletion feasibility and reversibility on immutable logs."
+    },
+    {
+      "name": "storage-engine-diff",
+      "path": "skills/storage-engine-diff/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Evaluates OLTP/OLAP, B-Tree vs. LSM-Tree, compaction/amplification, and schema-on-write/read choices from observed workloads."
+    },
+    {
+      "name": "overload-resilience-check",
+      "path": "skills/overload-resilience-check/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Audits distributed and high-fan-out paths for p50/p95/p99 tail amplification, backpressure, load shedding, and SPOFs."
     }
   ],
   "agents": [

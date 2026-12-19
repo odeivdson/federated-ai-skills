@@ -62,6 +62,10 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`oncall-shift-handoff`](skills/oncall-shift-handoff/SKILL.md) | Generates an evidence-based on-call shift handoff for alerts, deploys, and DLQs | `stable` |
 | [`tl-mentoring-feedback`](skills/tl-mentoring-feedback/SKILL.md) | Turns recurring PR patterns into constructive SBI mentoring feedback and growth plans | `stable` |
 | [`critical-evidence-gate`](skills/critical-evidence-gate/SKILL.md) | Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status | `stable` |
+| [`design-pattern-guide`](skills/design-pattern-guide/SKILL.md) | Guides pragmatic GoF pattern selection pre-code and blocks over-engineering or wrong assumptions in PRs | `stable` |
+| [`immutable-data-compliance`](skills/immutable-data-compliance/SKILL.md) | Separates systems of record from derived data; checks deletion and reversibility on immutable logs | `stable` |
+| [`storage-engine-diff`](skills/storage-engine-diff/SKILL.md) | Compares OLTP/OLAP, B-Tree vs. LSM-Tree, compaction, and schema strategies from observed workloads | `stable` |
+| [`overload-resilience-check`](skills/overload-resilience-check/SKILL.md) | Audits `p50/p95/p99` tail amplification, backpressure, load shedding, and SPOFs | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -153,7 +157,7 @@ node scripts/sync-catalog.mjs --check
 node scripts/verify-evidence.mjs <report-path>
 ```
 
-Behavioral regression scenarios (20 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)).
+Behavioral regression scenarios (20 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md).
 
 ---
 

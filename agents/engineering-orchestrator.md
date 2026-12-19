@@ -41,7 +41,14 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 
 | User Intent | Recommended Pipeline | Checkpoint Gate |
 | :--- | :--- | :--- |
-| New feature / RFC / endpoint / event | `spec-to-plan` -> `contract-evolution-check` (if schema changes) -> `contract-driven-implementation` -> `test-edge-cases` -> `pr-reviewer` | Pause for approval after `spec-to-plan` if `{{CTX_CONTRACTS_DIR}}` changes |
+| New feature / RFC / endpoint / event | `spec-to-plan` -> `design-pattern-guide` (if design/variation choices arise) -> `contract-evolution-check` (if schema changes) -> `contract-driven-implementation` -> `test-edge-cases` -> `pr-reviewer` | Pause for approval after `spec-to-plan` if `{{CTX_CONTRACTS_DIR}}` changes |
+| Choosing or reviewing GoF design patterns / anti-abstraction | `design-pattern-guide` -> `test-edge-cases` (if refactoring code) | Require observed variation axis today; default to YAGNI when <3 variants |
+| Immutable logs, system-of-record vs. derived data, PII deletion | `immutable-data-compliance` -> `adr-writer` (if policy/retention decision) | Verify zero raw PII in immutable logs and documented replay/deletion path |
+| Storage engine choice (OLTP/OLAP, B-Tree/LSM, schema strategy) | `storage-engine-diff` -> `adr-writer` | Require observed workload metrics before adding a second storage engine |
+| Overload, tail-latency (`p50/p95/p99`), backpressure, SPOF audit | `overload-resilience-check` -> `observability-instrumentation` / `test-edge-cases` | Respect sync local vs. distributed async boundary; no invented traffic numbers |
+| FDE discovery to RFC (`fde-discovery-to-rfc`) | `legacy-impact-map` -> `storage-engine-diff` / `design-pattern-guide` (as needed) -> `rfc-design-doc-writer` | Require observed constraints, non-goals, and rollback plan before coding |
+| PR trade-off audit (`pr-tradeoff-audit`) | `critical-evidence-gate` + `pr-reviewer` + `design-pattern-guide` (if abstraction added) | Reject unmotivated over-engineering or unverified complexity |
+| Postmortem to guardrail (`postmortem-to-guardrail`) | `postmortem-blameless-writer` -> `overload-resilience-check` / `immutable-data-compliance` (as needed) -> `context-curator` | Convert confirmed root cause into a regression test or documented guardrail |
 | Refactoring or modifying legacy code | `legacy-impact-map` -> `spec-to-plan` -> `contract-driven-implementation` -> `test-edge-cases` | Pause for approval after `legacy-impact-map` on `HIGH` blast radius |
 | Decomposing God Classes (1k–2k+ lines) / patchwork services | `legacy-impact-map` -> `god-class-decomposition` -> `test-edge-cases` -> `pr-reviewer` | Require characterization tests green before extraction and `{{CMD_TEST}}` after each step |
 | Harden tests / bug reproduction | `test-edge-cases` | Run `{{CMD_TEST}}` and report observed pass/fail |
