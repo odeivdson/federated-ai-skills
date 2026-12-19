@@ -95,9 +95,13 @@ function readGitFile(repoDir, ref, relPath) {
 }
 
 export function extractChangedVersions(baseRef = "origin/main", repoDir = process.cwd()) {
+  const safeBaseRef = String(baseRef ?? "").trim();
+  if (!safeBaseRef || safeBaseRef.startsWith("-") || /[\r\n\0]/.test(safeBaseRef)) {
+    throw new Error(`Invalid git baseRef: ${baseRef}`);
+  }
   let changedFiles;
   try {
-    const out = execFileSync("git", ["diff", "--name-only", `${baseRef}...HEAD`], {
+    const out = execFileSync("git", ["diff", "--name-only", `${safeBaseRef}...HEAD`], {
       cwd: repoDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],

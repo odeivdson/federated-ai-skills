@@ -115,6 +115,17 @@ export function findInstalledManifest(homeDir = homedir()) {
   return null;
 }
 
+export function assertSafeGitRemote(value) {
+  const trimmed = assertSafeGitRef(value, "remote");
+  const isHttps = /^https:\/\/[^\s]+$/i.test(trimmed);
+  const isSshUrl = /^ssh:\/\/[^\s]+$/i.test(trimmed);
+  const isScpSsh = /^git@[A-Za-z0-9._-]+:[A-Za-z0-9._/-]+$/i.test(trimmed);
+  if (!isHttps && !isSshUrl && !isScpSsh) {
+    throw new Error(`Unsupported git remote scheme: ${trimmed}. Only https://, ssh://, or git@host:path are allowed.`);
+  }
+  return trimmed;
+}
+
 export async function fetchRemoteCatalog({
   gitRemote = DEFAULT_REMOTE,
   gitBranch = DEFAULT_BRANCH,
@@ -133,15 +144,19 @@ export async function fetchRemoteCatalog({
   }
 
   try {
-    assertSafeGitRef(gitRemote, "remote");
-    assertSafeGitRef(gitBranch, "branch");
-    const out = execFileSync("git", ["ls-remote", "--", gitRemote, `refs/heads/${gitBranch}`], {
-      encoding: "utf8",
-      timeout: timeoutMs,
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    const safeRemote = assertSafeGitRemote(gitRemote);
+    const safeBranch = assertSafeGitRef(gitBranch, "branch");
+    const out = execFileSync(
+      "git",
+      ["-c", "protocol.ext.allow=never", "ls-remote", "--", safeRemote, `refs/heads/${safeBranch}`],
+      {
+        encoding: "utf8",
+        timeout: timeoutMs,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    ).trim();
     const remoteCommit = out.split(/\s+/)[0] ?? null;
-    return { source: `git:${gitRemote}`, remoteCommit, catalog: null };
+    return { source: `git:${safeRemote}`, remoteCommit, catalog: null };
   } catch (err) {
     return { error: err.message };
   }
@@ -161,19 +176,27 @@ export function syncGitCacheAndInstall({
   gitBranch = DEFAULT_BRANCH,
   buildMcps = false,
 } = {}) {
-  const safeRemote = assertSafeGitRef(gitRemote, "remote");
+  const safeRemote = assertSafeGitRemote(gitRemote);
   const safeBranch = assertSafeGitRef(gitBranch, "branch");
   const cacheDir = join(homeDir, ".agents", ".cache", "federated-ai-skills");
   mkdirSync(join(homeDir, ".agents", ".cache"), { recursive: true });
 
   if (!existsSync(join(cacheDir, ".git"))) {
-    execFileSync("git", ["clone", "--depth", "1", "--branch", safeBranch, "--", safeRemote, cacheDir], {
-      stdio: "inherit",
-    });
+    execFileSync(
+      "git",
+      ["-c", "protocol.ext.allow=never", "clone", "--depth", "1", "--branch", safeBranch, "--", safeRemote, cacheDir],
+      {
+        stdio: "inherit",
+      },
+    );
   } else {
-    execFileSync("git", ["-C", cacheDir, "fetch", "origin", safeBranch, "--depth", "1"], {
-      stdio: "inherit",
-    });
+    execFileSync(
+      "git",
+      ["-c", "protocol.ext.allow=never", "-C", cacheDir, "fetch", "origin", safeBranch, "--depth", "1"],
+      {
+        stdio: "inherit",
+      },
+    );
     execFileSync("git", ["-C", cacheDir, "reset", "--hard", `origin/${safeBranch}`], {
       stdio: "inherit",
     });

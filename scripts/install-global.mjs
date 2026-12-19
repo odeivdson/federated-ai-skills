@@ -340,8 +340,13 @@ export function installForTool(
   }
 
   const nextManagedSet = new Set(plannedWrites.map((w) => w.path));
+  const resolvedTarget = resolve(targetDir);
   const previousManaged = clean ? readManifest(manifestPath) : [];
-  const removed = previousManaged.filter((oldPath) => !nextManagedSet.has(oldPath) && existsSync(oldPath));
+  const removed = previousManaged.filter((oldPath) => {
+    const resolvedOld = resolve(oldPath);
+    const isInside = resolvedOld.startsWith(`${resolvedTarget}${sep}`);
+    return isInside && !nextManagedSet.has(oldPath) && existsSync(oldPath);
+  });
 
   if (!dryRun) {
     for (const oldPath of removed) {
