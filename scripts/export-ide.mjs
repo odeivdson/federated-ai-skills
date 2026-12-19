@@ -25,6 +25,9 @@ export function resolveBody(body, fm, contextValues, { strict = false, warnOnUnr
       if (requiredKeys.has(key)) unresolvedRequired.add(key);
       return full;
     })
+    .replace(/\b(Run|run|Execute|execute)\s+`?(Run\s+the\s+repository's\b[^`\n]+)`?/g, (_, verb, phrase) =>
+      verb[0] === "r" || verb[0] === "e" ? `${phrase[0].toLowerCase()}${phrase.slice(1)}` : phrase,
+    )
     .trim();
 
   if (unresolvedRequired.size > 0 && (warnOnUnresolved || strict)) {

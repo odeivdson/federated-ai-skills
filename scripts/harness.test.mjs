@@ -119,6 +119,17 @@ Orchestrates {{BROKER_TYPE}}.
       const body = resolveBody("Uses {{BROKER_TYPE}}.", { context_contract: {} }, { BROKER_TYPE: "RabbitMQ" });
       assert.equal(body, "Uses RabbitMQ.");
 
+      const dedupVerb = resolveBody(
+        "Always run `{{CMD_TEST}}` before merge.",
+        {
+          context_contract: {
+            optional: [{ key: "CMD_TEST", default: "Run the repository's existing automated test suite" }],
+          },
+        },
+        {},
+      );
+      assert.equal(dedupVerb, "Always run the repository's existing automated test suite before merge.");
+
       const copilotOut = path.join(tmp, "out-copilot");
       exportArtifacts("copilot", copilotOut, { BROKER_TYPE: "RabbitMQ" }, tmp);
       const copilotFile = fs.readFileSync(
