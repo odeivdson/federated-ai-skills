@@ -29,10 +29,10 @@ flowchart LR
 | [`@dev-context-mcps/mcp-observability`](packages/mcp-observability/README.md) | **Phase 2 Ready** | Read-only log/metric/trace queries across Kibana/Elasticsearch, Grafana, and Dynatrace |
 | [`@dev-context-mcps/mcp-data-readonly`](packages/mcp-data-readonly/README.md) | **Phase 3 Ready** | Read-only schema sampling & bounded queries for MongoDB and Sybase |
 | [`@dev-context-mcps/mcp-freshservice`](packages/mcp-freshservice/README.md) | **Phase 4 Ready** | Freshservice Change/GMUD schema discovery, Executive Summary creation, and Change Tasks |
-| `@dev-context-mcps/mcp-git-hosting` | **Ready** | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (GitHub/GitLab) |
-| `@dev-context-mcps/mcp-confluence-docs` | **Ready** | Search CQL and read Confluence runbooks, ADRs, and RFCs in plain text |
-| `@dev-context-mcps/mcp-messaging-brokers` | **Ready** | Read-only Kafka consumer lag and RabbitMQ queue/DLQ peek with PII masking |
-| `@dev-context-mcps/mcp-postgres-redis` | **Ready** | Read-only bounded PostgreSQL queries (`SELECT`/`WITH`/`EXPLAIN`) and Redis key/TTL inspection |
+| [`@dev-context-mcps/mcp-git-hosting`](packages/mcp-git-hosting/README.md) | **Ready** | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (GitHub/GitLab/Azure DevOps) |
+| [`@dev-context-mcps/mcp-confluence-docs`](packages/mcp-confluence-docs/README.md) | **Ready** | Search CQL and read Confluence runbooks, ADRs, and RFCs in plain text |
+| [`@dev-context-mcps/mcp-messaging-brokers`](packages/mcp-messaging-brokers/README.md) | **Ready** | Read-only Kafka consumer lag and RabbitMQ queue/DLQ peek with PII masking |
+| [`@dev-context-mcps/mcp-postgres-redis`](packages/mcp-postgres-redis/README.md) | **Ready** | Read-only bounded PostgreSQL queries (`SELECT`/`WITH`/`EXPLAIN`) and Redis key/TTL inspection |
 
 ---
 
@@ -116,3 +116,5 @@ source ~/.bashrc
 - [x] **Phase 1:** Workspace foundation, ADRs, `@dev-context-mcps/shared`, and `@dev-context-mcps/mcp-jira`
 - [x] **Phase 2:** `@dev-context-mcps/mcp-observability` (Kibana / Elasticsearch, Grafana, Dynatrace read-only tools)
 - [x] **Phase 3:** `@dev-context-mcps/mcp-data-readonly` (MongoDB & Sybase read-only query/schema tools)
+- [x] **Phase 4:** `@dev-context-mcps/mcp-freshservice` (Change/GMUD schema discovery, dry-run validation, and tasks)
+- [x] **Phase 5:** `@dev-context-mcps/mcp-git-hosting`, `mcp-confluence-docs`, `mcp-messaging-brokers`, and `mcp-postgres-redis`

@@ -82,10 +82,10 @@ One `git clone` also includes modular **Node.js / TypeScript MCP servers** so lo
 | [`@dev-context-mcps/mcp-observability`](mcps/packages/mcp-observability/README.md) | Read-Only | Query **Kibana/Elasticsearch** logs, **Grafana** dashboards/alerts, and **Dynatrace** problems/metrics |
 | [`@dev-context-mcps/mcp-data-readonly`](mcps/packages/mcp-data-readonly/README.md) | Read-Only | Schema sampling & bounded queries for **MongoDB** and **Sybase** (ODBC) |
 | [`@dev-context-mcps/mcp-freshservice`](mcps/packages/mcp-freshservice/README.md) | Read + Gated Writes | Query Change Requests/assets/windows and prepare **Freshservice** GMUDs with `dryRun` gate |
-| [`@dev-context-mcps/mcp-git-hosting`](mcps/packages/mcp-git-hosting/package.json) | Read-Only | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (**GitHub / GitLab / Azure DevOps**) |
-| [`@dev-context-mcps/mcp-confluence-docs`](mcps/packages/mcp-confluence-docs/package.json) | Read-Only | Search CQL and read **Confluence** runbooks, ADRs, and RFCs in plain text |
-| [`@dev-context-mcps/mcp-messaging-brokers`](mcps/packages/mcp-messaging-brokers/package.json) | Read-Only | Inspect **Kafka** consumer lag and **RabbitMQ** queues/DLQs with PII masking |
-| [`@dev-context-mcps/mcp-postgres-redis`](mcps/packages/mcp-postgres-redis/package.json) | Read-Only | Bounded **PostgreSQL** queries (`SELECT`/`WITH`/`EXPLAIN`) and **Redis** key/TTL inspection |
+| [`@dev-context-mcps/mcp-git-hosting`](mcps/packages/mcp-git-hosting/README.md) | Read-Only | Read Pull Requests/MRs, diffs, comments, CI check runs, and masked job logs (**GitHub / GitLab / Azure DevOps**) |
+| [`@dev-context-mcps/mcp-confluence-docs`](mcps/packages/mcp-confluence-docs/README.md) | Read-Only | Search CQL and read **Confluence** runbooks, ADRs, and RFCs in plain text |
+| [`@dev-context-mcps/mcp-messaging-brokers`](mcps/packages/mcp-messaging-brokers/README.md) | Read-Only | Inspect **Kafka** consumer lag and **RabbitMQ** queues/DLQs with PII masking |
+| [`@dev-context-mcps/mcp-postgres-redis`](mcps/packages/mcp-postgres-redis/README.md) | Read-Only | Bounded **PostgreSQL** queries (`SELECT`/`WITH`/`EXPLAIN`) and **Redis** key/TTL inspection |
 
 ```bash
 # Build & test all bundled MCP servers (or run `node mcps/scripts/ensure-ready.mjs` from repo root)
@@ -146,12 +146,14 @@ Standardized Jira, Xray, PR, and Code Review templates are available in [`templa
 Validate schemas, official placeholders, `catalog.json`, harness scripts, and context-leak sanitization:
 
 ```bash
-node --test scripts/*.test.mjs
+node --test --experimental-test-coverage scripts/*.test.mjs
 node scripts/validate-repo.mjs
+node scripts/lint-repo.mjs
+node scripts/sync-catalog.mjs --check
 node scripts/verify-evidence.mjs <report-path>
 ```
 
-Behavioral regression scenarios for `pr-reviewer` and `dlq-incident-triage` live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)).
+Behavioral regression scenarios (20 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)).
 
 ---
 

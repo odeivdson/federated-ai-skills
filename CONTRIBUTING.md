@@ -18,6 +18,7 @@ Run the zero-dependency Node.js ESM validator and unit tests before opening a PR
 node --test scripts/*.test.mjs
 node scripts/validate-repo.mjs
 node scripts/lint-repo.mjs
+node scripts/sync-catalog.mjs --check
 npm --prefix mcps run typecheck
 ```
 
