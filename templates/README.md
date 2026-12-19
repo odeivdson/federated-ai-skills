@@ -2,7 +2,7 @@
 
 Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `pr-reviewer`:
 
-- [`pull_request_template.md`](pull_request_template.md) — PR summary, Jira Story link, contract/DB/observability impact, and test evidence.
+- [`pull_request_template.md`](pull_request_template.md) — Compact, auditable PR description (`Jira`/`Epic`/`Xray`/`GMUD`, `Risk Tier`, `Context Isolation`, `Regression Check`, `Blast Radius`, `Verification Evidence`, and fast checklist).
 - [`pipeline-state-template.md`](pipeline-state-template.md) — Externalized `.ai/pipeline-state.md` checkpoint for resuming multi-step pipelines across sessions.
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
 - [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
