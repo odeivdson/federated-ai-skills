@@ -22,3 +22,7 @@ Golden input/expectation scenarios for regression-testing `pr-reviewer` and core
 - [`observability-instrumentation-eval.md`](observability-instrumentation-eval.md) — Verifies `correlationId` propagation, low-cardinality metrics, and zero PII in logs.
 - [`rollback-playbook-exec-eval.md`](rollback-playbook-exec-eval.md) — Verifies schema-compatibility check, human confirmation, and post-rollback verification.
 - [`security-threat-model-eval.md`](security-threat-model-eval.md) — Verifies trust boundaries and STRIDE threat-mitigation table before implementation.
+- [`design-pattern-guide-eval.md`](design-pattern-guide-eval.md) — Verifies pre-code YAGNI enforcement, rejection of global Singletons, evolution triggers, and pass-through wrapper detection.
+- [`immutable-data-compliance-eval.md`](immutable-data-compliance-eval.md) — Verifies system-of-record vs. derived classification, dual-write risk, PII minimization on immutable logs, and replay/reversibility checks.
+- [`storage-engine-diff-eval.md`](storage-engine-diff-eval.md) — Verifies `UNVERIFIED` workload gate before engine migration and B-Tree vs. LSM/compaction trade-off analysis.
+- [`overload-resilience-check-eval.md`](overload-resilience-check-eval.md) — Verifies fan-out tail amplification, unbounded-buffer backpressure gaps, priority isolation, SPOF detection, and percentile metrics over averages.
