@@ -7,7 +7,9 @@ import {
   assertSafeHttpUrl,
   fetchJsonWithRetry,
   loadDotEnvIfPresent,
+  maskSensitiveDeep,
   sanitizeHttpErrorText,
+  stripSqlCommentsAndStrings,
   toToolTextResult,
 } from "./index.js";
 
@@ -84,4 +86,48 @@ test("fetchJsonWithRetry retries on 503 and succeeds", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("assertSafeHttpUrl blocks non-http schemes and link-local metadata endpoints", () => {
+  assert.throws(() => assertSafeHttpUrl("file://localhost/etc/passwd"), /Unsupported URL scheme/);
+  assert.throws(() => assertSafeHttpUrl("http://169.254.169.254/latest/meta-data/"), /metadata endpoint blocked/);
+  process.env.ALLOW_INSECURE_HTTP = "true";
+  try {
+    assert.throws(() => assertSafeHttpUrl("http://169.254.169.254/latest/meta-data/"), /metadata endpoint blocked/);
+  } finally {
+    delete process.env.ALLOW_INSECURE_HTTP;
+  }
+});
+
+test("fetchJsonWithRetry does not retry non-idempotent POST by default", async () => {
+  const originalFetch = globalThis.fetch;
+  let attempts = 0;
+  globalThis.fetch = (async () => {
+    attempts++;
+    return new Response("Service Unavailable", { status: 503, statusText: "Service Unavailable" });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      () => fetchJsonWithRetry("https://api.example.com/items", { method: "POST", maxRetries: 2 }),
+      /HTTP 503/,
+    );
+    assert.equal(attempts, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("stripSqlCommentsAndStrings handles nested comments and dollar-quoting", () => {
+  assert.equal(stripSqlCommentsAndStrings("SELECT /* outer /* inner */ still */ 1"), "SELECT   1");
+  assert.equal(stripSqlCommentsAndStrings("SELECT $tag$DROP TABLE x;$tag$"), "SELECT ''");
+  assert.throws(() => stripSqlCommentsAndStrings("SELECT /* unclosed /* nested */"), /Unclosed SQL block comment/);
+  assert.throws(() => stripSqlCommentsAndStrings("SELECT $$unclosed"), /Unclosed SQL dollar-quoted string/);
+});
+
+test("maskSensitiveDeep redacts both sensitive keys and sensitive string contents", () => {
+  assert.deepEqual(
+    maskSensitiveDeep([{ token: "abc", note: "cpf 123.456.789-01 and Bearer xyz" }]),
+    [{ token: "[REDACTED]", note: "cpf [REDACTED_CPF] and Bearer [REDACTED]" }],
+  );
 });

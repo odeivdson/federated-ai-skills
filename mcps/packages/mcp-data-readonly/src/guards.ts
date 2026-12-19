@@ -1,19 +1,10 @@
+import { maskSensitiveDeep, stripSqlCommentsAndStrings } from "@dev-context-mcps/shared";
+
 const FORBIDDEN_SQL_KEYWORDS =
   /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|EXEC|EXECUTE|CREATE|GRANT|REVOKE|MERGE|INTO|SHUTDOWN|DBCC|WAITFOR|CALL|DUMP|LOAD|SETUSER|RECONFIGURE|WRITETEXT|UPDATETEXT|READTEXT|HOLDLOCK)\b|\bFOR\s+UPDATE\b/i;
 const SAFE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_.]*$/;
 const FORBIDDEN_MONGO_KEYS = new Set(["$where", "$function", "$accumulator", "$expr"]);
-const SENSITIVE_KEY_RE = /^(password|passwd|pwd|token|access_?token|refresh_?token|secret|api_?key|cpf|ssn|credit_?card)$/i;
-const NESTED_QUANTIFIER_RE = /\([^)]*[+*][^)]*\)[+*?]/;
-
-function stripSqlCommentsAndStrings(sql: string): string {
-  const stripped = sql.replace(/('(?:''|[^'])*'|\/\*[\s\S]*?\*\/|--[^\r\n]*)/g, (match) =>
-    match.startsWith("'") ? "''" : " ",
-  );
-  if (stripped.includes("/*")) {
-    throw new Error("Unclosed SQL block comment.");
-  }
-  return stripped;
-}
+const NESTED_QUANTIFIER_RE = /\([^)]*(?:[+*]|\{\d+,?\d*\})[^)]*\)(?:[+*?]|\{\d+,?\d*\})|\(([^|)]+)\|\1\)(?:[+*]|\{\d+,?\d*\})/;
 
 export function assertReadOnlySql(rawSql: string): string {
   const cleaned = rawSql.trim().replace(/;+\s*$/, "");
@@ -86,21 +77,7 @@ export function assertSafeMongoProjection(
 }
 
 export function maskSensitiveFields<T>(value: T): T {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => maskSensitiveFields(item)) as unknown as T;
-  }
-  const masked: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (SENSITIVE_KEY_RE.test(k) && v !== null && v !== undefined) {
-      masked[k] = "[REDACTED]";
-    } else {
-      masked[k] = maskSensitiveFields(v);
-    }
-  }
-  return masked as T;
+  return maskSensitiveDeep(value);
 }
 
 export function inferDocumentSchema(docs: Array<Record<string, unknown>>): Record<string, string[]> {

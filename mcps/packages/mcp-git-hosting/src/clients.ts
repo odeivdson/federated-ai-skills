@@ -252,12 +252,32 @@ export class HttpGitHostingClient {
     }
 
     assertSafeHttpUrl(url);
-    const resp = await fetch(url, {
-      headers: this.headers(),
-      signal: AbortSignal.timeout(this.cfg.timeoutMs),
-    });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} ${resp.statusText} fetching job logs.`);
+    let currentUrl = url;
+    let headers: Record<string, string> = { ...this.headers() };
+    let resp: Response | undefined;
+    for (let redirects = 0; redirects < 3; redirects++) {
+      resp = await fetch(currentUrl, {
+        headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(this.cfg.timeoutMs),
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        const location = resp.headers.get("location");
+        if (!location) break;
+        const nextUrl = new URL(location, currentUrl).toString();
+        assertSafeHttpUrl(nextUrl);
+        if (new URL(nextUrl).origin !== new URL(currentUrl).origin) {
+          delete headers.Authorization;
+          delete headers.authorization;
+          delete headers["PRIVATE-TOKEN"];
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+    if (!resp || !resp.ok) {
+      throw new Error(`HTTP ${resp?.status ?? 0} ${resp?.statusText ?? "redirect limit"} fetching job logs.`);
     }
     const text = await readBoundedTailText(resp);
     const lines = text.split(/\r?\n/);

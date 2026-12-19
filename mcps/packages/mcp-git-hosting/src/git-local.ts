@@ -148,7 +148,7 @@ export function inferLocalGitRemote(cwd = process.cwd()): InferredGitRemote | nu
     const remotes = runGit(["remote"], cwd);
     const firstRemote = remotes?.split(/\r?\n/).map((r) => r.trim()).find(Boolean);
     if (firstRemote) {
-      remoteUrl = runGit(["remote", "get-url", firstRemote], cwd);
+      remoteUrl = runGit(["remote", "get-url", "--", firstRemote], cwd);
     }
   }
   if (!remoteUrl) return null;

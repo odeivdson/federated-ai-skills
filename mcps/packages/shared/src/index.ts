@@ -119,11 +119,126 @@ export function toToolErrorResult(message: string): {
 
 export function assertSafeHttpUrl(rawUrl: string): string {
   const parsed = new URL(rawUrl);
-  const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`Unsupported URL scheme (${parsed.protocol}). Only https:// or http:// are allowed.`);
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  if (hostname === "169.254.169.254" || hostname === "metadata.google.internal") { // sanitize-ignore
+    throw new Error(`Link-local metadata endpoint blocked (${parsed.origin}).`);
+  }
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
   if (parsed.protocol !== "https:" && !isLocal && !optionalBool("ALLOW_INSECURE_HTTP", false)) {
     throw new Error(`Insecure HTTP URL blocked (${parsed.origin}). Use https:// or set ALLOW_INSECURE_HTTP=true.`);
   }
   return rawUrl;
+}
+
+export const SENSITIVE_KEY_RE =
+  /^(password|passwd|pwd|token|access_?token|refresh_?token|secret|api_?key|cpf|ssn|credit_?card)$/i;
+
+/**
+ * Strips SQL string literals, line comments (--), block comments (including nested),
+ * and PostgreSQL dollar-quoted strings ($tag$...$tag$).
+ */
+export function stripSqlCommentsAndStrings(sql: string): string {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+
+    // Single-quoted SQL string ('' escape)
+    if (ch === "'") {
+      out += "''";
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === "'" && sql[i + 1] === "'") {
+          i += 2;
+          continue;
+        }
+        if (sql[i] === "'") {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+
+    // Line comment -- ...
+    if (ch === "-" && next === "-") {
+      out += " ";
+      i += 2;
+      while (i < sql.length && sql[i] !== "\n" && sql[i] !== "\r") i++;
+      continue;
+    }
+
+    // Block comment /* ... */ with nesting support
+    if (ch === "/" && next === "*") {
+      let depth = 1;
+      i += 2;
+      while (i < sql.length && depth > 0) {
+        if (sql[i] === "/" && sql[i + 1] === "*") {
+          depth++;
+          i += 2;
+        } else if (sql[i] === "*" && sql[i + 1] === "/") {
+          depth--;
+          i += 2;
+        } else {
+          i++;
+        }
+      }
+      if (depth > 0) {
+        throw new Error("Unclosed SQL block comment.");
+      }
+      out += " ";
+      continue;
+    }
+
+    // PostgreSQL dollar-quoted string $tag$...$tag$
+    if (ch === "$") {
+      const rest = sql.slice(i);
+      const tagMatch = rest.match(/^\$([A-Za-z_][A-Za-z0-9_]*)?\$/);
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const endIdx = sql.indexOf(tag, i + tag.length);
+        if (endIdx === -1) {
+          throw new Error("Unclosed SQL dollar-quoted string.");
+        }
+        out += "''";
+        i = endIdx + tag.length;
+        continue;
+      }
+    }
+
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+export function maskSensitiveDeep<T>(value: T): T {
+  if (value === null || value === undefined) {
+    return value;
+  }
+  if (typeof value === "string") {
+    return maskSensitiveText(value) as unknown as T;
+  }
+  if (typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => maskSensitiveDeep(item)) as unknown as T;
+  }
+  const masked: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (SENSITIVE_KEY_RE.test(k) && v !== null && v !== undefined) {
+      masked[k] = "[REDACTED]";
+    } else {
+      masked[k] = maskSensitiveDeep(v);
+    }
+  }
+  return masked as T;
 }
 
 export function sanitizeHttpErrorText(text: string, maxLen = 300): string {
@@ -155,13 +270,22 @@ function parseRetryAfterMs(headerVal: string | null): number | null {
   return null;
 }
 
+const IDEMPOTENT_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function backoffWithJitter(attempt: number): number {
+  const base = 300 * (attempt + 1);
+  return Math.round(base + Math.random() * 150);
+}
+
 export async function fetchJsonWithRetry<T>(
   url: string,
-  init: RequestInit & { timeoutMs?: number; maxRetries?: number } = {},
+  init: RequestInit & { timeoutMs?: number; maxRetries?: number; retryable?: boolean } = {},
 ): Promise<T> {
   assertSafeHttpUrl(url);
   const timeoutMs = init.timeoutMs ?? 10000;
-  const maxRetries = init.maxRetries ?? 2;
+  const method = (init.method ?? "GET").toUpperCase();
+  const canRetry = init.retryable ?? IDEMPOTENT_HTTP_METHODS.has(method);
+  const maxRetries = canRetry ? (init.maxRetries ?? 2) : 0;
   const retryStatuses = new Set([429, 502, 503]);
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -175,14 +299,14 @@ export async function fetchJsonWithRetry<T>(
       const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
       const isTransient = /TimeoutError|AbortError|ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg);
       if (isTransient && attempt < maxRetries) {
-        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        await new Promise((r) => setTimeout(r, backoffWithJitter(attempt)));
         continue;
       }
       throw err;
     }
 
     if (retryStatuses.has(resp.status) && attempt < maxRetries) {
-      const delayMs = parseRetryAfterMs(resp.headers.get("retry-after")) ?? 300 * (attempt + 1);
+      const delayMs = parseRetryAfterMs(resp.headers.get("retry-after")) ?? backoffWithJitter(attempt);
       await new Promise((r) => setTimeout(r, delayMs));
       continue;
     }

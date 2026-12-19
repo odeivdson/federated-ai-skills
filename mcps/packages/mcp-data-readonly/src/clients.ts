@@ -140,7 +140,7 @@ export class LiveDataClient implements DataClient {
     try {
       await this.withTimeout(conn.query(`SET ROWCOUNT ${capped}`), "Sybase SET ROWCOUNT", abortConn);
       const rows = await this.withTimeout(conn.query(safeSql), "Sybase query", abortConn);
-      return Array.isArray(rows) ? rows.slice(0, capped) : [];
+      return Array.isArray(rows) ? maskSensitiveFields(rows.slice(0, capped)) : [];
     } finally {
       await conn.close().catch(() => undefined);
     }

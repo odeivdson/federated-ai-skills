@@ -1,4 +1,4 @@
-import { maskSensitiveText } from "@dev-context-mcps/shared";
+import { maskSensitiveDeep, maskSensitiveText, stripSqlCommentsAndStrings } from "@dev-context-mcps/shared";
 
 export interface PostgresRedisConfig {
   postgresUrl?: string;
@@ -7,41 +7,10 @@ export interface PostgresRedisConfig {
 }
 
 const FORBIDDEN_SQL_PATTERN =
-  /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|CALL|DO|EXECUTE|LOCK|VACUUM|SET)\b/i;
-const SENSITIVE_KEY_RE = /^(password|passwd|pwd|token|access_?token|refresh_?token|secret|api_?key|cpf|ssn|credit_?card)$/i;
-
-function stripSqlCommentsAndStrings(sql: string): string {
-  const stripped = sql.replace(/('(?:''|[^'])*'|\/\*[\s\S]*?\*\/|--[^\r\n]*)/g, (match) =>
-    match.startsWith("'") ? "''" : " ",
-  );
-  if (stripped.includes("/*")) {
-    throw new Error("Unclosed SQL block comment.");
-  }
-  return stripped;
-}
+  /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|CALL|DO|EXECUTE|LOCK|VACUUM|SET|INTO|PG_SLEEP|PG_READ_FILE|PG_TERMINATE_BACKEND|PG_CANCEL_BACKEND|NEXTVAL|SETVAL|DBLINK|LO_IMPORT|LO_EXPORT)\b|\bFOR\s+(?:UPDATE|NO\s+KEY\s+UPDATE|SHARE|KEY\s+SHARE)\b/i;
 
 export function maskSensitiveRows<T>(value: T): T {
-  if (value === null || value === undefined) {
-    return value;
-  }
-  if (typeof value === "string") {
-    return maskSensitiveText(value) as unknown as T;
-  }
-  if (typeof value !== "object") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => maskSensitiveRows(item)) as unknown as T;
-  }
-  const masked: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (SENSITIVE_KEY_RE.test(k) && v !== null && v !== undefined) {
-      masked[k] = "[REDACTED]";
-    } else {
-      masked[k] = maskSensitiveRows(v);
-    }
-  }
-  return masked as T;
+  return maskSensitiveDeep(value);
 }
 
 export function assertReadOnlyPostgresSql(sql: string, maxRows = 50): string {
@@ -59,14 +28,17 @@ export function assertReadOnlyPostgresSql(sql: string, maxRows = 50): string {
   if (!/^(SELECT|WITH|EXPLAIN)\b/i.test(stripped)) {
     throw new Error("Only SELECT, WITH, or EXPLAIN queries are permitted in read-only mode.");
   }
+  if (/^EXPLAIN\b.*\bANALYZE\b/i.test(stripped)) {
+    throw new Error("EXPLAIN ANALYZE is forbidden in read-only mode.");
+  }
   if (FORBIDDEN_SQL_PATTERN.test(stripped)) {
     throw new Error("Potentially mutating or privileged SQL keyword detected.");
   }
   const bounded = Math.min(Math.max(1, maxRows), 200);
-  if (/^EXPLAIN\b/i.test(stripped) || /\bLIMIT\s+\d+\b/i.test(stripped)) {
+  if (/^EXPLAIN\b/i.test(stripped)) {
     return trimmed;
   }
-  return `${trimmed} LIMIT ${bounded}`;
+  return `SELECT * FROM (${trimmed}\n) AS _mcp_sub LIMIT ${bounded}`;
 }
 
 export function assertSafeRedisKey(key: string): string {
@@ -85,7 +57,7 @@ export class ReadOnlyPostgresRedisClient {
       throw new Error("POSTGRES_URL is not configured.");
     }
     const safeSql = assertReadOnlyPostgresSql(sql, maxRows);
-    let pgMod: { Client: new (opts: { connectionString: string; statement_timeout?: number }) => {
+    let pgMod: { Client: new (opts: { connectionString: string; statement_timeout?: number; connectionTimeoutMillis?: number }) => {
       connect(): Promise<void>;
       query(q: string): Promise<{ rows: unknown[]; rowCount: number | null }>;
       end(): Promise<void>;
@@ -98,12 +70,15 @@ export class ReadOnlyPostgresRedisClient {
     const client = new pgMod.Client({
       connectionString: this.cfg.postgresUrl,
       statement_timeout: this.cfg.timeoutMs,
+      connectionTimeoutMillis: this.cfg.timeoutMs,
     });
     await client.connect();
     try {
+      await client.query("BEGIN READ ONLY");
       const res = await client.query(safeSql);
       return { rowCount: res.rowCount ?? res.rows.length, rows: maskSensitiveRows(res.rows) };
     } finally {
+      await client.query("ROLLBACK").catch(() => {});
       await client.end().catch(() => {});
     }
   }
@@ -133,7 +108,7 @@ export class ReadOnlyPostgresRedisClient {
         key: safeKey,
         type,
         ttlSeconds,
-        valuePreview: typeof value === "string" ? maskSensitiveText(value.slice(0, 2000)) : null,
+        valuePreview: typeof value === "string" ? maskSensitiveText(value).slice(0, 2000) : null,
       };
     } finally {
       await redis.quit().catch(() => {});
