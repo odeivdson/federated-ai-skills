@@ -19,6 +19,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
 import { resolveBody } from "./export-ide.mjs";
+import { renderAgentForTool, renderSkillMarkdown } from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
 
 const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
@@ -131,98 +132,6 @@ export function discoverInstalledTools(homeDir = homedir()) {
   }
 
   return discovered;
-}
-
-function buildYamlFrontmatter(fields) {
-  const lines = ["---"];
-  for (const [key, value] of Object.entries(fields)) {
-    if (Array.isArray(value)) {
-      lines.push(`${key}:`);
-      for (const item of value) {
-        lines.push(`  - ${item}`);
-      }
-    } else if (typeof value === "boolean") {
-      lines.push(`${key}: ${value}`);
-    } else {
-      const str = String(value ?? "").replaceAll('"', '\\"');
-      lines.push(`${key}: "${str}"`);
-    }
-  }
-  lines.push("---");
-  return lines.join("\n");
-}
-
-const VERSION_CHECK_PROTOCOL = [
-  "## Version Check Protocol",
-  "",
-  "1. On load, check if a newer version of skills, agents, or MCPs is available in git:",
-  "   `node ~/.agents/federated-update.mjs --check-only --json` (skip silently if offline).",
-  "2. If `hasUpdates` is `true`, list the updated items (`kind`, `name`, `from -> to`) and ask the user if they want to download and replace the installed files in `~` by running:",
-  "   `node ~/.agents/federated-update.mjs --apply`",
-].join("\n");
-
-function renderSkillMarkdown(name, description, resolvedBody, meta) {
-  const fm = buildYamlFrontmatter({
-    name,
-    description,
-    version: meta.version,
-    catalog_version: meta.catalogVersion,
-    source: meta.gitRemote,
-  });
-  return `${fm}\n\n${resolvedBody}\n`;
-}
-
-const ANTIGRAVITY_WRITE_TOOLS = [
-  "read_file",
-  "edit_file",
-  "write_file",
-  "run_command",
-  "invoke_subagent",
-  "send_message",
-  "manage_subagents",
-  "manage_task",
-  "search_web",
-  "ask_question",
-  "update_steps",
-  "update_focus",
-];
-
-const ANTIGRAVITY_REVIEW_TOOLS = ["read_file", "run_command", "search_web", "ask_question"];
-
-function renderAgentForTool(toolId, name, description, resolvedBody, meta) {
-  const bodyWithUpdate =
-    name === "engineering-orchestrator" ? `${resolvedBody}\n\n${VERSION_CHECK_PROTOCOL}` : resolvedBody;
-
-  if (toolId === "cursor") {
-    const fm = [
-      "---",
-      `description: "${description.replaceAll('"', '\\"')}"`,
-      `version: "${meta.version}"`,
-      `catalog_version: "${meta.catalogVersion}"`,
-      `source: "${meta.gitRemote}"`,
-      `alwaysApply: ${name === "engineering-orchestrator" ? "true" : "false"}`,
-      "---",
-    ].join("\n");
-    return `${fm}\n\n${bodyWithUpdate}\n`;
-  }
-
-  const fields = {
-    name,
-    description,
-    version: meta.version,
-    catalog_version: meta.catalogVersion,
-    source: meta.gitRemote,
-  };
-
-  if (toolId === "antigravity") {
-    fields.mainAgent = true;
-    fields.subagent = true;
-    fields.inheritMcp = true;
-    fields.tools = name === "pr-reviewer" ? ANTIGRAVITY_REVIEW_TOOLS : ANTIGRAVITY_WRITE_TOOLS;
-  }
-
-  const fm = buildYamlFrontmatter(fields);
-  return `${fm}\n\n${bodyWithUpdate}\n`;
 }
 
 function getTargetDirForTool(toolId, homeDir) {
