@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --test dist/index.test.js"
+    "test": "node --test dist/index.test.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   }
 }

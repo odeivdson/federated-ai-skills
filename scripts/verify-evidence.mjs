@@ -148,9 +148,12 @@ export function verifyReport(reportText, rootDir) {
       const headers = splitMarkdownRow(line);
       if (headers) {
         const severityIdx = headers.findIndex((h) => /^(?:severity|impact)$/i.test(h));
+        const isFindingsTable = headers.some((h) =>
+          /^(?:epistemic\s*status|falsification(?:\s*check)?|severity|finding|evidence|type)$/i.test(h),
+        );
         const epistemicIdx = headers.findIndex((h) => /^epistemic\s*status$/i.test(h));
         const falsificationIdx = headers.findIndex((h) => /^falsification(?:\s*check)?$/i.test(h));
-        activeTable = { severityIdx, epistemicIdx, falsificationIdx };
+        activeTable = { severityIdx, isFindingsTable, epistemicIdx, falsificationIdx };
         i++; // skip separator line
         continue;
       }
@@ -163,7 +166,7 @@ export function verifyReport(reportText, rootDir) {
         continue;
       }
 
-      if (activeTable.severityIdx === -1) continue;
+      if (activeTable.severityIdx === -1 || !activeTable.isFindingsTable) continue;
       const severityCell = cells[activeTable.severityIdx] ?? "";
       if (!SEVERE_LEVEL_RE.test(severityCell)) continue;
 

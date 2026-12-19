@@ -7,8 +7,7 @@
  * 2. File encoding & BOM consistency (UTF-8 without BOM; flags UTF-8-BOM, UTF-16 BOM, and ANSI/non-UTF-8 bytes)
  * 3. AST checks via TypeScript (when `mcps/node_modules/typescript` is installed):
  *    - `eqeqeq` (`===`/`!==`, allowing `== null` / `!= null`)
- *    - `no-console` (`console.log`/`info`/`debug` blocked in `mcps/packages/mcp-<name>/src/` stdio servers)
- *    - `noUnusedLocals` and `noUnusedParameters` across `mcps/packages/<pkg>/tsconfig.json`
+ *    - `no-console` (stdout methods blocked in `mcps/packages/mcp-<name>/src/` stdio servers)
  */
 
 import { execFileSync } from "node:child_process";
@@ -83,7 +82,23 @@ function checkAstRules(ts, filePath, root = ROOT) {
   const kind = filePath.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, kind);
 
-  const blockedConsoleMethods = new Set(["log", "info", "debug", "dir", "trace"]);
+  const blockedConsoleMethods = new Set([
+    "log",
+    "info",
+    "debug",
+    "dir",
+    "dirxml",
+    "trace",
+    "table",
+    "count",
+    "countReset",
+    "time",
+    "timeEnd",
+    "timeLog",
+    "group",
+    "groupCollapsed",
+    "groupEnd",
+  ]);
 
   function visit(node) {
     if (
@@ -118,45 +133,6 @@ function checkAstRules(ts, filePath, root = ROOT) {
   return errors;
 }
 
-function checkUnusedDiagnostics(ts, root = ROOT) {
-  const errors = [];
-  const packagesDir = resolve(root, "mcps", "packages");
-  if (!existsSync(packagesDir)) return errors;
-
-  for (const pkg of readdirSync(packagesDir)) {
-    const tsconfigPath = resolve(packagesDir, pkg, "tsconfig.json");
-    if (!existsSync(tsconfigPath)) continue;
-
-    const configFile = ts.readConfigFile(tsconfigPath, (p) => readFileSync(p, "utf8"));
-    if (configFile.error) {
-      errors.push(`Failed to read ${relative(root, tsconfigPath)}: ${ts.flattenDiagnosticMessageText(configFile.error.messageText, "\n")}`);
-      continue;
-    }
-
-    const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, dirname(tsconfigPath), {
-      noEmit: true,
-      noUnusedLocals: true,
-      noUnusedParameters: true,
-    });
-
-    const program = ts.createProgram(parsed.fileNames, parsed.options);
-    const diagnostics = ts.getPreEmitDiagnostics(program);
-    for (const d of diagnostics) {
-      if (d.code !== 6133 && d.code !== 6192 && d.code !== 6196) continue; // unused local/import/param
-      const msg = ts.flattenDiagnosticMessageText(d.messageText, " ");
-      if (d.file && d.start !== undefined) {
-        const { line } = d.file.getLineAndCharacterOfPosition(d.start);
-        const rel = relative(root, d.file.fileName).replaceAll("\\", "/");
-        errors.push(`unused: ${rel}:${line + 1} — ${msg}`);
-      } else {
-        errors.push(`unused: ${msg}`);
-      }
-    }
-  }
-
-  return errors;
-}
-
 export async function lintRepo(root = ROOT) {
   const mjsFiles = [
     ...collectFiles(resolve(root, "scripts"), ".mjs"),
@@ -167,6 +143,10 @@ export async function lintRepo(root = ROOT) {
     ...collectFiles(resolve(root, "skills"), ".md"),
     ...collectFiles(resolve(root, "agents"), ".md"),
     ...collectFiles(resolve(root, "templates"), ".md"),
+    ...collectFiles(resolve(root, "docs"), ".md"),
+    ...collectFiles(resolve(root, "examples"), ".md"),
+    ...collectFiles(resolve(root, "mcps"), ".md"),
+    ...["README.md", "CONTRIBUTING.md"].map((f) => resolve(root, f)).filter((p) => existsSync(p)),
   ];
   const errors = [
     ...checkMjsSyntax(mjsFiles),
@@ -180,7 +160,6 @@ export async function lintRepo(root = ROOT) {
     for (const file of [...mjsFiles, ...tsFiles]) {
       errors.push(...checkAstRules(ts, file, root));
     }
-    errors.push(...checkUnusedDiagnostics(ts, root));
   }
 
   return { errors, checkedFiles: mjsFiles.length };
