@@ -12,3 +12,8 @@ Golden input/expectation scenarios for regression-testing `pr-reviewer` and core
 - [`executive-bluf-star-eval.md`](executive-bluf-star-eval.md) — Verifies BLUF/STAR formatting and strict `UNVERIFIED` handling for unmeasured metrics.
 - [`dlq-triage-eval.md`](dlq-triage-eval.md) — Verifies `dlq-incident-triage` blocks unsafe redrive until consumer idempotency is confirmed.
 - [`change-request-prep-eval.md`](change-request-prep-eval.md) — Verifies `change-request-prep` leads with a concise Executive Summary, extracts manifest versions, and enforces `dryRun` before writes.
+- [`critical-evidence-gate-eval.md`](critical-evidence-gate-eval.md) — Verifies blind context isolation, `UNVERIFIED` hard gate, and falsification checks.
+- [`concurrency-race-audit-eval.md`](concurrency-race-audit-eval.md) — Verifies TOCTOU/lost-update detection, atomic guard recommendation, and concurrent test requirement.
+- [`kafka-broker-lag-triage-eval.md`](kafka-broker-lag-triage-eval.md) — Verifies competing hypotheses and config impact checks for rebalance storms and lag spikes.
+- [`ci-pipeline-failure-triage-eval.md`](ci-pipeline-failure-triage-eval.md) — Verifies local reproduction and minimal fixes without relaxing assertions.
+- [`api-client-resilience-eval.md`](api-client-resilience-eval.md) — Verifies bounded timeouts, idempotent-only retries, and backoff with jitter.
