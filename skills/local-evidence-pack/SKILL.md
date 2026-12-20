@@ -59,13 +59,14 @@ Collect reproducible, strictly local verification evidence for a Jira Story or P
    - **Missing Card Gate:** If no Jira card exists or no key can be resolved, **stop and inform the user**, asking whether to:
      - create a new Story/Task card (`jira_create_issue` following `templates/jira-story-template.md` or `templates/jira-task-technical.md`), or
      - continue with `<branch-slug>` without updating Jira.
-   - **Missing Xray Tests Gate:** If the Jira card exists but `xray_get_tests_for_story` returns no linked tests, **stop and ask the user** whether to create the Xray tests before collecting evidence.
-     - When confirmed, draft and create **all tests pertinent to the full Story** — covering every acceptance criterion (local unit/integration **and** environment-dependent scenarios such as API/contract, `correlationId`, authenticated staging flows, negative/edge cases, and UI/cross-tests), **never only the locally executable tests** — structured with `templates/xray-test-base.md` and `templates/xray-test-cases.md` via `xray_create_test` (presenting the proposed test list for confirmation before writing).
+   - **Missing / Partial Xray Tests Gate:** If the Jira card exists but `xray_get_tests_for_story` returns no linked tests — or returns tests that do **not** cover every acceptance criterion / edge case — **stop and ask the user** whether to create the missing Xray tests before collecting evidence.
+     - When confirmed, draft and create **only the missing tests needed to cover the full Story** (avoiding duplicates of existing Xray tests) — covering local unit/integration **and** environment-dependent scenarios such as API/contract, `correlationId`, authenticated staging flows, negative/edge cases, and UI/cross-tests, **never only the locally executable tests** — structured with `templates/xray-test-base.md` and `templates/xray-test-cases.md` via `xray_create_test` (presenting the proposed test list for confirmation before writing).
      - Immediately after creating the Xray tests, proceed to Step 2 to collect local evidence (marking non-local Xray scenarios as `UNVERIFIED (deferred: environment evidence)`).
 2. **Locate Relevant Tests & Execute Local Verification:**
    - Map modified files and acceptance criteria to existing unit/integration tests and Xray test cases (`templates/xray-test-cases.md`).
    - Run `{{CMD_BUILD}}`, `{{CMD_LINT}}`, `{{CMD_TEST}}`, and local coverage/contract checks as applicable. Use `test-edge-cases` if critical regression paths lack tests.
-   - Keep raw logs concise (summary + tail/failure snippet only).
+   - When JUnit XML or `.trx` test reports are generated, parse them deterministically via `node scripts/parse-test-results-xray.mjs --input <report>` instead of counting manually.
+   - Keep raw logs concise (summary + tail/failure snippet only) and **mask secrets, tokens, cookies, passwords, and raw PII** before writing any file under `~/Downloads/evidences/` or pasting summaries into PRs/Jira.
 3. **Generate Local Evidence Artifacts:**
    - Write `<evidence-dir>/summary.md` containing:
      - Metadata: `Jira Story`, `Branch/Commit`, `Risk Tier`, `Context Isolation` (`BLIND_SUBAGENT | SINGLE_SESSION_FALLBACK`), `Local Evidence Status` (`PASS | FAIL | PARTIAL`), and `Evidence Path`.
