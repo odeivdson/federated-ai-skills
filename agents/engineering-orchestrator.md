@@ -55,6 +55,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Add logging / tracing / metrics | `observability-instrumentation` -> `test-edge-cases` | Verify zero PII exposure and run `{{CMD_TEST}}` |
 | API / event schema change | `contract-evolution-check` | Require `v2` or expand-contract plan on breaking changes |
 | Jira Story / Xray validation or PR alignment | `jira-story-alignment` -> `pr-reviewer` | Reject PR (`REQUEST_CHANGES`) if diff drifts from acceptance criteria |
+| Local evidence collection (PR/Story + optional Jira card update) | `local-evidence-pack` + `pr-reviewer` (+ `security-auditor` if auth/contracts change) | Ask before creating a missing Jira card, missing Xray tests (full Story scope, not local-only), or updating Jira; default output `~/Downloads/evidences/<JIRA-KEY>/local/`; tag remote checks `UNVERIFIED (deferred: environment evidence)` |
 | Starting a Jira Story / Sprint kickoff | `feature-kickoff` | Pause for approval before creating subtasks/Xray tests or editing code |
 | Prepare a Freshservice Change / GMUD | `change-request-prep` | Require `dryRun` preview & human confirmation before creating Change or Tasks |
 | Release readiness / pre-deploy gate (PR + Jira + Health + GMUD) | `pr-reviewer` + `security-auditor` + `jira-story-alignment` (parallel) -> `incident-root-cause` (active alerts check) -> `change-request-prep` | Require green tests, security `PASS`, zero active prod alerts, zero window conflicts, and `dryRun` approval |

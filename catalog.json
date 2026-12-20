@@ -305,6 +305,13 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Audits distributed and high-fan-out paths for p50/p95/p99 tail amplification, backpressure, load shedding, and SPOFs."
+    },
+    {
+      "name": "local-evidence-pack",
+      "path": "skills/local-evidence-pack/SKILL.md",
+      "version": "1.0.0",
+      "status": "stable",
+      "summary": "Collects strictly local build/lint/test/coverage evidence into ~/Downloads/evidences/<JIRA-KEY>/local/ with Xray mapping and gated Jira card updates."
     }
   ],
   "agents": [
