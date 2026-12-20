@@ -1,6 +1,6 @@
 ---
 name: context-curator
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:

@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.0.0",
+  "catalogVersion": "1.1.0",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -318,28 +318,28 @@
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
     {
       "name": "security-auditor",
       "path": "agents/security-auditor.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks."
     },
     {
       "name": "context-curator",
       "path": "agents/context-curator.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise."
     },
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

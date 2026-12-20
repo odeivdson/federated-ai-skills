@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
