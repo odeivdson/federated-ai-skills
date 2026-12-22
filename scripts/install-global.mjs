@@ -240,6 +240,17 @@ export function installForTool(
     });
   }
 
+  const templatesDir = resolve(root, "templates");
+  if (existsSync(templatesDir)) {
+    for (const file of readdirSync(templatesDir)) {
+      if (!file.endsWith(".md")) continue;
+      plannedWrites.push({
+        path: join(targetDir, "templates", file),
+        content: readFileSync(join(templatesDir, file), "utf8"),
+      });
+    }
+  }
+
   const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
   if (existsSync(updaterSrc)) {
     const updaterContent = readFileSync(updaterSrc, "utf8");

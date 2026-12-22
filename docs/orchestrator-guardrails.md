@@ -57,7 +57,9 @@ Right at the start when inspecting or planning changes in a repository:
 
 ## 8. PR Description Standard (`templates/pull_request_template.md`)
 
-Whenever drafting or updating a Pull Request description, use `templates/pull_request_template.md` as the single source of truth (never create a duplicate template):
+Whenever drafting or updating a Pull Request description, use `templates/pull_request_template.md` as the single source of truth (never create a duplicate template). Resolve it in order:
+1. Target repository: `templates/pull_request_template.md` (or `.github/pull_request_template.md` if the repo maintains its own copy).
+2. Global installed copy: `~/.agents/templates/pull_request_template.md` (or the active tool's config directory, e.g., `~/.gemini/config/templates/pull_request_template.md`).
 
 - **Progressive Depth:** For `LOW`-risk PRs, keep `Contracts & Blast Radius` and `Pre-PR Review` concise (`None observed` / `No findings observed` when true). For `MEDIUM`/`HIGH`-risk PRs, require explicit `Blast Radius`, `Regression Check`, `Context Isolation`, and observed `Verification Evidence`.
 - **Zero Invented Evidence:** Never fabricate pass counts, build/lint output, Jira/Xray keys, or review verdicts; explicitly mark unexecuted checks as `UNVERIFIED (not run)`.
