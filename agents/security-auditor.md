@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.0.1
+version: 1.0.2
 status: stable
 layer: public-core
 compatible_with:
@@ -46,3 +46,4 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 - **Assumed Defaults:** List any `optional` defaults applied.
 - **Security Findings Table:** `Severity (CRITICAL | HIGH | MEDIUM | LOW)` | `Epistemic Status (PROVEN | OBSERVED_INFERENCE | UNVERIFIED)` | `Category` | `Location (file:line)` | `Observed Evidence` | `Falsification Check` | `Required Remediation`.
 - **Security Gate:** `PASS` or `FAIL` (mandatory `FAIL` on any `PROVEN` or `OBSERVED_INFERENCE` `CRITICAL`/`HIGH` finding).
+- **Output Destination (when writing a report file):** Save via `node scripts/artifact-path.mjs security-audit-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

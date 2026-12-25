@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.6",
+  "catalogVersion": "1.5.7",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -29,7 +29,7 @@
     {
       "name": "legacy-impact-map",
       "path": "skills/legacy-impact-map/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code."
     },
@@ -113,7 +113,7 @@
     {
       "name": "security-threat-model",
       "path": "skills/security-threat-model/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation."
     },
@@ -127,7 +127,7 @@
     {
       "name": "postmortem-blameless-writer",
       "path": "skills/postmortem-blameless-writer/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Drafts blameless postmortems from incident evidence into templates/postmortem-template.md."
     },
@@ -169,7 +169,7 @@
     {
       "name": "concurrency-race-audit",
       "path": "skills/concurrency-race-audit/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates."
     },
@@ -204,14 +204,14 @@
     {
       "name": "proactive-app-audit",
       "path": "skills/proactive-app-audit/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests."
     },
     {
       "name": "rfc-design-doc-writer",
       "path": "skills/rfc-design-doc-writer/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Authors comprehensive RFCs and Technical Design Docs covering non-goals, contracts, security, rollout, and rollback."
     },
@@ -232,7 +232,7 @@
     {
       "name": "release-status-briefing",
       "path": "skills/release-status-briefing/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Consolidates PRs, Jira Stories, Xray tests, prod health, and GMUD status into an executive release briefing."
     },
@@ -253,7 +253,7 @@
     {
       "name": "frontend-a11y-perf-audit",
       "path": "skills/frontend-a11y-perf-audit/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Audits frontend apps for WCAG accessibility, Core Web Vitals/bundle bloat, client security, and API contract alignment."
     },
@@ -274,7 +274,7 @@
     {
       "name": "critical-evidence-gate",
       "path": "skills/critical-evidence-gate/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses."
     },
@@ -325,14 +325,14 @@
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "stable",
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
     {
       "name": "security-auditor",
       "path": "agents/security-auditor.md",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "stable",
       "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks."
     },
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.4.5",
+      "version": "1.4.6",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

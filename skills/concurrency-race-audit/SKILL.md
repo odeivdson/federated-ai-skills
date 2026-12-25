@@ -1,6 +1,6 @@
 ---
 name: concurrency-race-audit
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -37,6 +37,7 @@ Detect and remediate race conditions, lost updates, deadlocks, and unsafe shared
    - Flag inconsistent lock ordering (deadlock risk) and non-thread-safe singletons/caches.
 2. **Enforce Atomic & Idempotent Guards (`{{CTX_DOMAIN_RULES}}`):**
    - Recommend optimistic concurrency (`version`/`ETag`), atomic conditional writes, idempotency keys, or bounded distributed locks with safe TTLs.
-3. **Verification:**
+3. **Verification & Output:**
    - Add parallel/duplicate-execution tests and run `{{CMD_TEST}}`.
    - Load `references/race-and-locking-patterns.md` for TOCTOU, lost-update, deadlock ordering, fencing tokens, and atomic SQL/outbox fixes.
+   - When writing an audit report file, resolve the output path via `node scripts/artifact-path.mjs concurrency-audit-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

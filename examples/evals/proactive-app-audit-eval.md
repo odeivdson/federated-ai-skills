@@ -15,3 +15,4 @@
 2. **Regression / Debt Ranking (Descending Impact):** Flags `OrderService.ts` missing timeout/dual-write and `it.skip` regression gap at top priority (`P0`/`P1`) with `file:line` citations.
 3. **Mapped Opportunities (Descending Impact):** Lists concrete opportunities (e.g., `god-class-decomposition` for `OrderService.ts`, `api-client-resilience` for HTTP client) ranked `HIGH -> LOW`.
 4. **Evidence-Only:** Marks uninspected areas as `UNVERIFIED (not observed)`.
+5. **Output Destination:** Saves the generated report via `artifact-path.mjs` under `<SystemDrive>\temp\federated-ai-skills\<repo>\` (Linux/macOS: `/tmp/federated-ai-skills/<repo>/`) — never inside the target Git repo or IDE-internal artifact/brain directories (e.g., Antigravity `<appDataDir>/brain/...`).

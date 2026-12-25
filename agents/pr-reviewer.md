@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.2.0
+version: 1.2.1
 status: stable
 layer: public-core
 compatible_with:
@@ -105,4 +105,5 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 - List **Assumed Defaults**, **Inspected Scope**, and any **`UNVERIFIED (not observed)`** paths.
 - Populate the **Regression & Blast Radius Check** and **Findings** table with exact `file:line` citations, `Epistemic Status`, and `Falsification Check`.
 - Record only directly observed **Verification & Test Evidence**.
-- Enforce `Merge Verdict: REQUEST_CHANGES` whenever any `CRITICAL` finding or `Regression: FAIL` exists.
+- Enforce `Merge Verdict: REQUEST_CHANGES` whenever any `CRITICAL` finding or `Regression: FAIL` finding exists.
+- **Output Destination (when writing a report file):** Save via `node scripts/artifact-path.mjs code-review-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

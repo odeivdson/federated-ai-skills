@@ -1,6 +1,6 @@
 ---
 name: security-threat-model
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -41,6 +41,7 @@ Perform lightweight, shift-left threat modeling before implementing new endpoint
    - **Tampering & Injection:** Check schema validation, SQL/NoSQL injection, SSRF, path traversal, and deserialization.
    - **Information Disclosure:** Check error responses, logs, and overly broad API projections.
    - **Denial of Service:** Check unbounded payloads, regex backtracking, and missing rate limits.
-3. **Mitigation Plan:**
+3. **Mitigation Plan & Output:**
    - Output a concise Threat & Mitigation Table (`Threat` | `Entry Point` | `Severity` | `Required Control`) before code is written.
    - Load `references/stride-trust-boundary-checklist.md` for STRIDE questions and mitigations across trust boundaries.
+   - When writing a threat-model report file, resolve the output path via `node scripts/artifact-path.mjs security-threat-model.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

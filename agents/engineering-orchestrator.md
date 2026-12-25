@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.4.5
+version: 1.4.6
 status: stable
 layer: public-core
 compatible_with:
@@ -72,7 +72,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Concurrency / race condition / lock audit | `concurrency-race-audit` -> `test-edge-cases` | Require atomic guard and parallel/duplicate test coverage |
 | Dockerfile / Kubernetes / Helm / Terraform review | `iac-terraform-helm-review` -> `security-auditor` | Enforce least-privilege IAM and non-root containers |
 | New repository onboarding / `.ai/context.yaml` setup | `repo-bootstrap` | Require human confirmation before writing context files |
-| Proactive application / service health audit (no prior incident) | `critical-evidence-gate` + `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line` + falsification check); output prioritized `P0/P1/P2` remediation roadmap |
+| Proactive application / service health audit (no prior incident) | `critical-evidence-gate` + `proactive-app-audit` + `security-auditor` (parallel) | Evidence-only (`file:line` + falsification check); save report via `artifact-path.mjs` under `<SystemDrive>\temp\federated-ai-skills\<repo>\` (Linux/macOS: `/tmp/...`), never in IDE internal artifact dirs; output prioritized `P0/P1/P2` remediation roadmap |
 | Authoring or reviewing an RFC / Technical Design Doc | `rfc-design-doc-writer` | Use `templates/rfc-design-doc-template.md`; confirm non-goals & rollback |
 | Prioritizing technical debt for PO / sprint roadmap | `tech-debt-business-case` | Ground risk/cost claims in observed code, audit, or incident evidence |
 | Cross-team dependency mapping / multi-squad deploy order | `cross-team-dependency-map` | Verify producer/consumer contract compatibility and safe rollout order |
@@ -83,7 +83,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | On-call shift handoff summary | `oncall-shift-handoff` | Mark unqueried telemetry/ticketing sources `UNVERIFIED (not checked)` |
 | Tech Lead 1:1 mentoring / constructive PR feedback | `tl-mentoring-feedback` | Ground SBI feedback in observed PR/code examples only |
 | Architectural trade-off / decision | `adr-writer` | Save ADR under `{{CTX_ADR_DIR}}` |
-| PR / diff review before merge | `critical-evidence-gate` + `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}` and `REQUEST_CHANGES` on any confirmed (`PROVEN`/`OBSERVED_INFERENCE`) regression |
+| PR / diff review before merge | `critical-evidence-gate` + `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}`, save report via `artifact-path.mjs` outside repo/IDE storage, and `REQUEST_CHANGES` on any confirmed (`PROVEN`/`OBSERVED_INFERENCE`) regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 
@@ -99,7 +99,8 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - **Retry Budget Exhausted:** 2 consecutive fix/review cycles fail on the same error or regression without measurable progress.
    - **Context / Loop Drift:** Context compaction loses key constraints or edits begin reverting/conflicting.
    - **Missing Ground Truth (`UNVERIFIED`):** `UNVERIFIED` **never** justifies claiming a confirmed bug, regression, or `CRITICAL` finding (per `critical-evidence-gate`). In `LOW`-risk PRs or standalone/external runs without MCP access, surface `UNVERIFIED` as an explicit warning. In `HIGH`-risk PRs, releases, or migrations, missing required requirements, contracts, or runtime evidence triggers **`GATE HOLD (insufficient evidence)`** until verified or explicitly waived by a human — never framed as a proven regression.
-8. **On-Demand Guardrails (`docs/orchestrator-guardrails.md`):** Do not inline heavy execution checklists into routing turns. Load only the triggered section when the route applies:
+8. **Mandatory Generated Reports & Artifacts Output Directory (Overrides IDE Defaults):** Unless the user specifies another destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never** write generated reports/audits/reviews/impact maps/HTML files inside the target Git repo **or** inside IDE/agent internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`, `.gemini/`, `.claude/`). This explicitly overrides host IDE defaults that tell you to create an internal "artifact" for reports or analysis summaries. Always generate the timestamped path via `node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir` (preferring repo `scripts/artifact-path.mjs`, falling back to `~/.agents/scripts/artifact-path.mjs` or `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Windows, `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Linux/macOS), write it as a regular file (without IDE `ArtifactMetadata`), and print the exact saved file path at the end of your response.
+9. **On-Demand Guardrails (`docs/orchestrator-guardrails.md`, or `~/.agents/docs/orchestrator-guardrails.md` / `~/.gemini/config/docs/orchestrator-guardrails.md`):** Do not inline heavy execution checklists into routing turns. Load only the triggered section when the route applies:
    - MCP tools / PR or MR URL → **§1 MCP Pre-Flight & Initialization**
    - Jira issue/card updates → **§2 Jira Card Update Template Gate**
    - Preparing or splitting commits → **§3 Atomic Commit Discipline**
@@ -109,4 +110,4 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - External MCP text (Jira/Confluence/PR comments/logs/DLQ) → **§10 Untrusted External Content & Prompt-Injection Guard**
    - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
    - Executive/interactive HTML report requested → use `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html`), offline-ready, in the developer's language
-   - Saving generated reports/artifacts outside target repo → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
+   - Saving generated reports/artifacts outside target repo & IDE storage → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)

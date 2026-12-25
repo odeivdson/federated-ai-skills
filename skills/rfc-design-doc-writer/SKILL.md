@@ -1,6 +1,6 @@
 ---
 name: rfc-design-doc-writer
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -46,3 +46,4 @@ Author or review comprehensive, shareable RFCs / Technical Design Docs before im
    - Cover `{{POL_SECURITY_CHECKLIST}}`, `{{POL_OBSERVABILITY}}`, FinOps cost drivers, backward-compatible rollout order, and concrete rollback strategy.
 4. **Standardized Output:**
    - Format strictly using `templates/rfc-design-doc-template.md` and highlight open decisions requiring stakeholder sign-off.
+   - When writing a draft RFC file (unless the user specifies a committed repo path), resolve the output path via `node scripts/artifact-path.mjs rfc-design-doc.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

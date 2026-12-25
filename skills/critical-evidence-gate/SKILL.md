@@ -1,6 +1,6 @@
 ---
 name: critical-evidence-gate
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -49,5 +49,6 @@ Cross-cutting anti-bias and evidence-verification protocol for critical read-onl
    - `UNVERIFIED`: Not inspected or not executed.
    - **Hard Gate:** `UNVERIFIED` items **must never** justify `CRITICAL`, `P0`, `FAIL`, `REQUEST_CHANGES`, or a confirmed `Root Cause`.
 
-5. **Deterministic Report Verification:**
-   - Before returning the final report, run `node scripts/verify-evidence.mjs <report-path>` (if present) to verify all cited `file:line` references exist and all high-severity findings include `Epistemic Status` and `Falsification Check`.
+5. **Report Output Path & Deterministic Verification:**
+   - When writing a report file, always resolve `<report-path>` via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (or `node ~/.agents/scripts/artifact-path.mjs ...` / `node ~/.gemini/config/scripts/artifact-path.mjs ...` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS, overridable via `FEDERATED_ARTIFACTS_DIR` or explicit user path). **Never** write generated reports inside the target Git working tree or IDE-internal artifact/brain directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`); write as a regular file (without IDE `ArtifactMetadata`) and print the saved path.
+   - Before returning the final report, run `node scripts/verify-evidence.mjs <report-path>` (or `~/.agents/scripts/verify-evidence.mjs <report-path>`, if present) to verify all cited `file:line` references exist and all high-severity findings include `Epistemic Status` and `Falsification Check`.

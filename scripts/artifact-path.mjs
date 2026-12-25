@@ -9,7 +9,7 @@
  *   - Linux/macOS: /tmp/federated-ai-skills
  *
  * Output shape:
- *   <base>\<repo>\<YYYY-MM-DD-HHMMSS>-<slug>.<ext>
+ *   <base>\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>
  *
  * Usage:
  *   node scripts/artifact-path.mjs <report-name.ext> [--repo <name>] [--dir <base>] [--mkdir]

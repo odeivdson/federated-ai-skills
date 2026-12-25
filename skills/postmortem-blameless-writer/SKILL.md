@@ -1,6 +1,6 @@
 ---
 name: postmortem-blameless-writer
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -37,5 +37,6 @@ Synthesize incident timelines, root-cause findings, and telemetry evidence into 
    - Ensure `{{POL_OBSERVABILITY}}` compliance (zero raw PII/secrets in quoted logs).
 2. **Draft Blameless Postmortem:**
    - Fill every section of `templates/postmortem-template.md` for `{{PROJECT_NAME}}` focusing on systemic/process gaps rather than individual blame.
-3. **Preventive Action Items & Durable Memory:**
+3. **Preventive Action Items & Output:**
    - Propose concrete Jira/engineering action items (tests, alerts, circuit breakers, or ADRs in `{{CTX_ADR_DIR}}`) and flag learnings for `context-curator`.
+   - When writing a postmortem file (unless the user requests a specific committed path), resolve the output path via `node scripts/artifact-path.mjs postmortem.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

@@ -20,4 +20,4 @@ node ~/.agents/federated-update.mjs --check-only
 4. **Camunda BPMN/DMN Audit:**
    > Act as `camunda-bpmn-authority` on `<file.bpmn>`. Confirm production engine version (C7 vs. C8/Zeebe), run `node scripts/check-bpmn.mjs <file.bpmn>`, audit scripts/DMN/transactions, and separate execution changes from `BPMNDI` visual diffs.
 5. **Proactive Service Health Audit:**
-   > Act as `engineering-orchestrator` and run `proactive-app-audit` + `security-auditor` in read-only mode on this repository. Output the 7-pillar scorecard and prioritized `P0`–`P3` roadmap grounded in observed `file:line` evidence.
+   > Act as `engineering-orchestrator` and run `proactive-app-audit` + `security-auditor` in read-only mode on this repository. Save the report via `artifact-path.mjs` under `<SystemDrive>\temp\federated-ai-skills\<repo>\` (Linux/macOS: `/tmp/...`) and output the 7-pillar scorecard and prioritized `P0`–`P3` roadmap grounded in observed `file:line` evidence.

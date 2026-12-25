@@ -1,6 +1,6 @@
 ---
 name: proactive-app-audit
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -75,3 +75,4 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
 - Rank **Mapped Opportunities** in descending order of impact (`HIGH` -> `LOW`) with observed baselines and expected benefits.
 - Record only directly observed **Verification & Test Evidence** (`{{CMD_BUILD}}`, `{{CMD_TEST}}`) and **Top 3 Immediate Actions**.
 - Load `references/seven-pillar-deep-checks.md` for `P0`–`P3` severity calibration, concrete evidence signals per pillar, and anti-bias reminders.
+- **Output Destination (Mandatory — Overrides IDE Defaults):** Always save the audit report (`.md` and/or `.html`) to the timestamped path returned by `node scripts/artifact-path.mjs app-audit-report.md --mkdir` (falling back to `node ~/.agents/scripts/artifact-path.mjs ...` or `node ~/.gemini/config/scripts/artifact-path.mjs ...` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-app-audit-report.md` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS; overridable via `FEDERATED_ARTIFACTS_DIR` or explicit user path). **Never** write the audit inside the target Git working tree or inside IDE/agent internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`); write it as a regular file (without IDE `ArtifactMetadata`) and print the exact saved file path at the end of your response.

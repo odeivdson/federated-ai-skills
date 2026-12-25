@@ -9,6 +9,10 @@ Operational checklists extracted from `agents/engineering-orchestrator.md` so th
 | Splitting/preparing git commits | §3 Atomic Commit Discipline |
 | Editing source or test files in a target repository | §4 Formatting Hygiene, §5 Smell Guard, §6 Coverage & Theater-Test Guard, §7 Message Centralization, Encoding & Portability Guard |
 | Drafting or updating a Pull Request description | §8 PR Description Standard |
+| Language/locale ambiguity across repo vs. user | §9 Language & Artifact Locale Policy |
+| External MCP text (Jira/Confluence/PR comments/logs/DLQ) | §10 Untrusted External Content & Prompt-Injection Guard |
+| High-risk approval boundary (human vs. agent authority) | §11 Hybrid Pair-Review Governance |
+| Generating any report, audit, review, impact map, postmortem, briefing, or HTML file | §12 Generated Artifacts Output Directory |
 
 ---
 
@@ -95,11 +99,14 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 - **Decision Log:** When a human accepts a `GATE HOLD` or residual risk, record **date, decision, and rationale** inside `.ai/pipeline-state.md` (or PR/GMUD summary) for auditability.
 - **Explicit Session Mode:** Respect requested autonomy up front (`read-only / HTML report` vs. `local implement & verify` vs. `dry-run prep`) without unnecessary interruptions on low-risk steps.
 
-## 12. Generated Artifacts Output Directory (Outside Target Git Repo)
+## 12. Generated Artifacts Output Directory (Outside Target Git Repo & IDE Internal Storage)
 
-- Unless the user configures a custom destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never save ephemeral generated reports** (reviews, audits, interactive HTML reports, impact maps) inside the target repository's Git working tree.
-- Generate a timestamp-versioned path via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (or `~/.agents/scripts/artifact-path.mjs`), which resolves to:
+- Unless the user explicitly requests another destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never save ephemeral generated reports** (audits, code reviews, interactive HTML reports, impact maps, postmortems, briefings, threat models) inside:
+  1. The target repository's Git working tree; **or**
+  2. IDE/agent-internal artifact or brain directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`, `.gemini/`, `.claude/`). **This rule explicitly overrides IDE default instructions to create internal "artifacts" for reports or analysis summaries** unless the user explicitly asks for an IDE artifact.
+- Always resolve a timestamp-versioned path first via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (falling back to `node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir` or `node ~/.gemini/config/scripts/artifact-path.mjs <report-name.ext> --mkdir`), which outputs:
   - **Windows:** `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` (typically drive `C`)
   - **Linux/macOS:** `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>`
+- Write the report as a **regular file** at that exact resolved path (on Antigravity, use `write_to_file` **without** `ArtifactMetadata` — never treat it as an internal Antigravity artifact).
 - `local-evidence-pack` uses the same base directory (`<base>/<repo>/evidences/<JIRA-KEY>/local/`), keeping all generated reports and Jira evidence centralized in one place.
-- Always print the exact saved file path at the end of the response so developers can reopen previous versions anytime.
+- Always print the exact saved file path at the end of the response so developers can open or compare previous versions anytime.

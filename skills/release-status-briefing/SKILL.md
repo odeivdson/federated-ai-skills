@@ -1,6 +1,6 @@
 ---
 name: release-status-briefing
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -38,3 +38,4 @@ Consolidate PRs, Jira Stories, Xray test status, active production health, and F
    - Highlight blockers, rollback readiness, and cross-team dependencies requiring immediate attention.
 3. **Standardized Output:**
    - Format strictly using `templates/release-briefing-template.md` (`GO | CONDITIONAL_GO | NO_GO`).
+   - When writing a briefing file, resolve the output path via `node scripts/artifact-path.mjs release-briefing.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).
