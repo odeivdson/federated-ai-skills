@@ -19,13 +19,13 @@ Load this reference when analyzing **legacy stored procedures, packages, or SQL 
 - **Preserve child-procedure contracts:** map every `OUTPUT` param, return code, status column, null semantics, and side effect expected by downstream procedures before swapping the call.
 - **Prefer Strangler Fig / Adapter seam:** wrap the new API behind a compatibility layer matching the exact legacy contract, gate rollout with a feature flag / shadow comparison, enforce bounded timeouts + idempotency, and document a 1-step rollback to the legacy path.
 
-## 4. Offline-Ready Rich HTML Report Standard
-When the user asks for a **rich HTML report** modeling *As-Is* vs. *To-Be*:
-- Deliver a **single self-contained `.html` file** with **inline CSS and inline SVG diagrams** (zero external CDN requests so it opens reliably on restricted corporate/banking networks).
-- Include:
-  1. **Executive Summary & Verdict** (blast radius, key risks, `UNVERIFIED` items).
-  2. **As-Is Call Graph (inline SVG):** parent proc → child procs → `#temp`/shared state → external API.
-  3. **To-Be Proposed Architecture (inline SVG):** minimal-impact seam moving HTTP outside the transaction and preserving child-proc contracts.
-  4. **Dependency & Risk Matrix:** Element/Proc | Type | Reads/Writes | Risk (`P0`–`P3`) | `Epistemic Status` | Mitigation.
-  5. **Phased Rollout & Rollback Plan:** concrete steps with validation criteria per phase.
+## 4. Offline-Ready Interactive Rich HTML Report Standard
+When the user asks for a **rich interactive HTML report** modeling *As-Is* vs. *To-Be*:
+- Deliver a **single self-contained `.html` file** with **inline CSS, inline SVG diagrams, and inline vanilla JS** (zero external CDN requests so it opens reliably on restricted corporate/banking networks).
+- Include these interactive & executive features:
+  1. **Tabbed Navigation:** *Executive Summary*, *As-Is*, *To-Be*, *Dependencies & Risks*, and *Rollout & Rollback*.
+  2. **Clickable SVG Call Graph:** clicking any procedure/table/API node opens a detail drawer/card showing `reads/writes`, `#temp`/shared state, transactions, `OUTPUT` params, `file:line`, and warnings.
+  3. **Searchable & Filterable Dependency/Risk Matrix:** instant text search plus filter chips by severity (`P0`–`P3`), object type (`proc`, `temp`, `table`, `api`), and `Epistemic Status` (`PROVEN`, `OBSERVED_INFERENCE`, `UNVERIFIED`).
+  4. **As-Is vs. To-Be Architecture Comparison:** inline SVGs showing parent proc → child procs → shared state → external API, contrasting current transaction/I/O coupling vs. the minimal-impact seam.
+  5. **UX & Export Readiness:** collapsible detail sections, light/dark theme toggle, accessible keyboard focus states, and clean `@media print` CSS for PDF export directly from the browser.
 - Write all report text in the **developer's language** (per `§9 Language & Artifact Locale Policy`).
