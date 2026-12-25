@@ -262,6 +262,7 @@ export function installForTool(
   }
 
   const UTILITY_SCRIPTS = [
+    "analyze-sql-proc.mjs",
     "check-bpmn.mjs",
     "check-repo-hygiene.mjs",
     "diff-bpmn-summary.mjs",
