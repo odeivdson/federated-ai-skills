@@ -1,35 +1,18 @@
-# Contributing to `federated-ai-skills`
+# Contributing
 
-Thank you for helping keep this catalog clean, modular, and domain-agnostic.
+Thank you for contributing to `federated-ai-skills`. Keep changes minimal, domain-agnostic, and strictly in **English**.
 
-## Core Principles
+## Quick Checklist
 
-1. **Atomic Pull Requests:** Submit **one skill or one agent per PR**.
-2. **Zero Internal Context:** Never include company names, internal queues/topics, private URLs, local file paths, credentials, or domain-specific regulatory rules.
-3. **Strict Mechanics vs. Policy Separation:** Define *how* engineering workflows execute; bind *what* applies locally via the official `{{NAMESPACE_KEY}}` taxonomy.
-4. **Official Placeholders Only:** Every placeholder used in `SKILL.md` or `agents/*.md` must belong to `schemas/context-contract.schema.json` and be declared in that file's `context_contract`.
-5. **Neutral Examples:** Use generic examples only (`OrderProcessing`, `InventoryReservation`, `CatalogSearch`, `NotificationDispatch`).
+1. **Follow the Contract Schema:** New or edited skills/agents must conform to [`schemas/context-contract.schema.json`](schemas/context-contract.schema.json) (use `skills/skill-scaffolder/SKILL.md` for new artifacts).
+2. **Keep Prompts Lean:** Put deep playbooks in `skills/<name>/references/*.md` and link them explicitly from `SKILL.md` (the validator flags orphan references and oversized files).
+3. **Sync Versions & Validate Locally:**
+   ```bash
+   node scripts/sync-catalog.mjs --write --bump
+   node scripts/validate-repo.mjs
+   node scripts/lint-repo.mjs
+   node --test scripts/*.test.mjs
+   ```
+4. **Atomic Conventional Commits:** One logical change per commit; never commit secrets, internal company URLs, or raw PII.
 
-## Local Validation Before Committing
-
-Run the zero-dependency Node.js ESM validator and unit tests before opening a PR:
-
-```bash
-node --test scripts/*.test.mjs
-node scripts/validate-repo.mjs
-node scripts/lint-repo.mjs
-node scripts/sync-catalog.mjs --check
-npm --prefix mcps run typecheck
-```
-
-Enable the repository's lightweight pre-commit hook to catch syntax, lint, catalog, and sanitization issues automatically before commit:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-To test against custom blocked terms locally:
-
-```bash
-FORBIDDEN_TERMS_REGEX="term1|term2" node scripts/validate-repo.mjs
-```
+See [`README.md`](README.md) for architecture and installation details.

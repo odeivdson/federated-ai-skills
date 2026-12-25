@@ -17,3 +17,6 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 - [`xray-test-cases.md`](xray-test-cases.md) — Xray Test Cases (Manual Steps + Gherkin + Edge Cases).
 - [`change-request-template.md`](change-request-template.md) — Freshservice Change / GMUD template (Executive Summary first, component versions, tasks, and rollback).
 - [`postmortem-template.md`](postmortem-template.md) — Incident postmortem & preventive action template feeding `context-curator`.
+- [`interactive-report-template.html`](interactive-report-template.html) — Self-contained offline interactive executive HTML report (**BLUF & STAR**, As-Is/To-Be clickable SVG, searchable/filterable Risks & Opportunities, light/dark toggle, print-to-PDF CSS).
+- [`editorconfig.template`](editorconfig.template) — Baseline UTF-8/LF/indentation config proposed by `repo-bootstrap`.
+- [`gitattributes.template`](gitattributes.template) — Baseline LF/CRLF/binary line-ending policy proposed by `repo-bootstrap`.

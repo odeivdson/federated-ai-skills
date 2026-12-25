@@ -4,7 +4,11 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
+**45 skills · 4 agents · 8 MCP servers · 20 scripts · 18 templates · 26 golden evals · 66 automated tests**
+
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
+
+> **Language Policy:** All catalog artifacts stay strictly in **English** (international standard). When working on a target repository, agents write proposals, reviews, and reports in the **developer's language** (see [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md)).
 
 ---
 
@@ -128,7 +132,9 @@ node scripts/install-global.mjs --targets copilot,claude --build-mcps
 #    Generated MCP config with resolved paths: ~/.agents/mcp-config.json (use --print-mcp to print)
 node ~/.agents/mcps/scripts/doctor.mjs
 
-# 3. Check git for newer versions and update ~ (including MCP rebuild)
+# 3. Check install status, uninstall managed files, or update ~ from git
+node scripts/install-global.mjs --status
+node scripts/install-global.mjs --uninstall --dry-run
 node ~/.agents/federated-update.mjs --apply --build-mcps
 ```
 
@@ -143,7 +149,23 @@ node ~/.agents/federated-update.mjs --apply --build-mcps
    node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --strict
    ```
 
-Standardized Jira, Xray, PR, and Code Review templates are available in [`templates/`](templates/README.md).
+Standardized Jira, Xray, PR, Code Review, baseline hygiene (`.editorconfig`/`.gitattributes`), and offline **interactive HTML (BLUF & STAR)** templates are available in [`templates/`](templates/README.md).
+
+---
+
+## Deterministic Token-Saving & Analysis Scripts (`scripts/`)
+
+Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/scripts/` and invoked by agents before reading bulk data:
+
+| Script | Purpose |
+| :--- | :--- |
+| `pr-triage.mjs` | Computes `LOW`/`MEDIUM`/`HIGH` risk tier, triggers, and `ignoredGeneratedFiles` from `git diff` |
+| `log-digest.mjs` | Compacts verbose build/test/CI logs into summary lines and deduplicated errors |
+| `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |
+| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) |
+| `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
+| `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
+| `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
 
 ---
 
@@ -155,7 +177,7 @@ Validate schemas, official placeholders, `catalog.json`, harness scripts, and co
 node --test --experimental-test-coverage scripts/*.test.mjs
 node scripts/validate-repo.mjs
 node scripts/lint-repo.mjs
-node scripts/sync-catalog.mjs --check
+node scripts/sync-catalog.mjs --check          # or --write --bump to auto-bump catalogVersion
 node scripts/verify-evidence.mjs <report-path>
 node scripts/doctor.mjs --context .ai/context.yaml
 node scripts/run-log.mjs summary
@@ -163,7 +185,7 @@ node scripts/run-log.mjs summary
 
 Local MCP environment permissions (`dev`/`hml` gated writes with `dryRun` + human approval; `prod` read-only) are documented in [`mcps/mcp-policy.example.json`](mcps/mcp-policy.example.json) and verified automatically by `node scripts/doctor.mjs`.
 
-Behavioral regression scenarios (26 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md) and [`docs/getting-started-squad.md`](docs/getting-started-squad.md).
+Behavioral regression scenarios (26 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md), [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md) (on-demand guardrails, prompt-injection protection, language policy, and 5-line HITL decision card), and [`docs/getting-started-squad.md`](docs/getting-started-squad.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, references, or scripts.
 
 ---
 
