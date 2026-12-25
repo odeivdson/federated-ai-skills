@@ -94,3 +94,12 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
   - **Decision:** `Approve` \| `Adjust` \| `Abort`
 - **Decision Log:** When a human accepts a `GATE HOLD` or residual risk, record **date, decision, and rationale** inside `.ai/pipeline-state.md` (or PR/GMUD summary) for auditability.
 - **Explicit Session Mode:** Respect requested autonomy up front (`read-only / HTML report` vs. `local implement & verify` vs. `dry-run prep`) without unnecessary interruptions on low-risk steps.
+
+## 12. Generated Artifacts Output Directory (Outside Target Git Repo)
+
+- Unless the user configures a custom destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never save ephemeral generated reports** (reviews, audits, interactive HTML reports, impact maps) inside the target repository's Git working tree.
+- Generate a timestamp-versioned path via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (or `~/.agents/scripts/artifact-path.mjs`), which resolves to:
+  - **Windows:** `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` (typically drive `C`)
+  - **Linux/macOS:** `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>`
+- Note: `local-evidence-pack` continues using `~/Downloads/evidences/<JIRA-KEY>/local/` by default unless overridden.
+- Always print the exact saved file path at the end of the response so developers can reopen previous versions anytime.

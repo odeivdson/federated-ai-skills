@@ -29,3 +29,4 @@ When the user asks for a **rich interactive HTML report** modeling *As-Is* vs. *
   4. **As-Is vs. To-Be Architecture Comparison:** inline SVGs showing parent proc → child procs → shared state → external API, contrasting current transaction/I/O coupling vs. the minimal-impact seam.
   5. **UX & Export Readiness:** collapsible detail sections, light/dark theme toggle, accessible keyboard focus states, and clean `@media print` CSS for PDF export directly from the browser.
 - Write all report text in the **developer's language** (per `§9 Language & Artifact Locale Policy`).
+- Save the generated HTML outside the target Git repo using `node scripts/artifact-path.mjs <report-name>.html --mkdir` (or `~/.agents/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.html` on Windows, `/tmp/federated-ai-skills/...` on Linux/macOS) unless the user specifies another directory.

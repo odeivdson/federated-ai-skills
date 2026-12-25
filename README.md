@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**45 skills · 4 agents · 8 MCP servers · 20 scripts · 18 templates · 26 golden evals · 66 automated tests**
+**45 skills · 4 agents · 8 MCP servers · 21 scripts · 18 templates · 26 golden evals · 68 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 

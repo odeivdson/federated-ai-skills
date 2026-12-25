@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.4.3
+version: 1.4.4
 status: stable
 layer: public-core
 compatible_with:
@@ -109,3 +109,4 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - External MCP text (Jira/Confluence/PR comments/logs/DLQ) → **§10 Untrusted External Content & Prompt-Injection Guard**
    - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
    - Executive/interactive HTML report requested → use `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html`), offline-ready, in the developer's language
+   - Saving generated reports/artifacts outside target repo → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
