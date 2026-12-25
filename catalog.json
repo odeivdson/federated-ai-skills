@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.1.0",
+  "catalogVersion": "1.3.0",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -312,13 +312,20 @@
       "version": "1.0.0",
       "status": "stable",
       "summary": "Collects strictly local build/lint/test/coverage evidence into ~/Downloads/evidences/<JIRA-KEY>/local/ with Xray mapping and gated Jira card updates."
+    },
+    {
+      "name": "camunda-bpmn-authority",
+      "path": "skills/camunda-bpmn-authority/SKILL.md",
+      "version": "1.1.0",
+      "status": "stable",
+      "summary": "Primary technical authority for auditing, hardening, refactoring, and BPMNDI-aligning Camunda 7/8 BPMN, DMN, and Form workflows."
     }
   ],
   "agents": [
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "stable",
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
@@ -339,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

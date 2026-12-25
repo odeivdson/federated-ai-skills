@@ -67,6 +67,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`storage-engine-diff`](skills/storage-engine-diff/SKILL.md) | Compares OLTP/OLAP, B-Tree vs. LSM-Tree, compaction, and schema strategies from observed workloads | `stable` |
 | [`overload-resilience-check`](skills/overload-resilience-check/SKILL.md) | Audits `p50/p95/p99` tail amplification, backpressure, load shedding, and SPOFs | `stable` |
 | [`local-evidence-pack`](skills/local-evidence-pack/SKILL.md) | Collects local verification evidence into `~/Downloads/evidences/<JIRA-KEY>/local/` with Xray mapping and gated Jira updates | `stable` |
+| [`camunda-bpmn-authority`](skills/camunda-bpmn-authority/SKILL.md) | Audits, hardens, refactors, and BPMNDI-aligns Camunda 7/8 BPMN, DMN, and Form workflows | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -162,7 +163,7 @@ node scripts/run-log.mjs summary
 
 Local MCP environment permissions (`dev`/`hml` gated writes with `dryRun` + human approval; `prod` read-only) are documented in [`mcps/mcp-policy.example.json`](mcps/mcp-policy.example.json) and verified automatically by `node scripts/doctor.mjs`.
 
-Behavioral regression scenarios (25 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md).
+Behavioral regression scenarios (26 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md).
 
 ---
 

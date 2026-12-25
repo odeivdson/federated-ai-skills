@@ -1,0 +1,26 @@
+# XML-Safe Editing, Validation & Hygiene Reference
+
+Load this reference when **modifying**, **validating**, **formatting**, or **linting** `*.bpmn`, `*.dmn`, `*.form`, or connector template XML files. Covers gaps #1, #2, #11, #22, #24, #25, and #27.
+
+## 1. Safe XML Editing (No Blind Full-File Rewrites)
+- **Never rewrite large `*.bpmn` / `*.dmn` files wholesale via LLM text generation** when only a few elements change — this silently drops `extensionElements`, custom attributes, or `BPMNDI` waypoints.
+- Prefer **minimal targeted diffs** or a **deterministic XML/DOM script** that preserves untouched nodes, namespaces, and IDs verbatim.
+- Preserve existing `bpmn:process id` and wait-state IDs (`User Task`, `Timer`, `Receive Task`, `Message Catch`) for any process already deployed to production.
+
+## 2. Deterministic Validation Gate (CI & Local)
+Run real tooling whenever installed in the target repository; otherwise explicitly report **`XML schema/CLI validation: UNVERIFIED (not run)`**:
+- Built-in structural check (zero deps): `node scripts/check-bpmn.mjs <file.bpmn>` (checks C7/C8 namespace mixing, duplicate IDs, orphan `sourceRef`/`targetRef`, orphan `BPMNDI` `bpmnElement` refs, and `exclusiveGateway` missing `default flow`).
+- Syntax & well-formedness: XML parser (`xmllint --noout <file>` or Node/Python XML parser).
+- BPMN/Camunda lint rules: `bpmnlint` (with squad ruleset, e.g., no missing default flow, valid IDs, no dead events).
+- Model API / schema validation: `camunda-bpmn-model` (C7) or Zeebe/Camunda Modeler CLI validator (C8) against the **confirmed production engine version**.
+
+## 3. Camunda Modeler Round-Trip Check
+- After editing XML programmatically or via agent, note whether the file needs a **Modeler round-trip check** (open → verify visual layout/warnings → check `git diff` for unexpected namespace or `BPMNDI` churn) before merging.
+
+## 4. Split Rule PRs vs. Layout (`BPMNDI`) PRs
+- For non-trivial changes, recommend (or apply via atomic commits) separating **execution/rule changes** from **visual-only `BPMNDI` rearrangements** so human reviewers can verify runtime semantics cleanly.
+
+## 5. Error Catalog, Element Templates & Dead-Code Checks
+- **Centralized `bpmn:error` Codes:** Flag magic error code strings duplicated across XML, workers, and tests; recommend a single shared catalog/constant source.
+- **Element / Connector Templates:** Verify referenced template IDs and versions exist in the squad catalog and contain **zero hardcoded URLs, tokens, or credentials**. Mark uninspected templates `UNVERIFIED (external template not inspected)`.
+- **Diagram Dead Code:** Flag unused `Message` / `Signal` / `Error` declarations in `bpmn:definitions`, variables written and never read, and unreachable `Exclusive Gateway` branches.

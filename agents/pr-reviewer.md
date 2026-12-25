@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.1.1
+version: 1.1.2
 status: stable
 layer: public-core
 compatible_with:
@@ -74,6 +74,7 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 
 1. **Contracts, Story Alignment & Coupling (`{{CTX_CONTRACTS_DIR}}`, `{{PROJECT_ARCH_PATTERN}}`):**
    - Check for breaking schema changes (e.g., `OrderProcessing` or `NotificationDispatch` payloads) without versioning or consumer impact notes.
+   - If the diff touches `*.bpmn`, `*.dmn`, `*.form`, or Camunda connector configs, invoke `camunda-bpmn-authority` (and `node scripts/check-bpmn.mjs <file>` when available) so BPMN/DMN execution semantics are audited alongside code.
    - Trace callers/consumers when shared interfaces or core modules change (`HIGH` tier).
    - If a Jira key is present on the branch/PR and `mcp-jira` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), run `jira_validate_branch_alignment` and `xray_get_tests_for_story` to reject scope drift or missing acceptance criteria.
 2. **Regression & Invariants (`{{CTX_DOMAIN_RULES}}`):**
