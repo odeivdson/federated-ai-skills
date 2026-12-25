@@ -1,6 +1,6 @@
 ---
 name: service-onboarding-guide
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -39,6 +39,7 @@ Generate a practical, accurate onboarding guide for new developers joining `{{PR
 ## Execution Steps
 
 1. **System Map:**
+   - Run `node scripts/repo-snapshot.mjs` (or `~/.agents/scripts/repo-snapshot.mjs` outside this repo) first to map manifests, CI, conventions, and hotspots with minimal token usage.
    - Summarize what `{{PROJECT_NAME}}` does, its primary entry points (controllers, consumers, jobs), and external dependencies observed in code.
 2. **Conventions & Known Pitfalls:**
    - Document layering rules, error-handling patterns, key ADRs (`{{CTX_ADR_DIR}}`), and any legacy/patchwork hotspots to handle carefully.

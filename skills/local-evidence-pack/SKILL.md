@@ -1,6 +1,6 @@
 ---
 name: local-evidence-pack
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -66,7 +66,7 @@ Collect reproducible, strictly local verification evidence for a Jira Story or P
    - Map modified files and acceptance criteria to existing unit/integration tests and Xray test cases (`templates/xray-test-cases.md`).
    - Run `{{CMD_BUILD}}`, `{{CMD_LINT}}`, `{{CMD_TEST}}`, and local coverage/contract checks as applicable. Use `test-edge-cases` if critical regression paths lack tests.
    - When JUnit XML or `.trx` test reports are generated, parse them deterministically via `node scripts/parse-test-results-xray.mjs --input <report>` instead of counting manually.
-   - Keep raw logs concise (summary + tail/failure snippet only) and **mask secrets, tokens, cookies, passwords, and raw PII** before writing any file under `~/Downloads/evidences/` or pasting summaries into PRs/Jira.
+   - Keep raw logs concise by compacting verbose build/test/CI output via `node scripts/log-digest.mjs <log-file>` (falling back to `~/.agents/scripts/log-digest.mjs`), and **mask secrets, tokens, cookies, passwords, and raw PII** before writing any file under `~/Downloads/evidences/` or pasting summaries into PRs/Jira.
 3. **Generate Local Evidence Artifacts:**
    - Write `<evidence-dir>/summary.md` containing:
      - Metadata: `Jira Story`, `Branch/Commit`, `Risk Tier`, `Context Isolation` (`BLIND_SUBAGENT | SINGLE_SESSION_FALLBACK`), `Local Evidence Status` (`PASS | FAIL | PARTIAL`), and `Evidence Path`.

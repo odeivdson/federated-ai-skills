@@ -21,6 +21,7 @@ When a selected skill requires external delivery/runtime context (`mcp-jira`, `m
 - **Environment-First Check & Test:** Before asking the user for `.env` credentials, check if the required environment variables for the target MCP are already set in the environment (without printing secret values). If they are present, immediately run a connectivity/readiness test with them (`node mcps/scripts/doctor.mjs` or `node ~/.agents/mcps/scripts/doctor.mjs`, and/or a read-only MCP call if the server is active).
 - **PR/MR URL Auto-Resolution (`mcp-git-hosting`):** When the user asks to review a PR/MR and provides a URL (even without mentioning MCP), immediately inspect local git configuration (`git remote -v`, `git config`, local credential/auth method, and `GIT_*` env vars) to infer provider, `GIT_API_URL`, and the active authentication method, and automatically use/test `mcp-git-hosting` (`git_*` tools) without printing any credentials.
 - Only if the environment variables are missing or the IDE has not yet registered the server, instruct the user to configure the missing variables / register `mcps/mcp-config.example.json` and restart/reload MCP servers, or proceed with local files if the user prefers offline mode.
+- **Compact MCP Projection (Token Economy):** Request minimal bounded results (avoid dumping raw ADF/HTML bodies, avatars, or full historical payloads into context); prefer `{ key, summary, status, acceptanceCriteria, linkedXray }` for Jira and compact tails via `log-digest.mjs` for CI logs.
 
 ## 2. Jira Card Update Template Gate
 

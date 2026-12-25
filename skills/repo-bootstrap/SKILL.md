@@ -1,6 +1,6 @@
 ---
 name: repo-bootstrap
-version: 1.1.0
+version: 1.2.0
 status: stable
 layer: public-core
 compatible_with:
@@ -34,6 +34,7 @@ Inspect an unfamiliar or newly onboarded repository and generate an accurate `.a
 ## Execution Steps
 
 1. **Repository Discovery:**
+   - Run `node scripts/repo-snapshot.mjs` (or `~/.agents/scripts/repo-snapshot.mjs` outside this repo) first to gather stack manifests, scripts, CI workflows, convention flags, and oversized hotspots in one compact JSON call.
    - Detect `{{PROJECT_STACK}}` from manifests (`package.json`, `*.csproj`, `pom.xml`, `pyproject.toml`, `go.mod`, `Dockerfile`).
    - Extract exact build, lint, and test commands from `scripts` or CI workflows.
    - Check whether `.editorconfig`, `.gitattributes`, and linter/formatter configs exist.

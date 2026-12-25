@@ -1,6 +1,6 @@
 ---
 name: camunda-bpmn-authority
-version: 1.1.0
+version: 1.2.0
 status: stable
 layer: public-core
 compatible_with:
@@ -130,7 +130,7 @@ When auditing or delivering refactored XML, keep diagrams clean in Camunda Model
 ## 9. Deterministic XML Check & Output Format
 
 Before returning modified XML:
-- Run an actual XML parser / linter / CLI check if available in the repository; otherwise state explicitly **`XML schema/CLI validation: UNVERIFIED (not run)`**.
+- Run `node scripts/check-bpmn.mjs <file.bpmn>` and, when comparing revisions, `node scripts/diff-bpmn-summary.mjs <before.bpmn> <after.bpmn>` (falling back to `~/.agents/scripts/` if outside this repo) to separate execution diffs from `BPMNDI` visual noise deterministically; otherwise state explicitly **`XML schema/CLI validation: UNVERIFIED (not run)`**.
 - Verify structural integrity: `id` <-> `bpmnElement`, existing `sourceRef` and `targetRef`, namespace parity with production version, and valid tag closure.
 
 ### Mandatory Response Structure

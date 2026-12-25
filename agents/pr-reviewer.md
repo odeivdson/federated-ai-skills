@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.1.2
+version: 1.2.0
 status: stable
 layer: public-core
 compatible_with:
@@ -47,7 +47,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Phase 0: Risk & Depth Triage
 
-Before reviewing line-by-line, classify the PR / `git diff` into one of three risk tiers and adapt review depth accordingly:
+Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs` if outside this repo) when reviewing a local branch/diff to classify risk deterministically with minimal tokens, then adapt review depth accordingly:
 
 | Risk Tier | Trigger Signals | Required Review Depth |
 | :--- | :--- | :--- |
