@@ -261,6 +261,24 @@ export function installForTool(
     }
   }
 
+  const UTILITY_SCRIPTS = [
+    "check-bpmn.mjs",
+    "check-repo-hygiene.mjs",
+    "parse-test-results-xray.mjs",
+    "verify-evidence.mjs",
+    "extract-versions.mjs",
+    "run-log.mjs",
+  ];
+  for (const scriptName of UTILITY_SCRIPTS) {
+    const scriptSrc = resolve(root, "scripts", scriptName);
+    if (existsSync(scriptSrc)) {
+      plannedWrites.push({
+        path: join(targetDir, "scripts", scriptName),
+        content: readFileSync(scriptSrc, "utf8"),
+      });
+    }
+  }
+
   const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
   if (existsSync(updaterSrc)) {
     const updaterContent = readFileSync(updaterSrc, "utf8");

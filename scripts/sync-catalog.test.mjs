@@ -78,4 +78,16 @@ describe("sync-catalog", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("auto-bumps catalogVersion patch when bump=true and write=true", () => {
+    const { dir, catalogPath } = makeTempCatalogRepo();
+    try {
+      const res = syncCatalog({ root: dir, catalogPath, write: true, bump: true });
+      assert.equal(res.catalogVersion, "1.0.1");
+      const updated = JSON.parse(readFileSync(catalogPath, "utf8"));
+      assert.equal(updated.catalogVersion, "1.0.1");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

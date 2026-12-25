@@ -85,6 +85,9 @@ describe("install-global", () => {
       );
       assert.equal(existsSync(skillRef), true);
       assert.match(readFileSync(skillRef, "utf8"), /# XML-Safe Editing/);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-bpmn.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-repo-hygiene.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "parse-test-results-xray.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });

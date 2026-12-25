@@ -9,7 +9,13 @@ import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG_PATH, findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
 
-export function syncCatalog({ root = ROOT, catalogPath = CATALOG_PATH, write = false } = {}) {
+function bumpPatch(version) {
+  const parts = String(version ?? "1.0.0").split(".").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return version;
+  return `${parts[0]}.${parts[1]}.${parts[2] + 1}`;
+}
+
+export function syncCatalog({ root = ROOT, catalogPath = CATALOG_PATH, write = false, bump = false } = {}) {
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
   const artifactMap = new Map();
 
@@ -41,18 +47,24 @@ export function syncCatalog({ root = ROOT, catalogPath = CATALOG_PATH, write = f
     }
   }
 
+  let nextCatalogVersion = catalog.catalogVersion;
   if (write && updates.length > 0) {
+    if (bump && catalog.catalogVersion) {
+      nextCatalogVersion = bumpPatch(catalog.catalogVersion);
+      catalog.catalogVersion = nextCatalogVersion;
+    }
     writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`, "utf8");
   }
 
-  return { inSync: updates.length === 0, updates };
+  return { inSync: updates.length === 0, updates, catalogVersion: nextCatalogVersion };
 }
 
 function main() {
   const args = process.argv.slice(2);
   const write = args.includes("--write");
+  const bump = args.includes("--bump");
   const check = args.includes("--check") || !write;
-  const res = syncCatalog({ write });
+  const res = syncCatalog({ write, bump });
 
   if (res.inSync) {
     console.log("catalog.json is already in sync.");
