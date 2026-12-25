@@ -1,6 +1,6 @@
 ---
 name: god-class-decomposition
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -49,3 +49,4 @@ Safely break down 1,000–2,000+ line God Classes and patchwork services into co
    - Run `{{CMD_BUILD}}` and `{{CMD_TEST}}` after **each** extraction step before starting the next.
 4. **Stop the Bleeding (Boy-Scout Rule):**
    - When adding a new feature or bugfix to a patchwork file, extract the touched seam rather than appending more inline branches.
+   - Load `references/strangler-extraction-playbook.md` for characterization nets, seam ordering, anti-patterns, and commit-per-extraction gates.

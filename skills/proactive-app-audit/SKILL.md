@@ -1,6 +1,6 @@
 ---
 name: proactive-app-audit
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -74,3 +74,4 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
 - Rank **Failures, Regressions, Gaps & Technical Debt** in descending order of impact (`P0 Critical` -> `P3 Low`) with exact `file:line` citations.
 - Rank **Mapped Opportunities** in descending order of impact (`HIGH` -> `LOW`) with observed baselines and expected benefits.
 - Record only directly observed **Verification & Test Evidence** (`{{CMD_BUILD}}`, `{{CMD_TEST}}`) and **Top 3 Immediate Actions**.
+- Load `references/seven-pillar-deep-checks.md` for `P0`–`P3` severity calibration, concrete evidence signals per pillar, and anti-bias reminders.

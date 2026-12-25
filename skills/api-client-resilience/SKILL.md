@@ -1,6 +1,6 @@
 ---
 name: api-client-resilience
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -44,3 +44,4 @@ Harden outbound HTTP/gRPC/SDK integrations against cascading failures, hung sock
    - Map downstream `4xx`/`5xx`/timeout errors into explicit domain errors without swallowing context or leaking raw secrets/PII.
 4. **Verification:**
    - Add or verify timeout, 5xx-retry, and non-retryable-4xx tests, then run `{{CMD_TEST}}`.
+   - Load `references/timeout-retry-circuit-matrix.md` for timeout budgets, idempotent retry eligibility, jitter/backoff, and circuit-breaker rules.

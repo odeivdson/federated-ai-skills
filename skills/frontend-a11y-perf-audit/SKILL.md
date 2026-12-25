@@ -1,6 +1,6 @@
 ---
 name: frontend-a11y-perf-audit
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -42,3 +42,4 @@ Audit frontend applications and UI components for WCAG accessibility gaps, Core 
    - Flag unsafe HTML injection, tokens in `localStorage` if restricted, and UI type/schema drift against backend contracts.
 4. **Verification:**
    - Run `{{CMD_TEST}}` and report observed results alongside prioritized fixes (`P0 -> P2`).
+   - Load `references/wcag-cwv-security-checklist.md` for WCAG 2.1 AA, Core Web Vitals, bundle hygiene, and client security checks.

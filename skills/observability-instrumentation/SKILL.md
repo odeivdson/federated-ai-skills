@@ -1,6 +1,6 @@
 ---
 name: observability-instrumentation
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -46,3 +46,4 @@ Add structured logging, `correlationId` propagation, and metrics/tracing hooks t
    - Expose liveness/readiness probes and key operational counters/histograms (processed count, retry count, DLQ routing, latency).
 4. **Verify:**
    - Run `{{CMD_TEST}}` and confirm logs/telemetry hooks do not break unit tests or introduce allocations on hot paths.
+   - Load `references/metrics-traces-pii-guide.md` for RED/USE naming, cardinality rules, trace propagation, and PII redaction.

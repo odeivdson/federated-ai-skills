@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.3.0",
+  "catalogVersion": "1.5.0",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -15,14 +15,14 @@
     {
       "name": "contract-driven-implementation",
       "path": "skills/contract-driven-implementation/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "stable",
       "summary": "Implements changes strictly guided by input/output contracts, pragmatic real-world engineering standards, and automated verification."
     },
     {
       "name": "test-edge-cases",
       "path": "skills/test-edge-cases/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Generates unit and integration tests targeting failure modes, concurrency, idempotency, and boundary conditions."
     },
@@ -57,14 +57,14 @@
     {
       "name": "contract-evolution-check",
       "path": "skills/contract-evolution-check/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Detects breaking vs. additive API/event schema changes and enforces safe producer/consumer evolution."
     },
     {
       "name": "observability-instrumentation",
       "path": "skills/observability-instrumentation/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Instruments structured logs, correlationId propagation, and metrics/tracing without exposing PII."
     },
@@ -99,21 +99,21 @@
     {
       "name": "db-migration-safety",
       "path": "skills/db-migration-safety/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Validates database migrations for lock safety, expand-contract compatibility, and rollback readiness."
     },
     {
       "name": "api-client-resilience",
       "path": "skills/api-client-resilience/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Hardens outbound HTTP/gRPC clients with bounded timeouts, idempotent retries, and circuit breakers."
     },
     {
       "name": "security-threat-model",
       "path": "skills/security-threat-model/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation."
     },
@@ -162,21 +162,21 @@
     {
       "name": "performance-profiling-opt",
       "path": "skills/performance-profiling-opt/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks without regressions."
     },
     {
       "name": "concurrency-race-audit",
       "path": "skills/concurrency-race-audit/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates."
     },
     {
       "name": "iac-terraform-helm-review",
       "path": "skills/iac-terraform-helm-review/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and rollout safety."
     },
@@ -190,7 +190,7 @@
     {
       "name": "god-class-decomposition",
       "path": "skills/god-class-decomposition/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction."
     },
@@ -204,7 +204,7 @@
     {
       "name": "proactive-app-audit",
       "path": "skills/proactive-app-audit/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests."
     },
@@ -253,7 +253,7 @@
     {
       "name": "frontend-a11y-perf-audit",
       "path": "skills/frontend-a11y-perf-audit/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Audits frontend apps for WCAG accessibility, Core Web Vitals/bundle bloat, client security, and API contract alignment."
     },
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.3.0",
+      "version": "1.3.2",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

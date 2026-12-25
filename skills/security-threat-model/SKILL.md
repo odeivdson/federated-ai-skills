@@ -1,6 +1,6 @@
 ---
 name: security-threat-model
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -43,3 +43,4 @@ Perform lightweight, shift-left threat modeling before implementing new endpoint
    - **Denial of Service:** Check unbounded payloads, regex backtracking, and missing rate limits.
 3. **Mitigation Plan:**
    - Output a concise Threat & Mitigation Table (`Threat` | `Entry Point` | `Severity` | `Required Control`) before code is written.
+   - Load `references/stride-trust-boundary-checklist.md` for STRIDE questions and mitigations across trust boundaries.

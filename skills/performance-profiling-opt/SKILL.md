@@ -1,6 +1,6 @@
 ---
 name: performance-profiling-opt
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -40,3 +40,4 @@ Identify and fix concrete latency, throughput, and query bottlenecks (N+1 querie
    - Propose the simplest structural fix (batching, projection, index, streaming, bounded concurrency) with `file:line` citations.
 3. **Correctness & Regression Verification:**
    - Run `{{CMD_TEST}}` to confirm zero behavioral regressions and report observed results.
+   - Load `references/nplusone-cache-gc-playbook.md` for N+1 batching, index verification, cache stampede, and measurement rules.

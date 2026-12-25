@@ -1,6 +1,6 @@
 ---
 name: contract-evolution-check
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -49,3 +49,4 @@ Inspect diffs in `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` or `InventoryR
    - Require a new major version (`v2`), dual-publishing/expand-contract plan, and an ADR in `{{CTX_ADR_DIR}}`.
    - Flag all impacted producers and consumers per `{{POL_PR_CHECKLIST}}`.
 3. Run `{{CMD_TEST}}` to confirm schema and serialization tests pass.
+4. Load `references/schema-evolution-matrix.md` for OpenAPI, AsyncAPI, Avro, and Protobuf compatibility rules.

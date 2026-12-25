@@ -1,6 +1,6 @@
 ---
 name: iac-terraform-helm-review
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -40,3 +40,4 @@ Review Dockerfiles, Kubernetes manifests, Helm charts, and Terraform/Bicep chang
    - Reject wildcard IAM (`*`), public exposure of internal services, unencrypted storage, and missing secret-manager references.
 4. **Validation:**
    - Run `{{CMD_LINT}}` (e.g., `helm lint`, `terraform validate`, `hadolint`) if available and report observed output.
+   - Load `references/k8s-helm-security-baseline.md` for container hardening, probes, PDB, and least-privilege IAM checks.

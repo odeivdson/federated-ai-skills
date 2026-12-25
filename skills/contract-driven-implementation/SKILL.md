@@ -1,6 +1,6 @@
 ---
 name: contract-driven-implementation
-version: 1.1.0
+version: 1.2.0
 status: stable
 layer: public-core
 compatible_with:
@@ -60,3 +60,4 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
    - Run `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}`.
    - If the change introduces new capabilities, commands, config, or behaviors worth documenting, update `README.md` in the same change.
    - Report only observed command outputs and file paths; never claim unexecuted checks passed.
+   - Load `references/pragmatic-implementation-checklist.md` for error boundaries, UTC/culture/precision/encoding portability, resource hygiene, and anti-over-engineering checks.

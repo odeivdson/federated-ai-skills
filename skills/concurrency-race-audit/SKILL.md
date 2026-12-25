@@ -1,6 +1,6 @@
 ---
 name: concurrency-race-audit
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -39,3 +39,4 @@ Detect and remediate race conditions, lost updates, deadlocks, and unsafe shared
    - Recommend optimistic concurrency (`version`/`ETag`), atomic conditional writes, idempotency keys, or bounded distributed locks with safe TTLs.
 3. **Verification:**
    - Add parallel/duplicate-execution tests and run `{{CMD_TEST}}`.
+   - Load `references/race-and-locking-patterns.md` for TOCTOU, lost-update, deadlock ordering, fencing tokens, and atomic SQL/outbox fixes.

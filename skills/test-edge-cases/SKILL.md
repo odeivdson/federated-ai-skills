@@ -1,6 +1,6 @@
 ---
 name: test-edge-cases
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -51,3 +51,4 @@ Design and implement high-signal unit and integration tests targeting failure mo
    - Detect and replace **useless / theater tests** (assertionless tests, `try/catch` swallowing errors, tautological assertions, testing-the-mock without exercising domain logic, or anemic DTO/getter padding) with real behavioral, invariant, and failure-mode tests.
    - Co-locate unit tests with the service source following repository conventions, targeting **>= 90% real test coverage** on business/application logic.
    - Run `{{CMD_TEST}}` (and `{{CMD_LINT}}` if configured) and confirm all new and existing tests pass.
+   - Load `references/anti-theater-and-edge-matrix.md` for theater-test detection/replacement, determinism rules, and edge-case matrices.
