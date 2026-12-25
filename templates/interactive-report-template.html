@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{REPORT_TITLE}}</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --text: #0f172a; --muted: #475569;
+      --border: #e2e8f0; --accent: #2563eb; --accent-soft: #eff6ff;
+      --p0: #dc2626; --p1: #ea580c; --p2: #ca8a04; --p3: #64748b; --ok: #16a34a;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a; --surface: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+      --border: #334155; --accent: #60a5fa; --accent-soft: #1e3a5f;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    header {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem;
+      align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .meta { color: var(--muted); font-size: 0.875rem; }
+    .actions { display: flex; gap: 0.5rem; }
+    button, .chip {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+    }
+    button:focus-visible, input:focus-visible, .node:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    button.active, .chip.active {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+    nav.tabs {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1.5rem;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    main { max-width: 1200px; margin: 1.5rem auto; padding: 0 1.5rem; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem; margin-bottom: 1.25rem;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1rem; box-shadow: var(--shadow);
+    }
+    .kpi { font-size: 1.6rem; font-weight: 700; margin: 0.25rem 0; }
+    .badge {
+      display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; color: #fff;
+    }
+    .P0 { background: var(--p0); } .P1 { background: var(--p1); }
+    .P2 { background: var(--p2); } .P3 { background: var(--p3); }
+    .OK { background: var(--ok); }
+    .diagram-wrap {
+      display: grid; grid-template-columns: 1fr 300px; gap: 1rem; align-items: start;
+    }
+    @media (max-width: 820px) { .diagram-wrap { grid-template-columns: 1fr; } }
+    svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+    .node { cursor: pointer; }
+    .node rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; rx: 8; }
+    .node text { fill: var(--text); font-size: 12px; font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center; }
+    input[type="search"] {
+      padding: 0.45rem 0.75rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--surface); color: var(--text); min-width: 240px;
+    }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+    summary { cursor: pointer; font-weight: 600; }
+    @media print {
+      nav.tabs, .actions, .toolbar { display: none !important; }
+      .panel { display: block !important; page-break-inside: avoid; margin-bottom: 1.5rem; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>{{REPORT_TITLE}}</h1>
+      <div class="meta">{{REPORT_SUBTITLE}} · Generated: {{REPORT_DATE}} · Verdict: <span class="badge OK">{{REPORT_VERDICT}}</span></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="themeToggle" aria-label="Toggle theme">Theme</button>
+      <button type="button" onclick="window.print()">Print / PDF</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="active" data-tab="summary" role="tab" aria-selected="true">Executive Summary</button>
+    <button data-tab="asis" role="tab" aria-selected="false">As-Is</button>
+    <button data-tab="tobe" role="tab" aria-selected="false">To-Be</button>
+    <button data-tab="risks" role="tab" aria-selected="false">Dependencies &amp; Risks</button>
+    <button data-tab="rollout" role="tab" aria-selected="false">Rollout &amp; Rollback</button>
+  </nav>
+
+  <main>
+    <section id="summary" class="panel active">
+      <div class="grid">
+        <div class="card"><div class="meta">Blast Radius</div><div class="kpi">{{BLAST_RADIUS}}</div></div>
+        <div class="card"><div class="meta">Dependencies Mapped</div><div class="kpi">{{DEP_COUNT}}</div></div>
+        <div class="card"><div class="meta">Open Risks (P0/P1)</div><div class="kpi">{{RISK_COUNT}}</div></div>
+        <div class="card"><div class="meta">Unverified Items</div><div class="kpi">{{UNVERIFIED_COUNT}}</div></div>
+      </div>
+      <div class="card">
+        <h2>BLUF (Bottom Line Up Front)</h2>
+        <p>{{BLUF_SUMMARY}}</p>
+      </div>
+    </section>
+
+    <section id="asis" class="panel">
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 640 220" role="img" aria-label="As-Is call graph">
+          <g class="node" tabindex="0" data-node="parent">
+            <rect x="20" y="75" width="160" height="60" />
+            <text x="100" y="110" text-anchor="middle">Parent Procedure</text>
+          </g>
+          <line x1="180" y1="105" x2="250" y2="105" stroke="currentColor" stroke-width="2" />
+          <g class="node" tabindex="0" data-node="child">
+            <rect x="250" y="35" width="160" height="55" />
+            <text x="330" y="67" text-anchor="middle">Child Procedure</text>
+          </g>
+          <line x1="180" y1="105" x2="250" y2="155" stroke="currentColor" stroke-width="2" />
+          <g class="node" tabindex="0" data-node="api">
+            <rect x="250" y="128" width="160" height="55" />
+            <text x="330" y="160" text-anchor="middle">Legacy Sync API</text>
+          </g>
+        </svg>
+        <aside class="card" id="nodeDetail">
+          <h3>Node Details</h3>
+          <p class="meta">Click a diagram node to inspect contracts, transactions, temp tables, and risks.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tobe" class="panel">
+      <div class="card">
+        <h2>Proposed Low-Impact Architecture (To-Be)</h2>
+        <p>{{TOBE_SUMMARY}}</p>
+      </div>
+    </section>
+
+    <section id="risks" class="panel">
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="Search element, type, or mitigation..." aria-label="Search dependencies and risks" />
+        <button class="chip active" data-filter="ALL">All</button>
+        <button class="chip" data-filter="P0">P0</button>
+        <button class="chip" data-filter="P1">P1</button>
+        <button class="chip" data-filter="P2">P2</button>
+        <button class="chip" data-filter="UNVERIFIED">UNVERIFIED</button>
+      </div>
+      <table id="riskTable">
+        <thead>
+          <tr><th>Element / File</th><th>Type</th><th>Severity</th><th>Epistemic</th><th>Impact &amp; Mitigation</th></tr>
+        </thead>
+        <tbody>
+          <tr data-sev="P0" data-epi="OBSERVED_INFERENCE">
+            <td><code>{{SAMPLE_ELEMENT}}</code></td><td>proc</td>
+            <td><span class="badge P0">P0</span></td><td>OBSERVED_INFERENCE</td>
+            <td>{{SAMPLE_MITIGATION}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="rollout" class="panel">
+      <details open><summary>Phase 1 — Compatibility Seam &amp; Verification</summary><p>{{PHASE_1}}</p></details>
+      <details><summary>Phase 2 — Controlled Cutover &amp; Monitoring</summary><p>{{PHASE_2}}</p></details>
+      <details><summary>Rollback Plan</summary><p>{{ROLLBACK_PLAN}}</p></details>
+    </section>
+  </main>
+
+  <script>
+    const NODE_INFO = {
+      parent: { title: "Parent Procedure", detail: "Replace with observed line count, transaction scope, temp tables, and output params." },
+      child: { title: "Child Procedure", detail: "Replace with expected return contract, shared #temp reads/writes, and side effects." },
+      api: { title: "External API", detail: "Replace with endpoint, timeout, idempotency status, and transaction coupling risk." },
+    };
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    });
+
+    document.querySelectorAll("nav.tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.tabs button").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+        document.querySelectorAll("section.panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".node").forEach((node) => {
+      const show = () => {
+        const info = NODE_INFO[node.dataset.node];
+        if (!info) return;
+        document.getElementById("nodeDetail").innerHTML = `<h3>${info.title}</h3><p>${info.detail}</p>`;
+      };
+      node.addEventListener("click", show);
+      node.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
+    });
+
+    let activeFilter = "ALL";
+    const applyFilters = () => {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      document.querySelectorAll("#riskTable tbody tr").forEach((row) => {
+        const matchText = !q || row.textContent.toLowerCase().includes(q);
+        const matchFilter = activeFilter === "ALL" || row.dataset.sev === activeFilter || row.dataset.epi === activeFilter;
+        row.style.display = matchText && matchFilter ? "" : "none";
+      });
+    };
+    document.getElementById("searchInput").addEventListener("input", applyFilters);
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeFilter = chip.dataset.filter;
+        applyFilters();
+      });
+    });
+  </script>
+</body>
+</html>

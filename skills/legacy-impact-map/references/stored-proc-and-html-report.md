@@ -21,7 +21,7 @@ Load this reference when analyzing **legacy stored procedures, packages, or SQL 
 
 ## 4. Offline-Ready Interactive Rich HTML Report Standard
 When the user asks for a **rich interactive HTML report** modeling *As-Is* vs. *To-Be*:
-- Deliver a **single self-contained `.html` file** with **inline CSS, inline SVG diagrams, and inline vanilla JS** (zero external CDN requests so it opens reliably on restricted corporate/banking networks).
+- Deliver a **single self-contained `.html` file** starting from `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html` outside this repo) with **inline CSS, inline SVG diagrams, and inline vanilla JS** (zero external CDN requests so it opens reliably on restricted corporate/banking networks).
 - Include these interactive & executive features:
   1. **Tabbed Navigation:** *Executive Summary*, *As-Is*, *To-Be*, *Dependencies & Risks*, and *Rollout & Rollback*.
   2. **Clickable SVG Call Graph:** clicking any procedure/table/API node opens a detail drawer/card showing `reads/writes`, `#temp`/shared state, transactions, `OUTPUT` params, `file:line`, and warnings.

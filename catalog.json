@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.3",
+  "catalogVersion": "1.5.4",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.4.2",
+      "version": "1.4.3",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

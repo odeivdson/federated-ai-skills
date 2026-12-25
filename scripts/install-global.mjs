@@ -253,7 +253,7 @@ export function installForTool(
   const templatesDir = resolve(root, "templates");
   if (existsSync(templatesDir)) {
     for (const file of readdirSync(templatesDir)) {
-      if (!file.endsWith(".md")) continue;
+      if (!file.endsWith(".md") && !file.endsWith(".html")) continue;
       plannedWrites.push({
         path: join(targetDir, "templates", file),
         content: readFileSync(join(templatesDir, file), "utf8"),
