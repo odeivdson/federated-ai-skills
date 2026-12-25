@@ -396,6 +396,52 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
   };
 }
 
+export function getInstallStatus(toolId, homeDir = homedir(), { root = ROOT } = {}) {
+  const targetDir = getTargetDirForTool(toolId, homeDir);
+  const manifestPath = join(targetDir, MANIFEST_FILENAME);
+  const managedFiles = readManifest(manifestPath);
+  const missing = managedFiles.filter((p) => !existsSync(p));
+  const catalogPath = resolve(root, "catalog.json");
+  const installedCatalogPath = join(targetDir, "federated-catalog.json");
+  const sourceCatalogVersion = existsSync(catalogPath)
+    ? (JSON.parse(readFileSync(catalogPath, "utf8")).catalogVersion ?? null)
+    : null;
+  const installedCatalogVersion = existsSync(installedCatalogPath)
+    ? (JSON.parse(readFileSync(installedCatalogPath, "utf8")).catalogVersion ?? null)
+    : null;
+  return {
+    toolId,
+    targetDir,
+    installed: existsSync(manifestPath) || managedFiles.length > 0,
+    managedCount: managedFiles.length,
+    missingCount: missing.length,
+    missing,
+    installedCatalogVersion,
+    sourceCatalogVersion,
+    upToDate:
+      sourceCatalogVersion !== null &&
+      installedCatalogVersion === sourceCatalogVersion &&
+      missing.length === 0,
+  };
+}
+
+export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false } = {}) {
+  const targetDir = getTargetDirForTool(toolId, homeDir);
+  const manifestPath = join(targetDir, MANIFEST_FILENAME);
+  const resolvedTarget = resolve(targetDir);
+  const managedFiles = readManifest(manifestPath);
+  const removed = [];
+  for (const oldPath of managedFiles) {
+    const resolvedOld = resolve(oldPath);
+    if (!resolvedOld.startsWith(`${resolvedTarget}${sep}`)) continue;
+    if (!existsSync(oldPath)) continue;
+    if (!dryRun) rmSync(oldPath, { force: true });
+    removed.push(oldPath);
+  }
+  if (!dryRun && existsSync(manifestPath)) rmSync(manifestPath, { force: true });
+  return { toolId, targetDir, removed };
+}
+
 function printUsage() {
   console.log(
     [
@@ -404,6 +450,8 @@ function printUsage() {
       "Options:",
       "  --dry-run             Discover tools and preview changes without writing",
       "  --list                Only list discovered tools and exit",
+      "  --status              Show installed catalog version and missing managed files (read-only)",
+      "  --uninstall           Remove only manifest-managed files for selected targets",
       "  --targets <a,b>       Comma-separated tool IDs (antigravity,universal,copilot,claude,cursor,codex)",
       "  --all                 Install for all supported tools + copy & build bundled MCPs",
       "  --context <yaml>      Optional context YAML file to pre-resolve placeholders",
@@ -431,6 +479,8 @@ function main() {
 
   const dryRun = args.includes("--dry-run");
   const listOnly = args.includes("--list");
+  const statusOnly = args.includes("--status");
+  const uninstallMode = args.includes("--uninstall");
   const clean = !args.includes("--no-clean");
   const installAll = args.includes("--all");
   const skipMcps = args.includes("--no-mcps");
@@ -476,6 +526,26 @@ function main() {
   const effectiveTargets = targetIds.length > 0 ? targetIds : ["universal"];
   if (targetIds.length === 0) {
     console.log("No IDE-specific directories found; defaulting to 'universal' (~/.agents). Use --targets <a,b> to create specific IDE directories.");
+  }
+
+  if (statusOnly) {
+    for (const toolId of effectiveTargets) {
+      const s = getInstallStatus(toolId, homeDir, { root: ROOT });
+      const state = !s.installed ? "not-installed" : s.upToDate ? "up-to-date" : "outdated";
+      console.log(
+        `  [${state}] ${s.toolId}: installed=${s.installedCatalogVersion ?? "none"} source=${s.sourceCatalogVersion ?? "unknown"} managed=${s.managedCount} missing=${s.missingCount} (${s.targetDir})`,
+      );
+    }
+    return 0;
+  }
+
+  if (uninstallMode) {
+    for (const toolId of effectiveTargets) {
+      const res = uninstallForTool(toolId, homeDir, { dryRun });
+      const modeLabel = dryRun ? "[dry-run] Would remove" : "Removed";
+      console.log(`${modeLabel} ${res.removed.length} managed file(s) for '${res.toolId}' from ${res.targetDir}.`);
+    }
+    return 0;
   }
 
   for (const toolId of effectiveTargets) {

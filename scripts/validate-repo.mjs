@@ -531,6 +531,35 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
     }
   }
 
+  // Check that every pipeline token in engineering-orchestrator's Intent Routing Table exists in catalog.json
+  const orchPath = resolve(root, "agents", "engineering-orchestrator.md");
+  if (existsSync(orchPath) && existsSync(catalogPath)) {
+    const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+    const knownArtifacts = new Set([
+      ...(catalog.skills ?? []).map((s) => s.name),
+      ...(catalog.agents ?? []).map((a) => a.name),
+    ]);
+    const orchLines = readFileSync(orchPath, "utf8").split(/\r?\n/);
+    let inTable = false;
+    for (let idx = 0; idx < orchLines.length; idx += 1) {
+      const line = orchLines[idx];
+      if (line.startsWith("## Intent Routing Table")) {
+        inTable = true;
+        continue;
+      }
+      if (inTable && line.startsWith("## ")) break;
+      if (!inTable || !line.startsWith("|") || line.startsWith("| :---") || line.startsWith("| User Intent")) continue;
+      const cols = line.split("|");
+      const pipelineCol = cols[2] ?? "";
+      for (const m of pipelineCol.matchAll(/`([a-z0-9]+(?:-[a-z0-9]+)+)`/g)) {
+        const token = m[1];
+        if (!knownArtifacts.has(token)) {
+          errors.push(`engineering-orchestrator.md:${idx + 1} routes to unknown skill/agent '${token}'.`);
+        }
+      }
+    }
+  }
+
   return errors;
 }
 

@@ -4,7 +4,7 @@
  * Targets: copilot, cursor, antigravity
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
@@ -101,6 +101,17 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT, { st
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, `---\nname: ${fm.name}\ndescription: Exported skill ${fm.name}\n---\n\n${resolved}\n`, "utf8");
         written.push(dest);
+        const refsDir = resolve(dirname(path), "references");
+        if (existsSync(refsDir)) {
+          const destRefsDir = resolve(outDir, ".agent", "skills", fm.name, "references");
+          mkdirSync(destRefsDir, { recursive: true });
+          for (const refFile of readdirSync(refsDir)) {
+            if (!refFile.endsWith(".md")) continue;
+            const refDest = resolve(destRefsDir, refFile);
+            writeFileSync(refDest, readFileSync(resolve(refsDir, refFile), "utf8"), "utf8");
+            written.push(refDest);
+          }
+        }
       } else {
         const dest = resolve(outDir, ".agent", "agents", `${fm.name}.md`);
         mkdirSync(dirname(dest), { recursive: true });

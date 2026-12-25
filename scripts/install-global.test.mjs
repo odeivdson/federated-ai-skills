@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { discoverInstalledTools, installForTool, installMcps } from "./install-global.mjs";
+import { discoverInstalledTools, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
 
 describe("install-global", () => {
   it("discovers installed AI tools in home directory and includes universal", () => {
@@ -110,6 +110,34 @@ describe("install-global", () => {
       installForTool("claude", fakeHome);
       assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
       assert.equal(existsSync(join(fakeHome, ".claude", "agents", "engineering-orchestrator.md")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("reports install status and cleanly uninstalls only managed files", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-status-"));
+    try {
+      const customSkill = join(fakeHome, ".agents", "skills", "custom-local", "SKILL.md");
+      mkdirSync(join(fakeHome, ".agents", "skills", "custom-local"), { recursive: true });
+      writeFileSync(customSkill, "# Custom\n", "utf8");
+
+      assert.equal(getInstallStatus("universal", fakeHome).installed, false);
+      installForTool("universal", fakeHome);
+
+      const status = getInstallStatus("universal", fakeHome);
+      assert.equal(status.installed, true);
+      assert.equal(status.upToDate, true);
+      assert.equal(status.missingCount, 0);
+
+      const dryRemoved = uninstallForTool("universal", fakeHome, { dryRun: true });
+      assert.ok(dryRemoved.removed.length > 0);
+      assert.equal(getInstallStatus("universal", fakeHome).installed, true);
+
+      const removed = uninstallForTool("universal", fakeHome);
+      assert.ok(removed.removed.length > 0);
+      assert.equal(getInstallStatus("universal", fakeHome).installed, false);
+      assert.equal(existsSync(customSkill), true);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }
