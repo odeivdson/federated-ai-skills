@@ -311,7 +311,7 @@
       "path": "skills/local-evidence-pack/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Collects strictly local build/lint/test/coverage evidence into <SystemDrive>\\temp\\federated-ai-skills\\<repo>\\evidences\\<JIRA-KEY>\\local\\ (Linux/macOS: /tmp/...) with Xray mapping and gated Jira card updates."
+      "summary": "Collects strictly local build/lint/test/coverage evidence into <SystemDrive>/temp/federated-ai-skills/<repo>/evidences/<JIRA-KEY>/local/ (Linux/macOS: /tmp/...) with Xray mapping and gated Jira card updates."
     },
     {
       "name": "camunda-bpmn-authority",

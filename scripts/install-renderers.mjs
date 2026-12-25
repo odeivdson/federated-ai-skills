@@ -14,8 +14,7 @@ export function buildYamlFrontmatter(fields) {
     } else if (typeof value === "boolean") {
       lines.push(`${key}: ${value}`);
     } else {
-      const str = String(value ?? "").replaceAll('"', '\\"');
-      lines.push(`${key}: "${str}"`);
+      lines.push(`${key}: ${JSON.stringify(String(value ?? ""))}`);
     }
   }
   lines.push("---");
@@ -66,7 +65,7 @@ export function renderAgentForTool(toolId, name, description, resolvedBody, meta
   if (toolId === "cursor") {
     const fm = [
       "---",
-      `description: "${description.replaceAll('"', '\\"')}"`,
+      `description: ${JSON.stringify(String(description ?? ""))}`,
       `version: "${meta.version}"`,
       `catalog_version: "${meta.catalogVersion}"`,
       `source: "${meta.gitRemote}"`,

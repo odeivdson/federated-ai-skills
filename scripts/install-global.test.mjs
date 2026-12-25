@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { discoverInstalledTools, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
+import { buildYamlFrontmatter } from "./install-renderers.mjs";
 
 describe("install-global", () => {
   it("discovers installed AI tools in home directory and includes universal", () => {
@@ -147,6 +148,14 @@ describe("install-global", () => {
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  it("escapes backslashes and quotes safely in YAML frontmatter descriptions", () => {
+    const fm = buildYamlFrontmatter({
+      name: "win-path",
+      description: 'Path <SystemDrive>\\temp\\evidences "local"',
+    });
+    assert.match(fm, /description: "Path <SystemDrive>\\\\temp\\\\evidences \\"local\\""/);
   });
 
   it("installs bundled MCP servers into ~/.agents/mcps and writes resolved mcp-config.json", () => {
