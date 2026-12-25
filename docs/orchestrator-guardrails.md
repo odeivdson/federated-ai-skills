@@ -85,3 +85,12 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 | Security, IAM, AuthN/AuthZ, secrets | Threat model, read-only audit, propose minimal fix | Merging auth/IAM/permission changes or rotating/handling prod credentials |
 | DB DDL / destructive migrations / backfills | Audit locks, draft expand-contract + rollback | Applying migrations, dropping columns/tables, running prod backfills |
 | Production Camunda BPMN/DMN, GMUD, rollback | Run `check-bpmn.mjs`, audit semantics, dry-run preview | Mutating prod XML, creating/executing GMUDs, executing rollbacks, DLQ redrives |
+
+- **5-Line HITL Decision Card (at every approval checkpoint):**
+  - **Action:** exact change/write/command proposed
+  - **Scope:** affected files, Jira key, or environment
+  - **Risk & Rollback:** blast radius + 1-line reversal path
+  - **Unverified:** remaining `UNVERIFIED` items
+  - **Decision:** `Approve` \| `Adjust` \| `Abort`
+- **Decision Log:** When a human accepts a `GATE HOLD` or residual risk, record **date, decision, and rationale** inside `.ai/pipeline-state.md` (or PR/GMUD summary) for auditability.
+- **Explicit Session Mode:** Respect requested autonomy up front (`read-only / HTML report` vs. `local implement & verify` vs. `dry-run prep`) without unnecessary interruptions on low-risk steps.
