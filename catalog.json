@@ -92,7 +92,7 @@
     {
       "name": "change-request-prep",
       "path": "skills/change-request-prep/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "stable",
       "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira."
     },
@@ -183,7 +183,7 @@
     {
       "name": "repo-bootstrap",
       "path": "skills/repo-bootstrap/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Inspects repositories to generate accurate .ai/context.yaml and AGENTS.md from observed manifests."
     },
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.3.2",
+      "version": "1.3.3",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

@@ -1,6 +1,6 @@
 ---
 name: repo-bootstrap
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -39,6 +39,6 @@ Inspect an unfamiliar or newly onboarded repository and generate an accurate `.a
    - Check whether `.editorconfig`, `.gitattributes`, and linter/formatter configs exist.
 2. **Draft Local Context, Instructions & Hygiene Baseline:**
    - Propose `.ai/context.yaml` (aligned with `examples/federated-workspace/workspace.context.example.yaml`) and a concise `{{CTX_INSTRUCTIONS_FILE}}`.
-   - If `.editorconfig` or `.gitattributes` are missing, propose stack-appropriate defaults (e.g., UTF-8, LF for scripts, and standard indentation for `{{PROJECT_STACK}}`) without overwriting existing conventions.
+   - If `.editorconfig` or `.gitattributes` are missing, propose stack-appropriate defaults from `templates/editorconfig.template` and `templates/gitattributes.template` without overwriting existing conventions.
 3. **Human Checkpoint & Verification:**
    - Present the drafted files for user approval before writing, then validate with `node scripts/check-context.mjs --context .ai/context.yaml` if available.

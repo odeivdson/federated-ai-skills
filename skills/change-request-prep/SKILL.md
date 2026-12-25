@@ -1,6 +1,6 @@
 ---
 name: change-request-prep
-version: "1.1.0"
+version: 1.2.0
 status: stable
 layer: public-core
 compatible_with:
@@ -41,6 +41,7 @@ Prepare a concise, audit-ready Freshservice Change Request and its Change Tasks 
 2. **Extract Versions & Scope Deterministically:**
    - Run `node scripts/extract-versions.mjs --base origin/main` (or inspect `package.json`, `*.csproj`, `go.mod`, `Chart.yaml`, `Dockerfile`) to extract `previousVersion -> newVersion` deterministically.
    - Read `.ai/active-story.md` or `jira_get_issue` + `xray_get_tests_for_story` (when `mcp-jira` is active) and verify `{{CMD_TEST}}` status.
+   - If `~/Downloads/evidences/<JIRA-KEY>/local/summary.md` exists (from `local-evidence-pack`), reuse its observed verification table and explicitly carry forward any `UNVERIFIED (deferred: environment evidence)` items into the GMUD draft.
 3. **Draft Executive Summary First (No Fluff) & Pre-Flight Validate:**
    - Follow `templates/change-request-template.md`: open the description with a **max 5-bullet Executive Summary** (what changes, Jira/PR origin, affected apps, component versions `previous -> new`, impact + 1-line rollback).
    - Run `freshservice_check_window_conflicts` and `freshservice_validate_change_payload` to catch window collisions, missing required `custom_fields`, or invalid choices before submitting.

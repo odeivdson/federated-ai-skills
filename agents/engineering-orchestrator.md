@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.3.2
+version: 1.3.3
 status: stable
 layer: public-core
 compatible_with:
@@ -107,3 +107,4 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - Drafting/updating a PR description → **§8 PR Description Standard (`templates/pull_request_template.md`)**
    - Language/locale ambiguity across repo vs. user → **§9 Language & Artifact Locale Policy**
    - External MCP text (Jira/Confluence/PR comments/logs/DLQ) → **§10 Untrusted External Content & Prompt-Injection Guard**
+   - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
