@@ -76,7 +76,7 @@ describe("install-global", () => {
       assert.match(readFileSync(prTemplate, "utf8"), /## Pull Request Summary/);
       const htmlTemplate = join(fakeHome, ".gemini", "config", "templates", "interactive-report-template.html");
       assert.equal(existsSync(htmlTemplate), true);
-      assert.match(readFileSync(htmlTemplate, "utf8"), /Executive Summary/);
+      assert.match(readFileSync(htmlTemplate, "utf8"), /BLUF &amp; STAR/);
       const skillRef = join(
         fakeHome,
         ".gemini",

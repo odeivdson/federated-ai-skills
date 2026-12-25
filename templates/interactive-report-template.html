@@ -100,10 +100,10 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button class="active" data-tab="summary" role="tab" aria-selected="true">Executive Summary</button>
-    <button data-tab="asis" role="tab" aria-selected="false">As-Is</button>
-    <button data-tab="tobe" role="tab" aria-selected="false">To-Be</button>
-    <button data-tab="risks" role="tab" aria-selected="false">Dependencies &amp; Risks</button>
+    <button class="active" data-tab="summary" role="tab" aria-selected="true">BLUF &amp; STAR</button>
+    <button data-tab="asis" role="tab" aria-selected="false">Technical Analysis (As-Is)</button>
+    <button data-tab="tobe" role="tab" aria-selected="false">Proposed Solution (To-Be)</button>
+    <button data-tab="risks" role="tab" aria-selected="false">Risks &amp; Opportunities</button>
     <button data-tab="rollout" role="tab" aria-selected="false">Rollout &amp; Rollback</button>
   </nav>
 
@@ -113,36 +113,47 @@
         <div class="card"><div class="meta">Blast Radius</div><div class="kpi">{{BLAST_RADIUS}}</div></div>
         <div class="card"><div class="meta">Dependencies Mapped</div><div class="kpi">{{DEP_COUNT}}</div></div>
         <div class="card"><div class="meta">Open Risks (P0/P1)</div><div class="kpi">{{RISK_COUNT}}</div></div>
+        <div class="card"><div class="meta">Opportunities Mapped</div><div class="kpi">{{OPP_COUNT}}</div></div>
         <div class="card"><div class="meta">Unverified Items</div><div class="kpi">{{UNVERIFIED_COUNT}}</div></div>
       </div>
-      <div class="card">
+      <div class="card" style="margin-bottom: 1rem;">
         <h2>BLUF (Bottom Line Up Front)</h2>
         <p>{{BLUF_SUMMARY}}</p>
+      </div>
+      <div class="grid">
+        <div class="card"><h3>S — Situation</h3><p>{{STAR_SITUATION}}</p></div>
+        <div class="card"><h3>T — Task</h3><p>{{STAR_TASK}}</p></div>
+        <div class="card"><h3>A — Action</h3><p>{{STAR_ACTION}}</p></div>
+        <div class="card"><h3>R — Result</h3><p>{{STAR_RESULT}}</p></div>
       </div>
     </section>
 
     <section id="asis" class="panel">
       <div class="diagram-wrap">
-        <svg viewBox="0 0 640 220" role="img" aria-label="As-Is call graph">
-          <g class="node" tabindex="0" data-node="parent">
+        <svg viewBox="0 0 640 220" role="img" aria-label="As-Is architecture diagram">
+          <g class="node" tabindex="0" data-node="primary">
             <rect x="20" y="75" width="160" height="60" />
-            <text x="100" y="110" text-anchor="middle">Parent Procedure</text>
+            <text x="100" y="110" text-anchor="middle">Primary Component</text>
           </g>
           <line x1="180" y1="105" x2="250" y2="105" stroke="currentColor" stroke-width="2" />
-          <g class="node" tabindex="0" data-node="child">
+          <g class="node" tabindex="0" data-node="internal">
             <rect x="250" y="35" width="160" height="55" />
-            <text x="330" y="67" text-anchor="middle">Child Procedure</text>
+            <text x="330" y="67" text-anchor="middle">Internal Dependency</text>
           </g>
           <line x1="180" y1="105" x2="250" y2="155" stroke="currentColor" stroke-width="2" />
-          <g class="node" tabindex="0" data-node="api">
+          <g class="node" tabindex="0" data-node="external">
             <rect x="250" y="128" width="160" height="55" />
-            <text x="330" y="160" text-anchor="middle">Legacy Sync API</text>
+            <text x="330" y="160" text-anchor="middle">External Integration</text>
           </g>
         </svg>
         <aside class="card" id="nodeDetail">
           <h3>Node Details</h3>
-          <p class="meta">Click a diagram node to inspect contracts, transactions, temp tables, and risks.</p>
+          <p class="meta">Click a diagram node to inspect contracts, dependencies, side effects, and risks.</p>
         </aside>
+      </div>
+      <div class="card" style="margin-top: 1rem;">
+        <h2>Technical Analysis Summary</h2>
+        <p>{{TECH_ANALYSIS}}</p>
       </div>
     </section>
 
@@ -160,17 +171,23 @@
         <button class="chip" data-filter="P0">P0</button>
         <button class="chip" data-filter="P1">P1</button>
         <button class="chip" data-filter="P2">P2</button>
+        <button class="chip" data-filter="OPP">Opportunities</button>
         <button class="chip" data-filter="UNVERIFIED">UNVERIFIED</button>
       </div>
       <table id="riskTable">
         <thead>
-          <tr><th>Element / File</th><th>Type</th><th>Severity</th><th>Epistemic</th><th>Impact &amp; Mitigation</th></tr>
+          <tr><th>Element / File</th><th>Category</th><th>Severity / Priority</th><th>Epistemic</th><th>Impact &amp; Action</th></tr>
         </thead>
         <tbody>
           <tr data-sev="P0" data-epi="OBSERVED_INFERENCE">
-            <td><code>{{SAMPLE_ELEMENT}}</code></td><td>proc</td>
+            <td><code>{{SAMPLE_ELEMENT}}</code></td><td>Risk</td>
             <td><span class="badge P0">P0</span></td><td>OBSERVED_INFERENCE</td>
             <td>{{SAMPLE_MITIGATION}}</td>
+          </tr>
+          <tr data-sev="OPP" data-epi="OBSERVED_INFERENCE">
+            <td><code>{{SAMPLE_OPPORTUNITY}}</code></td><td>Opportunity</td>
+            <td><span class="badge OK">OPP</span></td><td>OBSERVED_INFERENCE</td>
+            <td>{{SAMPLE_OPPORTUNITY_BENEFIT}}</td>
           </tr>
         </tbody>
       </table>
@@ -185,9 +202,9 @@
 
   <script>
     const NODE_INFO = {
-      parent: { title: "Parent Procedure", detail: "Replace with observed line count, transaction scope, temp tables, and output params." },
-      child: { title: "Child Procedure", detail: "Replace with expected return contract, shared #temp reads/writes, and side effects." },
-      api: { title: "External API", detail: "Replace with endpoint, timeout, idempotency status, and transaction coupling risk." },
+      primary: { title: "Primary Component", detail: "Replace with observed scope, contracts, size/complexity, and key invariants." },
+      internal: { title: "Internal Dependency", detail: "Replace with downstream module/service/procedure, shared state, and expected return contract." },
+      external: { title: "External Integration", detail: "Replace with API/broker/DB endpoint, timeout, idempotency status, and coupling risk." },
     };
 
     document.getElementById("themeToggle").addEventListener("click", () => {
