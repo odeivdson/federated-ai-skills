@@ -1,0 +1,40 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { triageDiff } from "./pr-triage.mjs";
+
+describe("pr-triage", () => {
+  it("classifies docs-only diffs as LOW risk", () => {
+    const res = triageDiff({ files: ["README.md", "docs/guide.md"], diffText: "+hello" });
+    assert.equal(res.riskTier, "LOW");
+    assert.deepEqual(res.triggers, []);
+    assert.deepEqual(res.recommendedSubagents, ["pr-reviewer"]);
+  });
+
+  it("classifies isolated source + test changes as MEDIUM", () => {
+    const res = triageDiff({ files: ["src/calc.ts", "src/calc.test.ts"], diffText: "+return a + b;" });
+    assert.equal(res.riskTier, "MEDIUM");
+    assert.deepEqual(res.triggers, []);
+  });
+
+  it("classifies contracts, BPMN, and coverage suppressions as HIGH with targeted subagents", () => {
+    const res = triageDiff({
+      files: ["contracts/order.openapi.yaml", "workflows/order.bpmn", "src/auth.ts"],
+      diffText: "+// NOSONAR\n",
+    });
+    assert.equal(res.riskTier, "HIGH");
+    assert.ok(res.triggers.includes("contracts"));
+    assert.ok(res.triggers.includes("camunda-bpmn"));
+    assert.ok(res.triggers.includes("auth-security"));
+    assert.ok(res.triggers.includes("coverage-suppression"));
+    assert.ok(res.recommendedSubagents.includes("security-auditor"));
+    assert.ok(res.recommendedSubagents.includes("contract-evolution-check"));
+    assert.ok(res.recommendedSubagents.includes("camunda-bpmn-authority"));
+  });
+
+  it("excludes generated/lockfiles into ignoredGeneratedFiles without inflating risk", () => {
+    const res = triageDiff({ files: ["package-lock.json", "dist/bundle.min.js", "README.md"], diffText: "+x" });
+    assert.equal(res.riskTier, "LOW");
+    assert.deepEqual(res.ignoredGeneratedFiles, ["package-lock.json", "dist/bundle.min.js"]);
+    assert.equal(res.fileCount, 1);
+  });
+});

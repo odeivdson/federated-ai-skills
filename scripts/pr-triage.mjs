@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/**
+ * Deterministic PR risk & blast-radius triage (zero external dependencies).
+ * Emits a compact JSON summary so agents determine LOW/MEDIUM/HIGH tier
+ * before reading full diffs or files.
+ *
+ * Usage:
+ *   node scripts/pr-triage.mjs [--base <ref>] [--json]
+ */
+
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CONTRACT_RE = /(?:^|\/)(?:contracts?|openapi|asyncapi|schemas?)\/|(?:\.proto|\.avsc|openapi\.ya?ml|asyncapi\.ya?ml)$/i;
+const MIGRATION_RE = /(?:^|\/)(?:migrations?|ddl|liquibase|flyway)\/|\.sql$/i;
+const BPMN_RE = /\.(?:bpmn|dmn|form)$/i;
+const AUTH_RE = /(?:auth|oauth|jwt|iam|rbac|security|permission|token|secret|login|session)/i;
+const DOC_ONLY_RE = /\.(?:md|txt|rst|adoc)$/i;
+const TEST_RE = /(?:\.test\.|\.spec\.|Tests?\.cs$|_test\.go$|test_.*\.py$|(?:^|\/)tests?\/)/i;
+const GENERATED_RE = /(?:^|\/)(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|packages\.lock\.json|dist\/|coverage\/|build\/)|(?:\.min\.js|\.min\.css|\.map|\.snap|\.generated\.\w+)$/i;
+const SUPPRESSION_RE = /\[ExcludeFromCodeCoverage\]|\/\*\s*(?:istanbul|c8)\s+ignore\b|#\s*pragma:\s*no\s+cover\b|\bNOSONAR\b/i;
+
+export function triageDiff({ files = [], diffText = "" } = {}) {
+  const allFiles = files.filter(Boolean).map((f) => f.replaceAll("\\", "/"));
+  const ignoredGeneratedFiles = allFiles.filter((f) => GENERATED_RE.test(f));
+  const cleanFiles = allFiles.filter((f) => !GENERATED_RE.test(f));
+  const touchedContracts = cleanFiles.filter((f) => CONTRACT_RE.test(f));
+  const touchedMigrations = cleanFiles.filter((f) => MIGRATION_RE.test(f));
+  const touchedBpmn = cleanFiles.filter((f) => BPMN_RE.test(f));
+  const touchedAuth = cleanFiles.filter((f) => AUTH_RE.test(f));
+  const touchedTests = cleanFiles.filter((f) => TEST_RE.test(f));
+  const sourceFiles = cleanFiles.filter((f) => !DOC_ONLY_RE.test(f) && !TEST_RE.test(f));
+
+  const addedLines = diffText
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1));
+
+  const suppressionsInDiff = addedLines.filter((l) => SUPPRESSION_RE.test(l)).length;
+  const triggers = [];
+
+  if (touchedContracts.length > 0) triggers.push("contracts");
+  if (touchedMigrations.length > 0) triggers.push("db-migrations");
+  if (touchedBpmn.length > 0) triggers.push("camunda-bpmn");
+  if (touchedAuth.length > 0) triggers.push("auth-security");
+  if (suppressionsInDiff > 0) triggers.push("coverage-suppression");
+  if (sourceFiles.length > 0 && touchedTests.length === 0) triggers.push("source-without-tests");
+  if (cleanFiles.length >= 12) triggers.push("large-diff");
+
+  const highTriggers = new Set(["contracts", "db-migrations", "camunda-bpmn", "auth-security", "coverage-suppression", "large-diff"]);
+  let riskTier = "LOW";
+  if (triggers.some((t) => highTriggers.has(t))) {
+    riskTier = "HIGH";
+  } else if (sourceFiles.length > 0) {
+    riskTier = "MEDIUM";
+  }
+
+  return {
+    riskTier,
+    fileCount: cleanFiles.length,
+    sourceCount: sourceFiles.length,
+    testCount: touchedTests.length,
+    triggers,
+    touchedContracts,
+    touchedMigrations,
+    touchedBpmn,
+    touchedAuth,
+    ignoredGeneratedFiles,
+    suppressionsInDiff,
+    recommendedSubagents:
+      riskTier === "HIGH"
+        ? [
+            "pr-reviewer",
+            ...(touchedAuth.length > 0 || touchedContracts.length > 0 ? ["security-auditor"] : []),
+            ...(touchedContracts.length > 0 ? ["contract-evolution-check"] : []),
+            ...(touchedBpmn.length > 0 ? ["camunda-bpmn-authority"] : []),
+          ]
+        : ["pr-reviewer"],
+  };
+}
+
+function main(argv = process.argv.slice(2)) {
+  const baseIdx = argv.indexOf("--base");
+  const baseRef = baseIdx !== -1 ? argv[baseIdx + 1] : null;
+  if (baseRef && (baseRef.startsWith("-") || /[\r\n\0]/.test(baseRef))) {
+    console.error("Invalid --base ref.");
+    process.exit(1);
+  }
+  const diffRange = baseRef ? [`${baseRef}...HEAD`] : ["HEAD"];
+  const namesRaw = execFileSync("git", ["diff", "--name-only", ...diffRange], { encoding: "utf8" });
+  const diffText = execFileSync("git", ["diff", "-U0", ...diffRange], { encoding: "utf8" });
+  const files = namesRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const report = triageDiff({ files, diffText });
+  console.log(JSON.stringify(report, null, 2));
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) main();

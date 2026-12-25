@@ -264,7 +264,11 @@ export function installForTool(
   const UTILITY_SCRIPTS = [
     "check-bpmn.mjs",
     "check-repo-hygiene.mjs",
+    "diff-bpmn-summary.mjs",
+    "log-digest.mjs",
     "parse-test-results-xray.mjs",
+    "pr-triage.mjs",
+    "repo-snapshot.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",
     "run-log.mjs",
