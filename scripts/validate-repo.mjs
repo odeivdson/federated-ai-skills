@@ -583,6 +583,28 @@ export function main() {
     return 1;
   }
 
+  // Non-blocking prompt-size budget & unused optional placeholder warnings
+  const warnings = [];
+  for (const { path, kind } of findSkillAndAgentFiles(ROOT)) {
+    const raw = readFileSync(path, "utf8");
+    const lineCount = raw.split(/\r?\n/).length;
+    const budget = kind === "skill" ? 150 : 180;
+    const rel = relative(ROOT, path).replaceAll("\\", "/");
+    if (lineCount > budget) {
+      warnings.push(`${rel} has ${lineCount} lines (recommended budget <= ${budget}; consider extracting to references/).`);
+    }
+    const { fm, body } = parseFrontmatter(raw);
+    for (const opt of fm.context_contract?.optional ?? []) {
+      if (!body.includes(`{{${opt.key}}}`)) {
+        warnings.push(`${rel} declares optional placeholder '${opt.key}' not referenced in body.`);
+      }
+    }
+  }
+  if (warnings.length > 0) {
+    console.warn(`VALIDATION WARNINGS (${warnings.length}):`);
+    for (const w of warnings) console.warn(`  - ${w}`);
+  }
+
   console.log(`VALIDATION PASSED: ${Object.keys(discovered).length} artifacts verified (schema, placeholders, catalog, sanitization).`);
   return 0;
 }

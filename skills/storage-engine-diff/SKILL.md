@@ -15,8 +15,6 @@ context_contract:
       default: "AGENTS.md"
     - key: CTX_ADR_DIR
       default: "docs/adr/"
-    - key: CTX_DOMAIN_RULES
-      default: "Preserve correctness, durability, and cost efficiency"
 ---
 
 # Storage Engine & Workload Diff

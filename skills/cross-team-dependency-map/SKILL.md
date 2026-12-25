@@ -15,8 +15,6 @@ context_contract:
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
-    - key: CTX_DOMAIN_RULES
-      default: "Verify producer/consumer contracts and integration boundaries"
 ---
 
 # Cross-Team Dependency & Delivery Alignment

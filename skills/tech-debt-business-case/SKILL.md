@@ -13,8 +13,6 @@ context_contract:
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
-    - key: CTX_DOMAIN_RULES
-      default: "Ground risk assessments in observed code, incidents, or audit findings"
     - key: POL_OBSERVABILITY
       default: "Reference observed incident/error/latency signals if available"
 ---
