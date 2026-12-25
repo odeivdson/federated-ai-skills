@@ -74,6 +74,17 @@ describe("install-global", () => {
       const prTemplate = join(fakeHome, ".gemini", "config", "templates", "pull_request_template.md");
       assert.equal(existsSync(prTemplate), true);
       assert.match(readFileSync(prTemplate, "utf8"), /## Pull Request Summary/);
+      const skillRef = join(
+        fakeHome,
+        ".gemini",
+        "config",
+        "skills",
+        "camunda-bpmn-authority",
+        "references",
+        "xml-safe-editing-and-validation.md",
+      );
+      assert.equal(existsSync(skillRef), true);
+      assert.match(readFileSync(skillRef, "utf8"), /# XML-Safe Editing/);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });

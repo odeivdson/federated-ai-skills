@@ -180,6 +180,16 @@ export function installForTool(
         path: dest,
         content: renderSkillMarkdown(fm.name, description, resolved, meta),
       });
+      const refsDir = join(dirname(path), "references");
+      if (existsSync(refsDir)) {
+        for (const refFile of readdirSync(refsDir)) {
+          if (!refFile.endsWith(".md")) continue;
+          plannedWrites.push({
+            path: join(targetDir, "skills", fm.name, "references", refFile),
+            content: readFileSync(join(refsDir, refFile), "utf8"),
+          });
+        }
+      }
       continue;
     }
 

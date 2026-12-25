@@ -511,6 +511,26 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
     }
   }
 
+  // Check that every skills/<name>/references/*.md is referenced in its SKILL.md
+  const skillsRoot = resolve(root, "skills");
+  if (existsSync(skillsRoot)) {
+    for (const entry of readdirSync(skillsRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const refsDir = resolve(skillsRoot, entry.name, "references");
+      const skillMd = resolve(skillsRoot, entry.name, "SKILL.md");
+      if (!existsSync(refsDir) || !existsSync(skillMd)) continue;
+      const skillContent = readFileSync(skillMd, "utf8");
+      for (const refEntry of readdirSync(refsDir, { withFileTypes: true })) {
+        if (!refEntry.isFile() || !refEntry.name.endsWith(".md")) continue;
+        if (!skillContent.includes(`references/${refEntry.name}`)) {
+          errors.push(
+            `Orphan reference file 'skills/${entry.name}/references/${refEntry.name}' is not referenced in SKILL.md.`,
+          );
+        }
+      }
+    }
+  }
+
   return errors;
 }
 
