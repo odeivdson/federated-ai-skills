@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.2",
+  "catalogVersion": "1.5.3",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -29,7 +29,7 @@
     {
       "name": "legacy-impact-map",
       "path": "skills/legacy-impact-map/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "stable",
       "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code."
     },
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

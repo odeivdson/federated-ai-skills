@@ -1,6 +1,6 @@
 ---
 name: legacy-impact-map
-version: 1.0.0
+version: 1.1.0
 status: stable
 layer: public-core
 compatible_with:
@@ -48,3 +48,4 @@ Map dependencies, couplings, side effects, and regression risks before modifying
 3. **Produce Risk Matrix:**
    - Classify impacted components by blast radius (`HIGH` / `MEDIUM` / `LOW`).
    - Highlight missing test coverage and recommend safe incremental seams (e.g., Strangler Fig, feature flags, or additive contract changes) before editing code.
+   - For legacy stored procedures/packages (Sybase ASE, SQL Server/T-SQL, PostgreSQL/PL-pgSQL, Oracle/PL-SQL), DB-to-API migrations, or rich offline HTML *As-Is*/*To-Be* reports, run `node scripts/analyze-sql-proc.mjs <file.sql>` (or `~/.agents/scripts/analyze-sql-proc.mjs`) and load `references/stored-proc-and-html-report.md`.
