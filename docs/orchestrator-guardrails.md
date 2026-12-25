@@ -101,5 +101,5 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 - Generate a timestamp-versioned path via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (or `~/.agents/scripts/artifact-path.mjs`), which resolves to:
   - **Windows:** `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` (typically drive `C`)
   - **Linux/macOS:** `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>`
-- Note: `local-evidence-pack` continues using `~/Downloads/evidences/<JIRA-KEY>/local/` by default unless overridden.
+- `local-evidence-pack` uses the same base directory (`<base>/<repo>/evidences/<JIRA-KEY>/local/`), keeping all generated reports and Jira evidence centralized in one place.
 - Always print the exact saved file path at the end of the response so developers can reopen previous versions anytime.

@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.5",
+  "catalogVersion": "1.5.6",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -92,7 +92,7 @@
     {
       "name": "change-request-prep",
       "path": "skills/change-request-prep/SKILL.md",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "stable",
       "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira."
     },
@@ -309,9 +309,9 @@
     {
       "name": "local-evidence-pack",
       "path": "skills/local-evidence-pack/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
-      "summary": "Collects strictly local build/lint/test/coverage evidence into ~/Downloads/evidences/<JIRA-KEY>/local/ with Xray mapping and gated Jira card updates."
+      "summary": "Collects strictly local build/lint/test/coverage evidence into <SystemDrive>\\temp\\federated-ai-skills\\<repo>\\evidences\\<JIRA-KEY>\\local\\ (Linux/macOS: /tmp/...) with Xray mapping and gated Jira card updates."
     },
     {
       "name": "camunda-bpmn-authority",
@@ -346,7 +346,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.4.4",
+      "version": "1.4.5",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

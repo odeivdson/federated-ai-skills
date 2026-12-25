@@ -70,7 +70,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`immutable-data-compliance`](skills/immutable-data-compliance/SKILL.md) | Separates systems of record from derived data; checks deletion and reversibility on immutable logs | `stable` |
 | [`storage-engine-diff`](skills/storage-engine-diff/SKILL.md) | Compares OLTP/OLAP, B-Tree vs. LSM-Tree, compaction, and schema strategies from observed workloads | `stable` |
 | [`overload-resilience-check`](skills/overload-resilience-check/SKILL.md) | Audits `p50/p95/p99` tail amplification, backpressure, load shedding, and SPOFs | `stable` |
-| [`local-evidence-pack`](skills/local-evidence-pack/SKILL.md) | Collects local verification evidence into `~/Downloads/evidences/<JIRA-KEY>/local/` with Xray mapping and gated Jira updates | `stable` |
+| [`local-evidence-pack`](skills/local-evidence-pack/SKILL.md) | Collects local verification evidence into `<SystemDrive>\temp\federated-ai-skills\<repo>\evidences\<JIRA-KEY>\local\` (Linux/macOS: `/tmp/...`) with Xray mapping and gated Jira updates | `stable` |
 | [`camunda-bpmn-authority`](skills/camunda-bpmn-authority/SKILL.md) | Audits, hardens, refactors, and BPMNDI-aligns Camunda 7/8 BPMN, DMN, and Form workflows | `stable` |
 
 ### Agents (`agents/*.md`)

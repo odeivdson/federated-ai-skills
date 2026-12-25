@@ -16,7 +16,7 @@ node ~/.agents/federated-update.mjs --check-only
 2. **PR Review (Evidence-Only):**
    > Act as `engineering-orchestrator` and review `<PR URL or branch>`. Run `pr-reviewer` (and `security-auditor` if auth/contracts change) with blind context isolation, reporting each subagent's isolation mode and `file:line` evidence.
 3. **Local Evidence Pack + Jira/Xray:**
-   > Act as `engineering-orchestrator` using `local-evidence-pack` for `<JIRA-KEY or current branch>`. Save artifacts under `~/Downloads/evidences/<JIRA-KEY>/local/`, ask before creating missing Jira cards or missing/partial Xray tests (full-Story scope), and mark remote checks `UNVERIFIED (deferred: environment evidence)`.
+   > Act as `engineering-orchestrator` using `local-evidence-pack` for `<JIRA-KEY or current branch>`. Save artifacts under `<SystemDrive>\temp\federated-ai-skills\<repo>\evidences\<JIRA-KEY>\local\` (Linux/macOS: `/tmp/...`), ask before creating missing Jira cards or missing/partial Xray tests (full-Story scope), and mark remote checks `UNVERIFIED (deferred: environment evidence)`.
 4. **Camunda BPMN/DMN Audit:**
    > Act as `camunda-bpmn-authority` on `<file.bpmn>`. Confirm production engine version (C7 vs. C8/Zeebe), run `node scripts/check-bpmn.mjs <file.bpmn>`, audit scripts/DMN/transactions, and separate execution changes from `BPMNDI` visual diffs.
 5. **Proactive Service Health Audit:**
