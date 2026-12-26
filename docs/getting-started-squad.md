@@ -10,6 +10,8 @@ node scripts/doctor.mjs                       # verifies installed IDE hooks (id
 node ~/.agents/federated-update.mjs --check-only
 node ~/.agents/scripts/hook-guard.mjs --stats
 ```
+After installation, devs don't need to memorize CLI flags — just ask `engineering-orchestrator` in plain language (e.g., *"show my latest report"*, *"check my hooks and environment health"*, or *"show hook block stats"*).
+
 For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template`, or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
 ## 2. Five Daily Copy-Paste Prompts

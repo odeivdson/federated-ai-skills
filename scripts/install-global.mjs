@@ -5,6 +5,7 @@
  *
  * Supported tools:
  * - antigravity (~/.gemini/config)
+ * - gemini-cli  (~/.gemini)
  * - universal   (~/.agents)
  * - copilot     (~/.copilot)
  * - claude      (~/.claude)
@@ -215,11 +216,13 @@ function readJsonObject(filePath) {
 }
 
 function isManagedHookEntry(entry) {
-  if (typeof entry?.command === "string" && entry.command.includes("scripts/hook-guard.mjs")) {
+  const hasManagedCmd = (cmd) =>
+    typeof cmd === "string" && cmd.replaceAll("\\", "/").includes("scripts/hook-guard.mjs");
+  if (hasManagedCmd(entry?.command)) {
     return true;
   }
   const handlers = Array.isArray(entry?.hooks) ? entry.hooks : [];
-  return handlers.some((h) => typeof h?.command === "string" && h.command.includes("scripts/hook-guard.mjs"));
+  return handlers.some((h) => hasManagedCmd(h?.command));
 }
 
 function mergeNestedHooksFile(filePath, managedEventMap, { rootDefaults = {}, strictHooksRoot = false } = {}) {
@@ -380,13 +383,16 @@ export function installForTool(
     "analyze-sql-proc.mjs",
     "artifact-path.mjs",
     "check-bpmn.mjs",
+    "check-context.mjs",
     "check-repo-hygiene.mjs",
     "diff-bpmn-summary.mjs",
+    "doctor.mjs",
     "hook-guard.mjs",
     "log-digest.mjs",
     "parse-test-results-xray.mjs",
     "pr-triage.mjs",
     "repo-snapshot.mjs",
+    "validate-repo.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",
     "run-log.mjs",
@@ -803,7 +809,7 @@ function main() {
       const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
       console.log(`${modeLabel} bundled MCP servers into ${mcpRes.targetDir}${mcpRes.configPath ? ` (config: ${mcpRes.configPath})` : ""}.`);
       if (!dryRun) {
-        console.log(`Next: configure credentials in ${join(mcpRes.targetDir, ".env")} (see .env.example if present) and run: node ${join(mcpRes.targetDir, "scripts", "doctor.mjs")}`);
+        console.log(`Next: configure credentials in ${join(mcpRes.targetDir, ".env")} (see .env.example if present) and run: node ${join(homeDir, ".agents", "scripts", "doctor.mjs")}`);
         if (printMcp && mcpRes.configPath && existsSync(mcpRes.configPath)) {
           console.log(readFileSync(mcpRes.configPath, "utf8"));
         }

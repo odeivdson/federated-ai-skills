@@ -90,9 +90,12 @@ describe("install-global", () => {
       assert.equal(existsSync(skillRef), true);
       assert.match(readFileSync(skillRef, "utf8"), /# XML-Safe Editing/);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-bpmn.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-context.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-repo-hygiene.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "doctor.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "hook-guard.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "parse-test-results-xray.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "validate-repo.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
 
       const hooksPath = join(fakeHome, ".gemini", "config", "hooks.json");
@@ -170,7 +173,10 @@ describe("install-global", () => {
           {
             model: "sonnet",
             hooks: {
-              PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo user-hook" }] }],
+              PreToolUse: [
+                { matcher: "Bash", hooks: [{ type: "command", command: "echo user-hook" }] },
+                { matcher: "Bash", hooks: [{ type: "command", command: 'node ".claude\\scripts\\hook-guard.mjs" --dialect claude' }] },
+              ],
             },
           },
           null,
