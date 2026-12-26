@@ -2,29 +2,24 @@
 /**
  * Deterministic lifecycle hook handler for federated-ai-skills (Node.js stdlib only).
  *
- * Compatible with Antigravity hooks.json (stdin JSON -> stdout protojson):
- *   - PreToolUse (write_to_file|write_file):
- *       Blocks saving generated audit/review/analysis reports inside IDE-internal
- *       artifact directories (e.g., Antigravity brain/) or inside a target Git
- *       repository working tree, returning the exact timestamped path from
- *       artifact-path.mjs.
- *   - PostToolUse (write_to_file|write_file|replace_file_content|edit_file):
- *       Runs verify-evidence.mjs on saved reports under the configured temp dir
- *       and check-bpmn.mjs on edited .bpmn files, surfacing errors immediately.
- *   - Stop:
- *       Re-checks the last saved report in this conversation via verify-evidence.mjs
- *       and requests continuation (once, guarded by continuationActive) if evidence
- *       verification still fails.
- *   - SessionStart:
- *       Injects a concise auto-resume reminder if .ai/pipeline-state.md or
- *       .ai/active-story.md exists in the workspace (zero output otherwise).
+ * Supported IDE hook protocols:
+ *   - Antigravity (~/.gemini/config/hooks.json): camelCase protojson
+ *   - Claude Code (~/.claude/settings.json):     snake_case JSON (permissionDecision allow/ask/deny)
+ *   - Codex       (~/.codex/hooks.json):         snake_case JSON (--dialect codex; maps HITL ask -> deny)
+ *   - Cursor      (~/.cursor/hooks.json):        version 1 hooks (beforeShellExecution, afterFileEdit, stop)
+ *
+ * Usage:
+ *   node scripts/hook-guard.mjs [--only report|safety|all] [--dialect auto|antigravity|claude|codex|cursor]
+ *   node scripts/hook-guard.mjs --stats [--json] [--dir <base>]
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveArtifactPath } from "./artifact-path.mjs";
 import { analyzeBpmnXml } from "./check-bpmn.mjs";
+import { scanBuffer } from "./check-repo-hygiene.mjs";
 import { verifyReport } from "./verify-evidence.mjs";
 
 const REPORT_FILENAME_RE =
@@ -50,6 +45,47 @@ const ALLOWED_REPO_SUBDIRS = [
   "docs/",
   ".ai/",
   ".github/",
+];
+
+const HYGIENE_SELF_FILES_RE = /(?:^|\/)(?:check-repo-hygiene|validate-repo|hook-guard)(?:\.test)?\.mjs$/i;
+const HYGIENE_CODE_EXTS = new Set([".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
+const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
+
+const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "preToolUse", "postToolUse", "stop"]);
+
+const HIGH_RISK_FILE_RULES = [
+  {
+    domain: "Shared Contract / Schema",
+    match: (rel) =>
+      /(?:^|\/)contracts\//i.test(rel) ||
+      /\.(?:proto|avsc)$/i.test(rel) ||
+      /(?:^|\/)(?:openapi|swagger|asyncapi)[^/]*\.(?:ya?ml|json)$/i.test(rel),
+  },
+  {
+    domain: "Database DDL / Migration",
+    match: (rel) =>
+      /(?:^|\/)migrations\//i.test(rel) ||
+      /(?:migration|alter|ddl)[^/]*\.sql$/i.test(rel) ||
+      /\.(?:up|down)\.sql$/i.test(rel),
+  },
+  {
+    domain: "Camunda BPMN / DMN Workflow",
+    match: (rel) => /\.(?:bpmn|dmn)$/i.test(rel),
+  },
+  {
+    domain: "Production IaC / Infrastructure",
+    match: (rel) =>
+      /(?:^|\/)values[.-]prod(?:uction)?\.ya?ml$/i.test(rel) ||
+      /\.tf$/i.test(rel),
+  },
+];
+
+const DESTRUCTIVE_COMMAND_RULES = [
+  { label: "force git push", re: /\bgit\s+push\b[^\n]*(?:--force(?:-with-lease)?|\s-f(?:\s|$))/i },
+  { label: "destructive git reset/clean", re: /\bgit\s+(?:reset\s+--hard|clean\s+-[a-z]*f[a-z]*d|clean\s+-[a-z]*d[a-z]*f)/i },
+  { label: "destructive SQL DDL", re: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i },
+  { label: "cluster/IaC mutation or destroy", re: /\b(?:kubectl\s+(?:delete|apply)|helm\s+(?:uninstall|delete|upgrade)|terraform\s+(?:destroy|apply))\b/i },
+  { label: "recursive root/home delete", re: /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))|\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))/i },
 ];
 
 function normalizePath(p) {
@@ -84,10 +120,79 @@ function isIdeInternalPath(targetPath, artifactDirectoryPath) {
   );
 }
 
-function getToolArgs(payload) {
-  return payload?.toolCall?.args && typeof payload.toolCall.args === "object"
-    ? payload.toolCall.args
-    : {};
+export function detectHookDialect(payload, forcedDialect = "auto") {
+  if (forcedDialect && forcedDialect !== "auto") return forcedDialect;
+  if (!payload || typeof payload !== "object") return "antigravity";
+  if (typeof payload.hook_event_name === "string") {
+    if (CURSOR_EVENTS.has(payload.hook_event_name) || Array.isArray(payload.workspace_roots)) {
+      return "cursor";
+    }
+    if (!payload.hookEventName) return "claude";
+  }
+  return "antigravity";
+}
+
+function normalizeEventName(rawEvent) {
+  switch (rawEvent) {
+    case "beforeShellExecution":
+    case "preToolUse":
+      return "PreToolUse";
+    case "afterFileEdit":
+    case "postToolUse":
+      return "PostToolUse";
+    case "stop":
+      return "Stop";
+    default:
+      return rawEvent;
+  }
+}
+
+function normalizeInput(payload, forcedDialect = "auto") {
+  const dialect = detectHookDialect(payload, forcedDialect);
+  const rawEvent = String(payload?.hookEventName ?? payload?.hook_event_name ?? "");
+  const event = normalizeEventName(rawEvent);
+  const toolName =
+    rawEvent === "beforeShellExecution"
+      ? "Bash"
+      : rawEvent === "afterFileEdit"
+        ? "Edit"
+        : String(payload?.toolCall?.name ?? payload?.tool_name ?? "");
+  const args =
+    payload?.toolCall?.args && typeof payload.toolCall.args === "object"
+      ? payload.toolCall.args
+      : payload?.tool_input && typeof payload.tool_input === "object"
+        ? payload.tool_input
+        : {
+            ...(typeof payload?.command === "string" ? { command: payload.command } : {}),
+            ...(typeof payload?.file_path === "string" ? { file_path: payload.file_path } : {}),
+          };
+  const conversationId = String(payload?.conversationId ?? payload?.conversation_id ?? payload?.session_id ?? "default");
+  const continuationActive = Boolean(payload?.continuationActive ?? payload?.stop_hook_active ?? false);
+  const terminationReason = String(payload?.terminationReason ?? "");
+  const artifactDirectoryPath =
+    typeof payload?.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : "";
+  const cwd =
+    typeof payload?.cwd === "string" && payload.cwd.trim()
+      ? resolve(payload.cwd.trim())
+      : Array.isArray(payload?.workspacePaths) && payload.workspacePaths.length > 0
+        ? resolve(String(payload.workspacePaths[0]))
+        : Array.isArray(payload?.workspace_roots) && payload.workspace_roots.length > 0
+          ? resolve(String(payload.workspace_roots[0]))
+          : process.cwd();
+
+  return {
+    dialect,
+    rawEvent,
+    event,
+    toolName,
+    args,
+    conversationId,
+    continuationActive,
+    terminationReason,
+    artifactDirectoryPath,
+    workspaceRoot: cwd,
+    error: payload?.error ?? null,
+  };
 }
 
 function getTargetFile(args) {
@@ -102,18 +207,24 @@ function getTargetFile(args) {
 }
 
 function getWrittenContent(args) {
-  const raw = args.CodeContent ?? args.codeContent ?? args.content ?? "";
+  const raw =
+    args.CodeContent ??
+    args.codeContent ??
+    args.ReplacementContent ??
+    args.replacementContent ??
+    args.content ??
+    args.new_string ??
+    "";
   return typeof raw === "string" ? raw : "";
 }
 
-function getWorkspaceRoot(payload) {
-  if (typeof payload?.cwd === "string" && payload.cwd.trim()) {
-    return resolve(payload.cwd.trim());
-  }
-  if (Array.isArray(payload?.workspacePaths) && payload.workspacePaths.length > 0) {
-    return resolve(String(payload.workspacePaths[0]));
-  }
-  return process.cwd();
+function getShellCommand(args) {
+  const raw = args.CommandLine ?? args.commandLine ?? args.command ?? "";
+  return typeof raw === "string" ? raw : "";
+}
+
+function isCommandTool(toolName) {
+  return /^(?:run_command|bash|shell)$/i.test(toolName);
 }
 
 function inferRepoName(workspaceRoot) {
@@ -158,12 +269,11 @@ function isInsideScratch(targetPath, artifactDirectoryPath) {
   return isPathInside(join(artifactDirectoryPath, "scratch"), targetPath);
 }
 
-function getStateFilePath(payload) {
-  const artifactDir = payload?.artifactDirectoryPath;
-  if (typeof artifactDir === "string" && artifactDir.trim()) {
-    return join(resolve(artifactDir.trim()), "scratch", ".federated-hook-state.json");
+function getStateFilePath(input) {
+  if (input.artifactDirectoryPath) {
+    return join(resolve(input.artifactDirectoryPath), "scratch", ".federated-hook-state.json");
   }
-  return null;
+  return join(tmpdir(), "federated-ai-skills-hooks", ".federated-hook-state.json");
 }
 
 function readHookState(statePath) {
@@ -186,186 +296,457 @@ function writeHookState(statePath, state) {
   }
 }
 
-export function handlePreToolUse(payload, { now = new Date(), baseDir = getDefaultArtifactsBaseDir() } = {}) {
-  const args = getToolArgs(payload);
-  const rawTarget = getTargetFile(args);
-  if (!rawTarget) return { decision: "allow" };
-
-  const workspaceRoot = getWorkspaceRoot(payload);
-  const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(workspaceRoot, rawTarget);
-  const artifactDir = typeof payload?.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : "";
-
-  if (isInsideScratch(targetPath, artifactDir)) {
-    return { decision: "allow" };
-  }
-
-  // Already writing inside the configured federated-ai-skills temp base directory.
-  if (isPathInside(baseDir, targetPath)) {
-    return { decision: "allow" };
-  }
-
-  const content = getWrittenContent(args);
-  if (!isLikelyGeneratedReport(targetPath, content)) {
-    return { decision: "allow" };
-  }
-
-  const suggestedPath = resolveArtifactPath(basename(targetPath), {
-    repo: inferRepoName(workspaceRoot),
-    baseDir,
-    now,
-  });
-
-  if (isIdeInternalPath(targetPath, artifactDir)) {
-    return {
-      decision: "deny",
-      reason: [
-        "BLOCKED by federated-report-guard: Do not save audit, review, or analysis reports inside the IDE's internal artifact/brain directory.",
-        `Write the report as a regular file (WITHOUT ArtifactMetadata) to the configured temp directory: ${suggestedPath}`,
-        "You can also generate a fresh path via: node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir",
-      ].join(" "),
-    };
-  }
-
-  if (isPathInside(workspaceRoot, targetPath) && !isAllowedRepoFile(targetPath, workspaceRoot)) {
-    return {
-      decision: "deny",
-      reason: [
-        "BLOCKED by federated-report-guard: Do not save ephemeral generated audit/review reports inside the target Git repository working tree.",
-        `Write the report as a regular file (WITHOUT ArtifactMetadata) to the configured temp directory: ${suggestedPath}`,
-        "You can also generate a fresh path via: node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir",
-      ].join(" "),
-    };
-  }
-
-  return { decision: "allow" };
+export function getDefaultTelemetryPath(baseDir = getDefaultArtifactsBaseDir()) {
+  return join(baseDir, "_hook-events.jsonl");
 }
 
-export function handlePostToolUse(payload, { baseDir = getDefaultArtifactsBaseDir() } = {}) {
-  if (payload?.error) return {};
-
-  const args = getToolArgs(payload);
-  const rawTarget = getTargetFile(args);
-  if (!rawTarget) return {};
-
-  const workspaceRoot = getWorkspaceRoot(payload);
-  const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(workspaceRoot, rawTarget);
-  if (!existsSync(targetPath)) return {};
-
-  // 1. BPMN structural check whenever a .bpmn file is written/edited.
-  if (targetPath.toLowerCase().endsWith(".bpmn")) {
-    const xml = readFileSync(targetPath, "utf8");
-    const result = analyzeBpmnXml(xml, targetPath);
-    if (result.errors.length > 0) {
-      const listed = result.errors.slice(0, 5).map((e) => `- ${e}`).join("\n");
-      return {
-        overwriteResult: `Updated ${targetPath}.\n\n[federated-bpmn-guard] BPMN structural check FAILED (${result.errors.length} error(s)):\n${listed}\nFix these BPMN XML errors before finishing.`,
-      };
-    }
-    return {};
-  }
-
-  // 2. Evidence verification on critical Markdown audit/review reports saved under the configured temp base directory.
-  if (targetPath.toLowerCase().endsWith(".md") && isPathInside(baseDir, targetPath)) {
-    const content = readFileSync(targetPath, "utf8");
-    if (!isCriticalEvidenceReport(targetPath, content)) {
-      return {};
-    }
-
-    const verification = verifyReport(content, workspaceRoot);
-    const statePath = getStateFilePath(payload);
-    const convId = String(payload?.conversationId ?? "default");
-    const state = readHookState(statePath);
-    state[convId] = {
-      lastReportPath: targetPath,
-      workspaceRoot,
-      errorCount: verification.errors.length,
-      updatedAt: new Date().toISOString(),
+function recordHookEvent(
+  { dialect, event, guard, decision, repo },
+  { telemetryPath = getDefaultTelemetryPath(), disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0" } = {},
+) {
+  if (disableTelemetry || !telemetryPath) return;
+  try {
+    mkdirSync(dirname(telemetryPath), { recursive: true });
+    const entry = {
+      ts: new Date().toISOString(),
+      dialect,
+      event,
+      guard,
+      decision,
+      repo: String(repo || "unknown").slice(0, 64),
     };
-    writeHookState(statePath, state);
-
-    if (verification.errors.length > 0) {
-      const listed = verification.errors.slice(0, 6).map((e) => `- ${e}`).join("\n");
-      return {
-        overwriteResult: `Saved report to ${targetPath}.\n\n[federated-evidence-gate] Evidence verification FAILED (${verification.errors.length} error(s), ${verification.checkedCitations} citation(s) checked):\n${listed}\nFix these issues in ${targetPath} before finishing.`,
-      };
-    }
+    appendFileSync(telemetryPath, `${JSON.stringify(entry)}\n`, "utf8");
+  } catch {
+    // Never break a hook call on telemetry I/O errors.
   }
-
-  return {};
 }
 
-export function handleStop(payload) {
-  // Never loop: only block stop once per turn and only on normal completion.
-  if (payload?.continuationActive === true) return {};
-  if (payload?.terminationReason && payload.terminationReason !== "NO_TOOL_CALL") return {};
+export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
+  if (!telemetryPath || !existsSync(telemetryPath)) {
+    return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {} };
+  }
+  const lines = readFileSync(telemetryPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
+  const byGuard = {};
+  const byDecision = {};
+  const byRepo = {};
+  let totalInterventions = 0;
 
-  const statePath = getStateFilePath(payload);
-  const convId = String(payload?.conversationId ?? "default");
-  const state = readHookState(statePath);
-  const entry = state[convId];
-
-  if (!entry?.lastReportPath || !existsSync(entry.lastReportPath)) {
-    return {};
+  for (const line of lines) {
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row?.guard) continue;
+    totalInterventions++;
+    byGuard[row.guard] = (byGuard[row.guard] ?? 0) + 1;
+    if (row.decision) byDecision[row.decision] = (byDecision[row.decision] ?? 0) + 1;
+    if (row.repo) byRepo[row.repo] = (byRepo[row.repo] ?? 0) + 1;
   }
 
-  const rootDir = entry.workspaceRoot || getWorkspaceRoot(payload);
-  const content = readFileSync(entry.lastReportPath, "utf8");
-  const verification = verifyReport(content, rootDir);
+  return { totalInterventions, byGuard, byDecision, byRepo };
+}
 
-  if (verification.errors.length > 0) {
-    const sample = verification.errors.slice(0, 4).join(" | ");
+function formatPreToolResult(dialect, { decision, reason }) {
+  if (dialect === "cursor") {
+    const permission = decision === "force_ask" ? "ask" : decision;
+    if (permission === "allow") return { permission: "allow" };
+    return { permission, user_message: reason, agent_message: reason };
+  }
+  if (dialect === "codex") {
+    if (decision === "allow") return {};
+    // Codex PreToolUse rejects permissionDecision "ask"; map HITL ask safely to "deny".
     return {
-      decision: "continue",
-      reason: `[federated-evidence-gate] Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: reason,
+      },
     };
   }
-
-  delete state[convId];
-  writeHookState(statePath, state);
-  return {};
+  if (dialect === "claude") {
+    if (decision === "allow") return {};
+    const mapped = decision === "force_ask" ? "ask" : decision;
+    return {
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: mapped,
+        permissionDecisionReason: reason,
+      },
+    };
+  }
+  return reason ? { decision, reason } : { decision };
 }
 
-export function handleSessionStart(payload) {
-  const workspaceRoot = getWorkspaceRoot(payload);
-  const notices = [];
-
-  const pipelineState = join(workspaceRoot, ".ai", "pipeline-state.md");
-  if (existsSync(pipelineState)) {
-    notices.push("Detected `.ai/pipeline-state.md` — read it to auto-resume the interrupted pipeline.");
+function formatPostToolWarning(dialect, message) {
+  if (dialect === "claude" || dialect === "codex") {
+    return { decision: "block", reason: message };
   }
-
-  const activeStory = join(workspaceRoot, ".ai", "active-story.md");
-  if (existsSync(activeStory)) {
-    notices.push("Detected `.ai/active-story.md` — reuse its Jira/Xray context before re-querying MCP.");
+  if (dialect === "cursor") {
+    return { agent_message: message };
   }
+  return { overwriteResult: message };
+}
 
-  if (notices.length === 0) return {};
+function formatStopContinue(dialect, reason) {
+  if (dialect === "claude" || dialect === "codex") {
+    return { decision: "block", reason };
+  }
+  if (dialect === "cursor") {
+    return { followup_message: reason };
+  }
+  return { decision: "continue", reason };
+}
 
+function formatSessionNotice(dialect, message) {
+  if (dialect === "claude" || dialect === "codex") {
+    return {
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: message,
+      },
+    };
+  }
+  if (dialect === "cursor") {
+    return { additional_context: message };
+  }
   return {
     injectSteps: [
       {
         systemMessage: {
-          systemMessage: `[federated-ai-skills] ${notices.join(" ")}`,
+          systemMessage: message,
         },
       },
     ],
   };
 }
 
+function checkCommandSafety(command) {
+  if (!command) return null;
+  for (const rule of DESTRUCTIVE_COMMAND_RULES) {
+    if (rule.re.test(command)) {
+      return {
+        guard: "hitl-command",
+        decision: "force_ask",
+        reason: `[federated-safety-guard] High-risk command detected (${rule.label}). Explicit human confirmation is required before running: ${command.slice(0, 160)}`,
+      };
+    }
+  }
+  return null;
+}
+
+function checkFileSafety(targetPath, content, workspaceRoot) {
+  const relPath = isPathInside(workspaceRoot, targetPath)
+    ? relative(resolve(workspaceRoot), resolve(targetPath)).replaceAll("\\", "/")
+    : basename(targetPath);
+
+  if (content && !HYGIENE_SELF_FILES_RE.test(relPath)) {
+    const findings = scanBuffer(Buffer.from(content, "utf8"), relPath);
+    const secret = findings.find((f) => f.category === "secret");
+    if (secret) {
+      return {
+        guard: "secret-blocker",
+        decision: "deny",
+        reason: `BLOCKED by federated-safety-guard: ${secret.message} in ${relPath}:${secret.line}. Never write hardcoded credentials or private keys; use environment variables or secret stores.`,
+      };
+    }
+    const theater = findings.find((f) => f.category === "theater-test");
+    if (theater) {
+      return {
+        guard: "theater-test-blocker",
+        decision: "deny",
+        reason: `BLOCKED by federated-safety-guard: ${theater.message} in ${relPath}:${theater.line}. Replace tautological theater tests with real behavioral/edge-case assertions.`,
+      };
+    }
+  }
+
+  if (isPathInside(workspaceRoot, targetPath) && !TEST_OR_EXAMPLE_PATH_RE.test(relPath)) {
+    for (const rule of HIGH_RISK_FILE_RULES) {
+      if (rule.match(relPath)) {
+        return {
+          guard: "hitl-file",
+          decision: "force_ask",
+          reason: `[federated-safety-guard] High-risk domain edit (${rule.domain}): ${relPath}. Confirm scope, backward compatibility, and rollback plan before modifying.`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function handlePreToolUse(
+  payload,
+  {
+    now = new Date(),
+    baseDir = getDefaultArtifactsBaseDir(),
+    only = "all",
+    dialect: forcedDialect = "auto",
+    telemetryPath = getDefaultTelemetryPath(baseDir),
+    disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+  } = {},
+) {
+  const input = normalizeInput(payload, forcedDialect);
+  const runReport = only === "all" || only === "report";
+  const runSafety = only === "all" || only === "safety";
+  const repo = inferRepoName(input.workspaceRoot);
+
+  if (runSafety && isCommandTool(input.toolName)) {
+    const cmdVerdict = checkCommandSafety(getShellCommand(input.args));
+    if (cmdVerdict) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PreToolUse", guard: cmdVerdict.guard, decision: cmdVerdict.decision, repo },
+        { telemetryPath, disableTelemetry },
+      );
+      return formatPreToolResult(input.dialect, cmdVerdict);
+    }
+    return formatPreToolResult(input.dialect, { decision: "allow" });
+  }
+
+  const rawTarget = getTargetFile(input.args);
+  if (!rawTarget) return formatPreToolResult(input.dialect, { decision: "allow" });
+
+  const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(input.workspaceRoot, rawTarget);
+  const content = getWrittenContent(input.args);
+
+  if (runReport && !isInsideScratch(targetPath, input.artifactDirectoryPath) && !isPathInside(baseDir, targetPath)) {
+    if (isLikelyGeneratedReport(targetPath, content)) {
+      const suggestedPath = resolveArtifactPath(basename(targetPath), { repo, baseDir, now });
+
+      if (isIdeInternalPath(targetPath, input.artifactDirectoryPath)) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PreToolUse", guard: "report-destination-ide", decision: "deny", repo },
+          { telemetryPath, disableTelemetry },
+        );
+        return formatPreToolResult(input.dialect, {
+          decision: "deny",
+          reason: [
+            "BLOCKED by federated-report-guard: Do not save audit, review, or analysis reports inside the IDE's internal artifact/brain directory.",
+            `Write the report as a regular file (WITHOUT ArtifactMetadata) to the configured temp directory: ${suggestedPath}`,
+            "You can also generate a fresh path via: node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir",
+          ].join(" "),
+        });
+      }
+
+      if (isPathInside(input.workspaceRoot, targetPath) && !isAllowedRepoFile(targetPath, input.workspaceRoot)) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PreToolUse", guard: "report-destination-repo", decision: "deny", repo },
+          { telemetryPath, disableTelemetry },
+        );
+        return formatPreToolResult(input.dialect, {
+          decision: "deny",
+          reason: [
+            "BLOCKED by federated-report-guard: Do not save ephemeral generated audit/review reports inside the target Git repository working tree.",
+            `Write the report as a regular file (WITHOUT ArtifactMetadata) to the configured temp directory: ${suggestedPath}`,
+            "You can also generate a fresh path via: node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir",
+          ].join(" "),
+        });
+      }
+    }
+  }
+
+  if (runSafety && !isInsideScratch(targetPath, input.artifactDirectoryPath)) {
+    const safetyVerdict = checkFileSafety(targetPath, content, input.workspaceRoot);
+    if (safetyVerdict) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PreToolUse", guard: safetyVerdict.guard, decision: safetyVerdict.decision, repo },
+        { telemetryPath, disableTelemetry },
+      );
+      return formatPreToolResult(input.dialect, safetyVerdict);
+    }
+  }
+
+  return formatPreToolResult(input.dialect, { decision: "allow" });
+}
+
+export function handlePostToolUse(
+  payload,
+  {
+    baseDir = getDefaultArtifactsBaseDir(),
+    dialect: forcedDialect = "auto",
+    telemetryPath = getDefaultTelemetryPath(baseDir),
+    disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+  } = {},
+) {
+  const input = normalizeInput(payload, forcedDialect);
+  if (input.error) return {};
+
+  const rawTarget = getTargetFile(input.args);
+  if (!rawTarget) return {};
+
+  const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(input.workspaceRoot, rawTarget);
+  if (!existsSync(targetPath)) return {};
+
+  const repo = inferRepoName(input.workspaceRoot);
+
+  if (targetPath.toLowerCase().endsWith(".bpmn")) {
+    const xml = readFileSync(targetPath, "utf8");
+    const result = analyzeBpmnXml(xml, targetPath);
+    if (result.errors.length > 0) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PostToolUse", guard: "bpmn-check", decision: "warn", repo },
+        { telemetryPath, disableTelemetry },
+      );
+      const listed = result.errors.slice(0, 5).map((e) => `- ${e}`).join("\n");
+      return formatPostToolWarning(
+        input.dialect,
+        `Updated ${targetPath}.\n\n[federated-bpmn-guard] BPMN structural check FAILED (${result.errors.length} error(s)):\n${listed}\nFix these BPMN XML errors before finishing.`,
+      );
+    }
+    return {};
+  }
+
+  if (targetPath.toLowerCase().endsWith(".md") && isPathInside(baseDir, targetPath)) {
+    const content = readFileSync(targetPath, "utf8");
+    if (!isCriticalEvidenceReport(targetPath, content)) {
+      return {};
+    }
+
+    const verification = verifyReport(content, input.workspaceRoot);
+    const statePath = getStateFilePath(input);
+    const state = readHookState(statePath);
+    state[input.conversationId] = {
+      lastReportPath: targetPath,
+      workspaceRoot: input.workspaceRoot,
+      errorCount: verification.errors.length,
+      updatedAt: new Date().toISOString(),
+    };
+    writeHookState(statePath, state);
+
+    if (verification.errors.length > 0) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PostToolUse", guard: "evidence-gate", decision: "warn", repo },
+        { telemetryPath, disableTelemetry },
+      );
+      const listed = verification.errors.slice(0, 6).map((e) => `- ${e}`).join("\n");
+      return formatPostToolWarning(
+        input.dialect,
+        `Saved report to ${targetPath}.\n\n[federated-evidence-gate] Evidence verification FAILED (${verification.errors.length} error(s), ${verification.checkedCitations} citation(s) checked):\n${listed}\nFix these issues in ${targetPath} before finishing.`,
+      );
+    }
+    return {};
+  }
+
+  if (isPathInside(input.workspaceRoot, targetPath) && HYGIENE_CODE_EXTS.has(extname(targetPath).toLowerCase())) {
+    const relPath = relative(resolve(input.workspaceRoot), resolve(targetPath)).replaceAll("\\", "/");
+    if (!HYGIENE_SELF_FILES_RE.test(relPath)) {
+      const findings = scanBuffer(readFileSync(targetPath), relPath);
+      if (findings.length > 0) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PostToolUse", guard: "hygiene-check", decision: "warn", repo },
+          { telemetryPath, disableTelemetry },
+        );
+        const listed = findings
+          .slice(0, 5)
+          .map((f) => `- [${f.severity}/${f.category}] ${f.file}:${f.line} — ${f.message}`)
+          .join("\n");
+        return formatPostToolWarning(
+          input.dialect,
+          `Updated ${relPath}.\n\n[federated-hygiene-guard] Detected ${findings.length} hygiene finding(s):\n${listed}\nAddress these findings before finishing.`,
+        );
+      }
+    }
+  }
+
+  return {};
+}
+
+export function handleStop(
+  payload,
+  {
+    baseDir = getDefaultArtifactsBaseDir(),
+    dialect: forcedDialect = "auto",
+    telemetryPath = getDefaultTelemetryPath(baseDir),
+    disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+  } = {},
+) {
+  const input = normalizeInput(payload, forcedDialect);
+  if (input.continuationActive) return {};
+  if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
+
+  const statePath = getStateFilePath(input);
+  const state = readHookState(statePath);
+  const entry = state[input.conversationId];
+
+  if (!entry?.lastReportPath || !existsSync(entry.lastReportPath)) {
+    return {};
+  }
+
+  const rootDir = entry.workspaceRoot || input.workspaceRoot;
+  const content = readFileSync(entry.lastReportPath, "utf8");
+  const verification = verifyReport(content, rootDir);
+
+  if (verification.errors.length > 0) {
+    recordHookEvent(
+      {
+        dialect: input.dialect,
+        event: "Stop",
+        guard: "evidence-gate-stop",
+        decision: "continue",
+        repo: inferRepoName(rootDir),
+      },
+      { telemetryPath, disableTelemetry },
+    );
+    const sample = verification.errors.slice(0, 4).join(" | ");
+    return formatStopContinue(
+      input.dialect,
+      `[federated-evidence-gate] Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
+    );
+  }
+
+  delete state[input.conversationId];
+  writeHookState(statePath, state);
+  return {};
+}
+
+export function handleSessionStart(payload, { dialect: forcedDialect = "auto" } = {}) {
+  const input = normalizeInput(payload, forcedDialect);
+  const notices = [];
+
+  const pipelineState = join(input.workspaceRoot, ".ai", "pipeline-state.md");
+  if (existsSync(pipelineState)) {
+    notices.push("Detected `.ai/pipeline-state.md` — read it to auto-resume the interrupted pipeline.");
+  }
+
+  const activeStory = join(input.workspaceRoot, ".ai", "active-story.md");
+  if (existsSync(activeStory)) {
+    notices.push("Detected `.ai/active-story.md` — reuse its Jira/Xray context before re-querying MCP.");
+  }
+
+  if (notices.length === 0) return {};
+  return formatSessionNotice(input.dialect, `[federated-ai-skills] ${notices.join(" ")}`);
+}
+
 export function handleHookPayload(payload, options = {}) {
-  const event = String(payload?.hookEventName ?? "");
+  const rawEvent = String(payload?.hookEventName ?? payload?.hook_event_name ?? "");
+  const event = normalizeEventName(rawEvent);
   switch (event) {
     case "PreToolUse":
       return handlePreToolUse(payload, options);
     case "PostToolUse":
       return handlePostToolUse(payload, options);
     case "Stop":
-      return handleStop(payload);
+      return handleStop(payload, options);
     case "SessionStart":
-      return handleSessionStart(payload);
+      return handleSessionStart(payload, options);
     default:
       return {};
   }
+}
+
+function parseCliOptions(argv = process.argv.slice(2)) {
+  const getArg = (flag) => {
+    const idx = argv.indexOf(flag);
+    return idx !== -1 && argv[idx + 1] ? argv[idx + 1] : undefined;
+  };
+  return {
+    only: getArg("--only") ?? "all",
+    dialect: getArg("--dialect") ?? "auto",
+    stats: argv.includes("--stats"),
+    json: argv.includes("--json"),
+    dir: getArg("--dir"),
+  };
 }
 
 async function readStdinText() {
@@ -377,6 +758,21 @@ async function readStdinText() {
 }
 
 async function main() {
+  const options = parseCliOptions();
+  if (options.stats) {
+    const baseDir = options.dir ? resolve(options.dir) : getDefaultArtifactsBaseDir();
+    const summary = summarizeHookEvents(getDefaultTelemetryPath(baseDir));
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+      return;
+    }
+    process.stdout.write(`=== Federated Hook Guard Summary (${summary.totalInterventions} intervention(s)) ===\n`);
+    for (const [guard, count] of Object.entries(summary.byGuard).sort((a, b) => b[1] - a[1])) {
+      process.stdout.write(`- ${guard}: ${count}\n`);
+    }
+    return;
+  }
+
   try {
     const raw = (await readStdinText()).trim();
     if (!raw) {
@@ -384,10 +780,9 @@ async function main() {
       return;
     }
     const payload = JSON.parse(raw);
-    const result = handleHookPayload(payload);
+    const result = handleHookPayload(payload, { only: options.only, dialect: options.dialect });
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch {
-    // Fail open cleanly with valid empty JSON so a malformed payload never crashes the hook runner.
     process.stdout.write("{}\n");
   }
 }

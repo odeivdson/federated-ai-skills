@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**45 skills · 4 agents · 8 MCP servers · 22 scripts · 18 templates · 26 golden evals · 75 automated tests**
+**45 skills · 4 agents · 8 MCP servers · 22 scripts · 18 templates · 26 golden evals · 82 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -144,9 +144,9 @@ node ~/.agents/federated-update.mjs --apply --build-mcps
    ```bash
    node scripts/check-context.mjs --context .ai/context.yaml
    ```
-2. Export resolved instructions (and optional `.mcp.json`) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
+2. Export resolved instructions (plus optional `.mcp.json` and repo-scoped hooks) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
    ```bash
-   node scripts/export-ide.mjs --target copilot --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --strict
+   node scripts/export-ide.mjs --target antigravity --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --include-hooks --strict
    ```
 
 Standardized Jira, Xray, PR, Code Review, baseline hygiene (`.editorconfig`/`.gitattributes`), and offline **interactive HTML (BLUF & STAR)** templates are available in [`templates/`](templates/README.md).
@@ -167,7 +167,7 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Native lifecycle hook handler (`hooks.json`, auto-merged into `~/.gemini/config/hooks.json` for Antigravity): blocks reports in IDE/repo dirs (`PreToolUse`), runs `verify-evidence.mjs` & `check-bpmn.mjs` (`PostToolUse`/`Stop`), and auto-resumes `.ai/pipeline-state.md` (`SessionStart`) |
+| `hook-guard.mjs` | Native lifecycle hook handler (auto-merged for Antigravity `~/.gemini/config/hooks.json`, Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`, and Cursor `~/.cursor/hooks.json`; also exportable per-repo via `export-ide.mjs --include-hooks`): blocks reports in IDE/repo dirs, hardcoded secrets, and theater tests; enforces HITL approval on contracts/migrations/BPMN/prod IaC/destructive commands; runs `verify-evidence.mjs`, `check-bpmn.mjs`, and single-file hygiene checks; auto-resumes `.ai/pipeline-state.md`; inspect metrics via `--stats` |
 
 ---
 
@@ -183,6 +183,7 @@ node scripts/sync-catalog.mjs --check          # or --write --bump to auto-bump 
 node scripts/verify-evidence.mjs <report-path>
 node scripts/doctor.mjs --context .ai/context.yaml
 node scripts/run-log.mjs summary
+node scripts/hook-guard.mjs --stats
 ```
 
 Local MCP environment permissions (`dev`/`hml` gated writes with `dryRun` + human approval; `prod` read-only) are documented in [`mcps/mcp-policy.example.json`](mcps/mcp-policy.example.json) and verified automatically by `node scripts/doctor.mjs`.

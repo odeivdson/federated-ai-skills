@@ -103,7 +103,21 @@ export function buildAntigravityHooksConfig() {
           hooks: [
             {
               type: "command",
-              command: "node scripts/hook-guard.mjs",
+              command: "node scripts/hook-guard.mjs --only report",
+              timeout: 10,
+            },
+          ],
+        },
+      ],
+    },
+    "federated-safety-guard": {
+      PreToolUse: [
+        {
+          matcher: "write_to_file|write_file|replace_file_content|edit_file|run_command",
+          hooks: [
+            {
+              type: "command",
+              command: "node scripts/hook-guard.mjs --only safety",
               timeout: 10,
             },
           ],
@@ -140,5 +154,79 @@ export function buildAntigravityHooksConfig() {
         },
       ],
     },
+  };
+}
+
+export function buildClaudeHooksConfig(hookScriptPath) {
+  const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  const cmd = `node "${normalizedScript}"`;
+  return {
+    PreToolUse: [
+      {
+        matcher: "Write|Edit|Bash",
+        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+      },
+    ],
+    PostToolUse: [
+      {
+        matcher: "Write|Edit",
+        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+      },
+    ],
+    Stop: [
+      {
+        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+      },
+    ],
+    SessionStart: [
+      {
+        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+      },
+    ],
+  };
+}
+
+export function buildCodexHooksConfig(hookScriptPath) {
+  const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  const cmd = `node "${normalizedScript}" --dialect codex`;
+  return {
+    PreToolUse: [
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+      },
+    ],
+    PostToolUse: [
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+      },
+    ],
+    Stop: [
+      {
+        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+      },
+    ],
+    SessionStart: [
+      {
+        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+      },
+    ],
+  };
+}
+
+export function buildCursorHooksConfig(hookScriptPath) {
+  const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  return {
+    beforeShellExecution: [
+      {
+        command: `node "${normalizedScript}" --only safety --dialect cursor`,
+      },
+    ],
+    afterFileEdit: [
+      {
+        command: `node "${normalizedScript}" --dialect cursor`,
+      },
+    ],
   };
 }

@@ -19,7 +19,14 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
 import { resolveBody } from "./export-ide.mjs";
-import { buildAntigravityHooksConfig, renderAgentForTool, renderSkillMarkdown } from "./install-renderers.mjs";
+import {
+  buildAntigravityHooksConfig,
+  buildClaudeHooksConfig,
+  buildCodexHooksConfig,
+  buildCursorHooksConfig,
+  renderAgentForTool,
+  renderSkillMarkdown,
+} from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
 
 const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
@@ -142,25 +149,81 @@ function getTargetDirForTool(toolId, homeDir) {
 }
 
 function readManifestData(manifestPath) {
-  if (!existsSync(manifestPath)) return { managedFiles: [], managedHookKeys: [] };
+  if (!existsSync(manifestPath)) {
+    return { managedFiles: [], managedHookKeys: [], managedClaudeHooks: false, managedHooksFormat: null };
+  }
   try {
     const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
     return {
       managedFiles: Array.isArray(parsed.managedFiles) ? parsed.managedFiles : [],
       managedHookKeys: Array.isArray(parsed.managedHookKeys) ? parsed.managedHookKeys : [],
+      managedClaudeHooks: Boolean(parsed.managedClaudeHooks),
+      managedHooksFormat: typeof parsed.managedHooksFormat === "string" ? parsed.managedHooksFormat : null,
     };
   } catch {
-    return { managedFiles: [], managedHookKeys: [] };
+    return { managedFiles: [], managedHookKeys: [], managedClaudeHooks: false, managedHooksFormat: null };
   }
 }
 
-function readHooksJson(hooksPath) {
-  if (!existsSync(hooksPath)) return {};
+function readJsonObject(filePath) {
+  if (!existsSync(filePath)) return {};
   try {
-    const parsed = JSON.parse(readFileSync(hooksPath, "utf8"));
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+function isManagedHookEntry(entry) {
+  if (typeof entry?.command === "string" && entry.command.includes("scripts/hook-guard.mjs")) {
+    return true;
+  }
+  const handlers = Array.isArray(entry?.hooks) ? entry.hooks : [];
+  return handlers.some((h) => typeof h?.command === "string" && h.command.includes("scripts/hook-guard.mjs"));
+}
+
+function mergeNestedHooksFile(filePath, managedEventMap, { rootDefaults = {}, strictHooksRoot = false } = {}) {
+  const baseObj = strictHooksRoot ? {} : { ...readJsonObject(filePath) };
+  const rawExisting = readJsonObject(filePath);
+  const existingHooks =
+    rawExisting.hooks && typeof rawExisting.hooks === "object" && !Array.isArray(rawExisting.hooks)
+      ? { ...rawExisting.hooks }
+      : {};
+  for (const [eventName, entries] of Object.entries(managedEventMap)) {
+    const prev = Array.isArray(existingHooks[eventName]) ? existingHooks[eventName] : [];
+    const preserved = prev.filter((item) => !isManagedHookEntry(item));
+    existingHooks[eventName] = [...preserved, ...entries];
+  }
+  const output = { ...rootDefaults, ...baseObj, hooks: existingHooks };
+  writeFileSync(filePath, `${JSON.stringify(output, null, 2)}\n`, "utf8");
+}
+
+function removeNestedHooksFile(filePath, { ignoreRootKeys = [] } = {}) {
+  if (!existsSync(filePath)) return;
+  const data = { ...readJsonObject(filePath) };
+  if (!data.hooks || typeof data.hooks !== "object" || Array.isArray(data.hooks)) return;
+  const nextHooks = {};
+  for (const [eventName, entries] of Object.entries(data.hooks)) {
+    if (!Array.isArray(entries)) {
+      nextHooks[eventName] = entries;
+      continue;
+    }
+    const remaining = entries.filter((item) => !isManagedHookEntry(item));
+    if (remaining.length > 0) {
+      nextHooks[eventName] = remaining;
+    }
+  }
+  if (Object.keys(nextHooks).length === 0) {
+    delete data.hooks;
+  } else {
+    data.hooks = nextHooks;
+  }
+  const remainingUserKeys = Object.keys(data).filter((k) => !ignoreRootKeys.includes(k));
+  if (remainingUserKeys.length === 0) {
+    rmSync(filePath, { force: true });
+  } else {
+    writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
   }
 }
 
@@ -326,6 +389,9 @@ export function installForTool(
 
   const managedHooks = toolId === "antigravity" ? buildAntigravityHooksConfig() : null;
   const managedHookKeys = managedHooks ? Object.keys(managedHooks) : [];
+  const managedHooksFormat =
+    toolId === "claude" || toolId === "codex" || toolId === "cursor" ? toolId : null;
+  const managedClaudeHooks = toolId === "claude";
 
   if (!dryRun) {
     for (const oldPath of removed) {
@@ -339,7 +405,7 @@ export function installForTool(
 
     if (managedHooks) {
       const hooksPath = join(targetDir, "hooks.json");
-      const mergedHooks = { ...readHooksJson(hooksPath) };
+      const mergedHooks = { ...readJsonObject(hooksPath) };
       for (const staleKey of previousManifest.managedHookKeys) {
         if (!Object.hasOwn(managedHooks, staleKey)) {
           delete mergedHooks[staleKey];
@@ -347,6 +413,19 @@ export function installForTool(
       }
       Object.assign(mergedHooks, managedHooks);
       writeFileSync(hooksPath, `${JSON.stringify(mergedHooks, null, 2)}\n`, "utf8");
+    }
+
+    const hookScriptPath = join(targetDir, "scripts", "hook-guard.mjs");
+    if (managedHooksFormat === "claude") {
+      mergeNestedHooksFile(join(targetDir, "settings.json"), buildClaudeHooksConfig(hookScriptPath));
+    } else if (managedHooksFormat === "codex") {
+      mergeNestedHooksFile(join(targetDir, "hooks.json"), buildCodexHooksConfig(hookScriptPath), {
+        strictHooksRoot: true,
+      });
+    } else if (managedHooksFormat === "cursor") {
+      mergeNestedHooksFile(join(targetDir, "hooks.json"), buildCursorHooksConfig(hookScriptPath), {
+        rootDefaults: { version: 1 },
+      });
     }
 
     writeFileSync(
@@ -361,6 +440,8 @@ export function installForTool(
           versions,
           managedFiles: [...nextManagedSet],
           managedHookKeys,
+          managedClaudeHooks,
+          managedHooksFormat,
         },
         null,
         2,
@@ -375,6 +456,8 @@ export function installForTool(
     written: plannedWrites.map((w) => w.path),
     removed,
     managedHookKeys,
+    managedClaudeHooks,
+    managedHooksFormat,
   };
 }
 
@@ -485,7 +568,7 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
   const resolvedTarget = resolve(targetDir);
-  const { managedFiles, managedHookKeys } = readManifestData(manifestPath);
+  const { managedFiles, managedHookKeys, managedClaudeHooks, managedHooksFormat } = readManifestData(manifestPath);
   const removed = [];
   for (const oldPath of managedFiles) {
     const resolvedOld = resolve(oldPath);
@@ -497,7 +580,7 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
   if (managedHookKeys.length > 0) {
     const hooksPath = join(targetDir, "hooks.json");
     if (existsSync(hooksPath) && !dryRun) {
-      const existing = { ...readHooksJson(hooksPath) };
+      const existing = { ...readJsonObject(hooksPath) };
       for (const key of managedHookKeys) {
         delete existing[key];
       }
@@ -508,8 +591,25 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
       }
     }
   }
+  const effectiveFormat = managedHooksFormat ?? (managedClaudeHooks ? "claude" : null);
+  if (effectiveFormat && !dryRun) {
+    if (effectiveFormat === "claude") {
+      removeNestedHooksFile(join(targetDir, "settings.json"));
+    } else if (effectiveFormat === "codex") {
+      removeNestedHooksFile(join(targetDir, "hooks.json"));
+    } else if (effectiveFormat === "cursor") {
+      removeNestedHooksFile(join(targetDir, "hooks.json"), { ignoreRootKeys: ["version"] });
+    }
+  }
   if (!dryRun && existsSync(manifestPath)) rmSync(manifestPath, { force: true });
-  return { toolId, targetDir, removed, removedHookKeys: managedHookKeys };
+  return {
+    toolId,
+    targetDir,
+    removed,
+    removedHookKeys: managedHookKeys,
+    removedClaudeHooks: managedClaudeHooks,
+    removedHooksFormat: effectiveFormat,
+  };
 }
 
 function printUsage() {

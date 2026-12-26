@@ -99,6 +99,7 @@ describe("install-global", () => {
       assert.equal(existsSync(hooksPath), true);
       const installedHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
       assert.ok(installedHooks["federated-report-guard"]);
+      assert.ok(installedHooks["federated-safety-guard"]);
       assert.ok(installedHooks["federated-evidence-gate"]);
       assert.ok(installedHooks["federated-session-resume"]);
 
@@ -109,11 +110,13 @@ describe("install-global", () => {
       const mergedHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
       assert.ok(mergedHooks["user-custom-hook"]);
       assert.ok(mergedHooks["federated-report-guard"]);
+      assert.ok(mergedHooks["federated-safety-guard"]);
 
       uninstallForTool("antigravity", fakeHome);
       const afterUninstallHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
       assert.ok(afterUninstallHooks["user-custom-hook"]);
       assert.equal(afterUninstallHooks["federated-report-guard"], undefined);
+      assert.equal(afterUninstallHooks["federated-safety-guard"], undefined);
       assert.equal(afterUninstallHooks["federated-evidence-gate"], undefined);
       assert.equal(afterUninstallHooks["federated-session-resume"], undefined);
     } finally {
@@ -133,13 +136,90 @@ describe("install-global", () => {
     }
   });
 
-  it("creates target directories automatically when ~/.copilot or ~/.claude do not exist yet", () => {
+  it("creates target directories automatically and safely merges/removes Claude Code settings.json hooks", () => {
     const fakeHome = mkdtempSync(join(tmpdir(), "fais-fresh-"));
     try {
+      mkdirSync(join(fakeHome, ".claude"), { recursive: true });
+      const claudeSettingsPath = join(fakeHome, ".claude", "settings.json");
+      writeFileSync(
+        claudeSettingsPath,
+        JSON.stringify(
+          {
+            model: "sonnet",
+            hooks: {
+              PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo user-hook" }] }],
+            },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+
       installForTool("copilot", fakeHome);
       installForTool("claude", fakeHome);
       assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
       assert.equal(existsSync(join(fakeHome, ".claude", "agents", "engineering-orchestrator.md")), true);
+
+      const claudeSettings = JSON.parse(readFileSync(claudeSettingsPath, "utf8"));
+      assert.equal(claudeSettings.model, "sonnet");
+      assert.equal(claudeSettings.hooks.PreToolUse.length, 2);
+      assert.equal(claudeSettings.hooks.PostToolUse.length, 1);
+      assert.equal(claudeSettings.hooks.Stop.length, 1);
+      assert.equal(claudeSettings.hooks.SessionStart.length, 1);
+
+      // Re-installing must be idempotent (no duplicate managed hook groups)
+      installForTool("claude", fakeHome);
+      const idempotentSettings = JSON.parse(readFileSync(claudeSettingsPath, "utf8"));
+      assert.equal(idempotentSettings.hooks.PreToolUse.length, 2);
+
+      // Uninstalling removes only managed hook groups and preserves user settings + user hooks
+      uninstallForTool("claude", fakeHome);
+      const afterUninstall = JSON.parse(readFileSync(claudeSettingsPath, "utf8"));
+      assert.equal(afterUninstall.model, "sonnet");
+      assert.equal(afterUninstall.hooks.PreToolUse.length, 1);
+      assert.equal(afterUninstall.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
+      assert.equal(afterUninstall.hooks.PostToolUse, undefined);
+      assert.equal(afterUninstall.hooks.Stop, undefined);
+      assert.equal(afterUninstall.hooks.SessionStart, undefined);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("installs, merges, and cleanly uninstalls Codex (strict root) and Cursor (v1) hooks.json", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-codex-cursor-"));
+    try {
+      installForTool("codex", fakeHome);
+      const codexHooksPath = join(fakeHome, ".codex", "hooks.json");
+      assert.equal(existsSync(codexHooksPath), true);
+      const codexHooks = JSON.parse(readFileSync(codexHooksPath, "utf8"));
+      // Strict Codex root schema: only "hooks" key at root
+      assert.deepEqual(Object.keys(codexHooks), ["hooks"]);
+      assert.match(codexHooks.hooks.PreToolUse[0].hooks[0].command, /--dialect codex/);
+
+      uninstallForTool("codex", fakeHome);
+      assert.equal(existsSync(codexHooksPath), false);
+
+      mkdirSync(join(fakeHome, ".cursor"), { recursive: true });
+      const cursorHooksPath = join(fakeHome, ".cursor", "hooks.json");
+      writeFileSync(
+        cursorHooksPath,
+        JSON.stringify({ version: 1, hooks: { beforeShellExecution: [{ command: "echo user-cursor" }] } }, null, 2),
+        "utf8",
+      );
+
+      installForTool("cursor", fakeHome);
+      const cursorHooks = JSON.parse(readFileSync(cursorHooksPath, "utf8"));
+      assert.equal(cursorHooks.version, 1);
+      assert.equal(cursorHooks.hooks.beforeShellExecution.length, 2);
+      assert.equal(cursorHooks.hooks.afterFileEdit.length, 1);
+
+      uninstallForTool("cursor", fakeHome);
+      const cursorAfterUninstall = JSON.parse(readFileSync(cursorHooksPath, "utf8"));
+      assert.equal(cursorAfterUninstall.hooks.beforeShellExecution.length, 1);
+      assert.equal(cursorAfterUninstall.hooks.beforeShellExecution[0].command, "echo user-cursor");
+      assert.equal(cursorAfterUninstall.hooks.afterFileEdit, undefined);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }

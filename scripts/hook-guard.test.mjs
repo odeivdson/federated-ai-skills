@@ -6,7 +6,16 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { handleHookPayload, handlePostToolUse, handlePreToolUse, handleSessionStart, handleStop } from "./hook-guard.mjs";
+import { exportHooks } from "./export-ide.mjs";
+import {
+  getDefaultTelemetryPath,
+  handleHookPayload,
+  handlePostToolUse,
+  handlePreToolUse,
+  handleSessionStart,
+  handleStop,
+  summarizeHookEvents,
+} from "./hook-guard.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const HOOK_SCRIPT = resolve(__dirname, "hook-guard.mjs");
@@ -307,6 +316,308 @@ describe("hook-guard", () => {
       });
       assert.equal(badProc.status, 0);
       assert.deepEqual(JSON.parse(badProc.stdout), {});
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("PreToolUse safety guard blocks hardcoded secrets and theater tests, and forces HITL on high-risk files & commands", () => {
+    const fx = makeFixture();
+    try {
+      const fakeAwsKey = ["AKIA", "0123456789ABCDEF"].join("");
+      const secretRes = handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: {
+            name: "replace_file_content",
+            args: {
+              TargetFile: join(fx.repoDir, "src", "config.js"),
+              ReplacementContent: `const key = "${fakeAwsKey}";\n`,
+            },
+          },
+        },
+        { only: "safety" },
+      );
+      assert.equal(secretRes.decision, "deny");
+      assert.match(secretRes.reason, /hardcoded secret/i);
+
+      const theaterRes = handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: {
+            name: "write_to_file",
+            args: {
+              TargetFile: join(fx.repoDir, "src", "order.test.js"),
+              CodeContent: "it('passes', () => { expect(true).toBe(true); });\n",
+            },
+          },
+        },
+        { only: "safety" },
+      );
+      assert.equal(theaterRes.decision, "deny");
+      assert.match(theaterRes.reason, /Theater test/i);
+
+      for (const riskyRel of [
+        "contracts/orders.openapi.yaml",
+        "migrations/001_alter_orders.sql",
+        "workflows/checkout.bpmn",
+        "infra/main.tf",
+        "deploy/values.prod.yaml",
+      ]) {
+        const hitlRes = handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            toolCall: {
+              name: "write_to_file",
+              args: {
+                TargetFile: join(fx.repoDir, riskyRel),
+                CodeContent: "content: safe\n",
+              },
+            },
+          },
+          { only: "safety" },
+        );
+        assert.equal(hitlRes.decision, "force_ask", `Expected force_ask for ${riskyRel}`);
+        assert.match(hitlRes.reason, /High-risk domain edit/);
+      }
+
+      for (const riskyCmd of [
+        "git push origin main --force",
+        "git reset --hard HEAD~1",
+        "psql -c 'DROP TABLE orders;'",
+        "kubectl delete deployment orders",
+        "terraform destroy -auto-approve",
+      ]) {
+        const cmdRes = handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            toolCall: {
+              name: "run_command",
+              args: { CommandLine: riskyCmd },
+            },
+          },
+          { only: "safety" },
+        );
+        assert.equal(cmdRes.decision, "force_ask", `Expected force_ask for: ${riskyCmd}`);
+      }
+
+      const safeCmd = handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: { name: "run_command", args: { CommandLine: "npm test" } },
+        },
+        { only: "safety" },
+      );
+      assert.equal(safeCmd.decision, "allow");
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("PostToolUse surfaces single-file hygiene warnings (DateTime.Now / coverage suppressions) on workspace edits", () => {
+    const fx = makeFixture();
+    try {
+      const csPath = join(fx.repoDir, "src", "OrderClock.cs");
+      writeFileSync(
+        csPath,
+        "[ExcludeFromCodeCoverage]\npublic class OrderClock { public DateTime Now() => DateTime.Now; }\n",
+        "utf8",
+      );
+      const res = handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "write_to_file", args: { TargetFile: csPath } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.match(res.overwriteResult, /federated-hygiene-guard/);
+      assert.match(res.overwriteResult, /ExcludeFromCodeCoverage/);
+      assert.match(res.overwriteResult, /DateTime\.Now/);
+
+      const cleanPath = join(fx.repoDir, "src", "clean.js");
+      writeFileSync(cleanPath, "export const nowUtc = () => new Date().toISOString();\n", "utf8");
+      assert.deepEqual(
+        handlePostToolUse(
+          {
+            hookEventName: "PostToolUse",
+            cwd: fx.repoDir,
+            artifactDirectoryPath: fx.artifactDir,
+            toolCall: { name: "write_to_file", args: { TargetFile: cleanPath } },
+          },
+          { baseDir: fx.tempBaseDir },
+        ),
+        {},
+      );
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("translates Claude Code snake_case payloads to official Claude Code hook JSON responses", () => {
+    const fx = makeFixture();
+    try {
+      const denyRes = handleHookPayload(
+        {
+          hook_event_name: "PreToolUse",
+          session_id: "sess-1",
+          cwd: fx.repoDir,
+          tool_name: "Write",
+          tool_input: {
+            file_path: join(fx.repoDir, "app-audit-report.md"),
+            content: "# Proactive Application Audit Report\n",
+          },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(denyRes.hookSpecificOutput.hookEventName, "PreToolUse");
+      assert.equal(denyRes.hookSpecificOutput.permissionDecision, "deny");
+      assert.match(denyRes.hookSpecificOutput.permissionDecisionReason, /federated-report-guard/);
+
+      const askRes = handleHookPayload({
+        hook_event_name: "PreToolUse",
+        session_id: "sess-1",
+        cwd: fx.repoDir,
+        tool_name: "Bash",
+        tool_input: { command: "git push -f origin main" },
+      });
+      assert.equal(askRes.hookSpecificOutput.permissionDecision, "ask");
+
+      const allowRes = handleHookPayload({
+        hook_event_name: "PreToolUse",
+        session_id: "sess-1",
+        cwd: fx.repoDir,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      });
+      assert.deepEqual(allowRes, {});
+
+      mkdirSync(join(fx.repoDir, ".ai"), { recursive: true });
+      writeFileSync(join(fx.repoDir, ".ai", "active-story.md"), "# PROJ-42\n", "utf8");
+      const startRes = handleHookPayload({
+        hook_event_name: "SessionStart",
+        session_id: "sess-1",
+        cwd: fx.repoDir,
+      });
+      assert.equal(startRes.hookSpecificOutput.hookEventName, "SessionStart");
+      assert.match(startRes.hookSpecificOutput.additionalContext, /\.ai\/active-story\.md/);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("supports Cursor (v1) and Codex (--dialect codex mapping ask -> deny) protocols", () => {
+    const fx = makeFixture();
+    try {
+      const cursorAsk = handleHookPayload(
+        {
+          hook_event_name: "beforeShellExecution",
+          workspace_roots: [fx.repoDir],
+          command: "terraform destroy",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(cursorAsk.permission, "ask");
+      assert.match(cursorAsk.user_message, /federated-safety-guard/);
+
+      const cursorAllow = handleHookPayload(
+        {
+          hook_event_name: "beforeShellExecution",
+          workspace_roots: [fx.repoDir],
+          command: "npm test",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(cursorAllow, { permission: "allow" });
+
+      const codexDeny = handleHookPayload(
+        {
+          hook_event_name: "PreToolUse",
+          session_id: "codex-1",
+          cwd: fx.repoDir,
+          tool_name: "Bash",
+          tool_input: { command: "git reset --hard HEAD~1" },
+        },
+        { dialect: "codex", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(codexDeny.hookSpecificOutput.permissionDecision, "deny");
+      assert.match(codexDeny.hookSpecificOutput.permissionDecisionReason, /destructive git reset/);
+
+      const codexAllow = handleHookPayload(
+        {
+          hook_event_name: "PreToolUse",
+          session_id: "codex-1",
+          cwd: fx.repoDir,
+          tool_name: "Bash",
+          tool_input: { command: "git status" },
+        },
+        { dialect: "codex", baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(codexAllow, {});
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("records privacy-safe intervention telemetry and summarizes via --stats --json", () => {
+    const fx = makeFixture();
+    try {
+      handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: {
+            name: "write_to_file",
+            args: {
+              TargetFile: join(fx.artifactDir, "auditoria.md"),
+              CodeContent: "# Auditoria\n",
+            },
+          },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: { name: "run_command", args: { CommandLine: "git push --force" } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+
+      const summary = summarizeHookEvents(getDefaultTelemetryPath(fx.tempBaseDir));
+      assert.equal(summary.totalInterventions, 2);
+      assert.equal(summary.byGuard["report-destination-ide"], 1);
+      assert.equal(summary.byGuard["hitl-command"], 1);
+      assert.equal(summary.byRepo["orders-service"], 2);
+
+      const cliStats = spawnSync(process.execPath, [HOOK_SCRIPT, "--stats", "--json", "--dir", fx.tempBaseDir], {
+        encoding: "utf8",
+      });
+      assert.equal(cliStats.status, 0);
+      const parsed = JSON.parse(cliStats.stdout);
+      assert.equal(parsed.totalInterventions, 2);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("exportHooks exports self-contained workspace hooks for antigravity, claude, codex, and cursor", () => {
+    const fx = makeFixture();
+    try {
+      for (const target of ["antigravity", "claude", "codex", "cursor"]) {
+        const out = join(fx.root, `export-${target}`);
+        const written = exportHooks(target, out);
+        assert.ok(written.length >= 6, `Expected scripts + config for ${target}`);
+        assert.ok(written.some((p) => p.endsWith("hook-guard.mjs")));
+      }
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

@@ -8,6 +8,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
+import {
+  buildAntigravityHooksConfig,
+  buildClaudeHooksConfig,
+  buildCodexHooksConfig,
+  buildCursorHooksConfig,
+} from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, PLACEHOLDER_RE, ROOT } from "./validate-repo.mjs";
 
 export function resolveBody(body, fm, contextValues, { strict = false, warnOnUnresolved = true, sourcePath = "" } = {}) {
@@ -224,6 +230,59 @@ export function exportTemplates(outDir, root = ROOT) {
   return written;
 }
 
+const HOOK_SUPPORT_SCRIPTS = [
+  "artifact-path.mjs",
+  "check-bpmn.mjs",
+  "check-repo-hygiene.mjs",
+  "hook-guard.mjs",
+  "verify-evidence.mjs",
+];
+
+export function exportHooks(target, outDir, root = ROOT) {
+  const written = [];
+  const baseDirMap = {
+    antigravity: ".agent",
+    claude: ".claude",
+    codex: ".codex",
+    cursor: ".cursor",
+  };
+  const ideDir = baseDirMap[target];
+  if (!ideDir) return written;
+
+  const scriptsDestDir = resolve(outDir, ideDir, "scripts");
+  mkdirSync(scriptsDestDir, { recursive: true });
+  for (const scriptName of HOOK_SUPPORT_SCRIPTS) {
+    const src = resolve(root, "scripts", scriptName);
+    if (!existsSync(src)) continue;
+    const dest = resolve(scriptsDestDir, scriptName);
+    writeFileSync(dest, readFileSync(src, "utf8"), "utf8");
+    written.push(dest);
+  }
+
+  if (target === "antigravity") {
+    const dest = resolve(outDir, ideDir, "hooks.json");
+    writeFileSync(dest, `${JSON.stringify(buildAntigravityHooksConfig(), null, 2)}\n`, "utf8");
+    written.push(dest);
+  } else if (target === "claude") {
+    const dest = resolve(outDir, ideDir, "settings.json");
+    const cfg = { hooks: buildClaudeHooksConfig(".claude/scripts/hook-guard.mjs") };
+    writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    written.push(dest);
+  } else if (target === "codex") {
+    const dest = resolve(outDir, ideDir, "hooks.json");
+    const cfg = { hooks: buildCodexHooksConfig(".codex/scripts/hook-guard.mjs") };
+    writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    written.push(dest);
+  } else if (target === "cursor") {
+    const dest = resolve(outDir, ideDir, "hooks.json");
+    const cfg = { version: 1, hooks: buildCursorHooksConfig(".cursor/scripts/hook-guard.mjs") };
+    writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    written.push(dest);
+  }
+
+  return written;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const getArg = (flag) => {
@@ -235,10 +294,11 @@ function main() {
   const ctxFile = getArg("--context");
   const includeMcp = args.includes("--include-mcp");
   const includeTemplates = args.includes("--include-templates");
+  const includeHooks = args.includes("--include-hooks");
   const strict = args.includes("--strict");
 
   if (!target || !outDirRaw) {
-    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity|claude|codex> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--strict]");
+    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity|claude|codex> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--include-hooks] [--strict]");
     return 1;
   }
 
@@ -256,6 +316,7 @@ function main() {
   const written = exportArtifacts(target, outDir, contextValues, ROOT, { strict });
   if (includeMcp) written.push(exportMcpConfig(outDir, ROOT));
   if (includeTemplates) written.push(...exportTemplates(outDir, ROOT));
+  if (includeHooks) written.push(...exportHooks(target, outDir, ROOT));
   console.log(`Exported ${written.length} file(s) for target '${target}'.`);
   return 0;
 }
