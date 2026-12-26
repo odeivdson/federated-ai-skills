@@ -2,12 +2,15 @@
 
 Quick-start guide for hybrid squads (developers + AI agents) using `federated-ai-skills`.
 
-## 1. Install or Update Locally
+## 1. Install, Verify Hooks & Update Locally
 ```bash
 node scripts/install-global.mjs --all --no-mcps
-# Later, check for catalog updates from ~/.agents:
+node scripts/doctor.mjs                       # verifies installed IDE hooks (ide-hooks) & MCP policy
+# Later, check for catalog updates or inspect hook interventions:
 node ~/.agents/federated-update.mjs --check-only
+node ~/.agents/scripts/hook-guard.mjs --stats
 ```
+For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template`, or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
 ## 2. Five Daily Copy-Paste Prompts
 

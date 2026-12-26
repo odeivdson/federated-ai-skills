@@ -1,6 +1,6 @@
 # Squad Engineering Templates (`templates/`)
 
-Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `pr-reviewer`:
+Standardized templates used across `federated-ai-skills` workflows (PRs, Code Reviews, Audits, RFCs, Jira/Xray, GMUDs, Postmortems, BLUF/STAR, repo hygiene, and Git/CI gates):
 
 - [`pull_request_template.md`](pull_request_template.md) — Compact, auditable PR description (`Jira`/`Epic`/`Xray`/`GMUD`, `Risk Tier`, `Context Isolation`, `Regression Check`, `Blast Radius`, `Verification Evidence`, and fast checklist).
 - [`pipeline-state-template.md`](pipeline-state-template.md) — Externalized `.ai/pipeline-state.md` checkpoint for resuming multi-step pipelines across sessions.

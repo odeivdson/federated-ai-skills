@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Export federated-ai-skills into IDE-specific instruction/skill formats.
- * Targets: copilot, cursor, antigravity
+ * Targets: copilot, cursor, antigravity, claude, codex, gemini-cli
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -180,6 +180,21 @@ export function exportArtifacts(target, outDir, contextValues, root = ROOT, { st
     return written;
   }
 
+  if (target === "gemini-cli") {
+    for (const { path, kind } of files) {
+      const { fm, body } = parseFrontmatter(readFileSync(path, "utf8"));
+      const resolved = resolveBody(body, fm, contextValues, { strict, sourcePath: path });
+      const dest =
+        kind === "skill"
+          ? resolve(outDir, ".gemini", "skills", fm.name, "SKILL.md")
+          : resolve(outDir, ".gemini", "agents", `${fm.name}.md`);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, `---\nname: ${fm.name}\ndescription: Exported ${kind} ${fm.name}\n---\n\n${resolved}\n`, "utf8");
+      written.push(dest);
+    }
+    return written;
+  }
+
   throw new Error(`Unsupported target: ${target}`);
 }
 
@@ -324,7 +339,7 @@ function main() {
   const strict = args.includes("--strict");
 
   if (!target || !outDirRaw) {
-    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity|claude|codex> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--include-hooks] [--strict]");
+    console.error("Usage: node scripts/export-ide.mjs --target <copilot|cursor|antigravity|claude|codex|gemini-cli> --out-dir <dir> [--context <yaml>] [--include-mcp] [--include-templates] [--include-hooks] [--strict]");
     return 1;
   }
 

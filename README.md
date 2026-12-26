@@ -113,7 +113,7 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) into your ID
 
 ### Option A: Global User-Home Installation (`~`) — Recommended
 
-Install skills, agents, and bundled MCP servers globally into your home directory (`~/.gemini/config`, `~/.copilot`, `~/.claude`, `~/.cursor`, `~/.codex`, and `~/.agents`) so every repository or `federated-ai-workspace` can use them without submodules:
+Install skills, agents, and bundled MCP servers globally into your home directory (`~/.gemini/config`, `~/.gemini` when `settings.json` exists or via `--targets gemini-cli`, `~/.copilot`, `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli` on Windows, `~/.claude`, `~/.cursor`, `~/.codex`, and `~/.agents`) so every repository or `federated-ai-workspace` can use them without submodules:
 
 ```bash
 # 1. Full one-command installation (all supported IDEs + copy & build MCPs into ~/.agents/mcps)
@@ -126,10 +126,11 @@ node scripts/install-global.mjs --all --no-mcps
 node scripts/install-global.mjs --dry-run
 
 # Or install only specific IDEs (creates missing IDE folders automatically) + build MCPs
-node scripts/install-global.mjs --targets copilot,claude --build-mcps
+node scripts/install-global.mjs --targets copilot,claude,gemini-cli --build-mcps
 
-# 2. Configure MCP credentials and verify connectivity
+# 2. Configure MCP credentials and verify connectivity + installed IDE hooks
 #    Generated MCP config with resolved paths: ~/.agents/mcp-config.json (use --print-mcp to print)
+node scripts/doctor.mjs
 node ~/.agents/mcps/scripts/doctor.mjs
 
 # 3. Check install status, uninstall managed files, or update ~ from git
@@ -144,12 +145,12 @@ node ~/.agents/federated-update.mjs --apply --build-mcps
    ```bash
    node scripts/check-context.mjs --context .ai/context.yaml
    ```
-2. Export resolved instructions (plus optional `.mcp.json` and repo-scoped hooks) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, or `codex`):
+2. Export resolved instructions (plus optional `.mcp.json` and repo-scoped hooks) directly into your IDE format (`copilot`, `cursor`, `antigravity`, `claude`, `codex`, or `gemini-cli`):
    ```bash
    node scripts/export-ide.mjs --target antigravity --out-dir /path/to/your-repo --context .ai/context.yaml --include-mcp --include-hooks --strict
    ```
 
-Standardized Jira, Xray, PR, Code Review, baseline hygiene (`.editorconfig`/`.gitattributes`), and offline **interactive HTML (BLUF & STAR)** templates are available in [`templates/`](templates/README.md).
+Standardized Jira, Xray, PR, Code Review, App Audit, RFC, baseline hygiene (`.editorconfig`/`.gitattributes`), Git `pre-commit`, CI PR merge gates, and offline **interactive HTML (BLUF & STAR)** templates are available in [`templates/`](templates/README.md).
 
 ---
 
@@ -166,8 +167,22 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
-| `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Native lifecycle hook handler across **6 harnesses + JetBrains/Rider** — Antigravity (`~/.gemini/config/hooks.json`), **Gemini CLI** (`~/.gemini/settings.json`), Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/hooks.json`), Cursor (`~/.cursor/hooks.json`), and GitHub Copilot (`~/.copilot/hooks/federated-ai-skills.json`, Visual Studio 2026 `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli\hooks\`, and `.github/hooks/federated-ai-skills.json` for VS Code / VS 2026 / **JetBrains Rider** / Cloud Agent via `export-ide.mjs --include-hooks`; plus `templates/pre-commit-hygiene.template` for VS 2022 and `templates/ci-hygiene-gate-*.yml.template` for non-bypassable PR merge gates): blocks reports in IDE/repo dirs, hardcoded secrets, secret-file reads/`.env`/env dumps, and theater tests; enforces HITL approval on contracts/migrations/BPMN/prod IaC/destructive commands; runs `verify-evidence.mjs`, `check-bpmn.mjs`, and single-file hygiene checks; auto-resumes `.ai/pipeline-state.md`; verified by `doctor.mjs` (`ide-hooks`) and metrics via `--stats` |
+| `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
+| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler enforcing report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, `.ai/pipeline-state.md` auto-resume, and `--stats` telemetry |
+
+### Deterministic Lifecycle Hooks Matrix
+
+`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`):
+
+| Harness / Surface | Global Config | Repo Export (`--include-hooks`) | Notes |
+| :--- | :--- | :--- | :--- |
+| **Antigravity** | `~/.gemini/config/hooks.json` | `.agent/hooks.json` | Separates `federated-report-guard` & `federated-safety-guard`; blocks `brain/` report writes |
+| **Gemini CLI** | `~/.gemini/settings.json` | `.gemini/settings.json` | `BeforeTool`/`AfterTool`/`AfterAgent`/`SessionStart` (ms timeouts); auto-discovered only if file exists |
+| **Claude Code** | `~/.claude/settings.json` | `.claude/settings.json` | `PreToolUse` (`Write\|Edit\|Bash\|Read`), `PostToolUse`, `Stop`, `SessionStart` |
+| **OpenAI Codex** | `~/.codex/hooks.json` | `.codex/hooks.json` | Strict root schema (`hooks` only); maps HITL `ask` → `deny` |
+| **Cursor** | `~/.cursor/hooks.json` | `.cursor/hooks.json` | Schema `version: 1` (`beforeShellExecution`, `afterFileEdit`) |
+| **GitHub Copilot** (VS Code, VS 2026, **JetBrains Rider**, CLI, Cloud Agent) | `~/.copilot/hooks/federated-ai-skills.json` (+ VS 2026 `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli\hooks\`) | `.github/hooks/federated-ai-skills.json` | `version: 1` with `bash` + `powershell` commands; top-level `permissionDecision` |
+| **Visual Studio 2022 & CI Merge Gates** | — | [`templates/pre-commit-hygiene.template`](templates/pre-commit-hygiene.template) | Non-bypassable PR gates: [`GitHub Actions`](templates/ci-hygiene-gate-github.yml.template) & [`Azure DevOps`](templates/ci-hygiene-gate-azure-devops.yml.template) |
 
 ---
 

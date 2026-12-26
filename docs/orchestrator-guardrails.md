@@ -98,6 +98,7 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
   - **Decision:** `Approve` \| `Adjust` \| `Abort`
 - **Decision Log:** When a human accepts a `GATE HOLD` or residual risk, record **date, decision, and rationale** inside `.ai/pipeline-state.md` (or PR/GMUD summary) for auditability.
 - **Explicit Session Mode:** Respect requested autonomy up front (`read-only / HTML report` vs. `local implement & verify` vs. `dry-run prep`) without unnecessary interruptions on low-risk steps.
+- **Deterministic Enforcement:** `scripts/hook-guard.mjs` (`PreToolUse` / `BeforeTool`) enforces HITL confirmation on high-risk file domains and destructive commands, and blocks hardcoded secrets, secret-file reads/`.env`/env dumps, and obvious theater tests.
 
 ## 12. Generated Artifacts Output Directory (Outside Target Git Repo & IDE Internal Storage)
 
@@ -110,3 +111,4 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 - Write the report as a **regular file** at that exact resolved path (on Antigravity, use `write_to_file` **without** `ArtifactMetadata` — never treat it as an internal Antigravity artifact).
 - `local-evidence-pack` uses the same base directory (`<base>/<repo>/evidences/<JIRA-KEY>/local/`), keeping all generated reports and Jira evidence centralized in one place.
 - Always print the exact saved file path at the end of the response so developers can open or compare previous versions anytime.
+- **Deterministic Enforcement:** `scripts/hook-guard.mjs` denies report writes inside IDE-internal or repo directories on `PreToolUse` / `BeforeTool` and runs `verify-evidence.mjs` on `PostToolUse` / `Stop` (`AfterTool` / `AfterAgent`).
