@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.4.6
+version: 1.4.7
 status: stable
 layer: public-core
 compatible_with:
@@ -86,6 +86,9 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | PR / diff review before merge | `critical-evidence-gate` + `pr-reviewer` (triage `LOW`/`MEDIUM`/`HIGH`; escalate `HIGH` in parallel with `security-auditor`, `legacy-impact-map`, `contract-evolution-check`) -> `context-curator` (if durable learning found) | Enforce `{{POL_PR_CHECKLIST}}`, save report via `artifact-path.mjs` outside repo/IDE storage, and `REQUEST_CHANGES` on any confirmed (`PROVEN`/`OBSERVED_INFERENCE`) regression |
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
+| Find or open the latest / recent generated reports | `artifact-path.mjs --latest` / `--list` | Prefer repo `scripts/artifact-path.mjs`, fallback to `~/.agents/scripts/artifact-path.mjs`; return exact saved path(s) |
+| Check IDE hooks, MCPs, or local environment health | `doctor.mjs` (plus `--context .ai/context.yaml` if present) | Prefer repo `scripts/doctor.mjs`, fallback to `~/.agents/scripts/doctor.mjs`; report only actionable items |
+| Review hook blocks / guardrail stats | `hook-guard.mjs --stats` | Prefer repo `scripts/hook-guard.mjs`, fallback to `~/.agents/scripts/hook-guard.mjs`; summarize counts concisely |
 
 ## Execution Rules
 

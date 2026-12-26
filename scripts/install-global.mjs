@@ -18,6 +18,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
+import { checkIdeHooksHealth } from "./doctor.mjs";
 import { resolveBody } from "./export-ide.mjs";
 import {
   buildAntigravityHooksConfig,
@@ -806,6 +807,17 @@ function main() {
         if (printMcp && mcpRes.configPath && existsSync(mcpRes.configPath)) {
           console.log(readFileSync(mcpRes.configPath, "utf8"));
         }
+      }
+    }
+  }
+
+  if (!dryRun) {
+    const hookHealth = checkIdeHooksHealth({ homeDir, root: ROOT });
+    if (hookHealth.inspectedCount > 0) {
+      if (hookHealth.ok) {
+        console.log(`Hooks health: [OK] (${hookHealth.checked.join(", ")})`);
+      } else {
+        console.log(`Hooks health: [FAIL] ${hookHealth.errors.join("; ")}`);
       }
     }
   }

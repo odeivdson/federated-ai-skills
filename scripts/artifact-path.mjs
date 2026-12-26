@@ -13,9 +13,11 @@
  *
  * Usage:
  *   node scripts/artifact-path.mjs <report-name.ext> [--repo <name>] [--dir <base>] [--mkdir]
+ *   node scripts/artifact-path.mjs --list [--repo <name>] [--dir <base>] [--limit <n>]
+ *   node scripts/artifact-path.mjs --latest [--repo <name>] [--dir <base>]
  */
 
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,21 +45,56 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "") || "report";
 }
 
+function defaultBaseDir() {
+  return process.env.FEDERATED_ARTIFACTS_DIR?.trim() ||
+    (process.platform === "win32"
+      ? join(`${process.env.SystemDrive || "C:"}\\`, "temp", "federated-ai-skills")
+      : "/tmp/federated-ai-skills");
+}
+
+export function resolveArtifactDir({ repo = basename(process.cwd()), baseDir = defaultBaseDir() } = {}) {
+  return join(baseDir, slugify(repo));
+}
+
 export function resolveArtifactPath(
   reportName,
   {
     repo = basename(process.cwd()),
-    baseDir = process.env.FEDERATED_ARTIFACTS_DIR?.trim() ||
-      (process.platform === "win32"
-        ? join(`${process.env.SystemDrive || "C:"}\\`, "temp", "federated-ai-skills")
-        : "/tmp/federated-ai-skills"),
+    baseDir = defaultBaseDir(),
     now = new Date(),
   } = {},
 ) {
-  const safeRepo = slugify(repo);
   const safeName = slugify(basename(String(reportName ?? "report.md")));
   const stamp = formatUtcTimestamp(now);
-  return join(baseDir, safeRepo, `${stamp}-${safeName}`);
+  return join(resolveArtifactDir({ repo, baseDir }), `${stamp}-${safeName}`);
+}
+
+export function listArtifacts({ repo = basename(process.cwd()), baseDir = defaultBaseDir(), limit = 20 } = {}) {
+  const dir = resolveArtifactDir({ repo, baseDir });
+  if (!existsSync(dir)) return [];
+
+  const entries = [];
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith("_")) continue;
+    const fullPath = join(dir, name);
+    let stat;
+    try {
+      stat = statSync(fullPath);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) continue;
+    entries.push({
+      path: fullPath,
+      name,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      mtimeIso: stat.mtime.toISOString(),
+    });
+  }
+
+  entries.sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+  return entries.slice(0, Math.max(0, limit)).map(({ mtimeMs: _mtimeMs, ...rest }) => rest);
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -66,12 +103,41 @@ function main(argv = process.argv.slice(2)) {
     return i !== -1 ? argv[i + 1] : undefined;
   };
   const shouldMkdir = argv.includes("--mkdir");
+  const isList = argv.includes("--list");
+  const isLatest = argv.includes("--latest");
   const repo = getArg("--repo");
   const baseDir = getArg("--dir");
-  const positional = argv.find((a, i) => !a.startsWith("-") && !["--repo", "--dir"].includes(argv[i - 1]));
+  const limitRaw = getArg("--limit");
+  const limit = limitRaw !== undefined ? Number.parseInt(limitRaw, 10) || 20 : 20;
+
+  if (isList || isLatest) {
+    const dir = resolveArtifactDir({
+      ...(repo ? { repo } : {}),
+      ...(baseDir ? { baseDir } : {}),
+    });
+    const items = listArtifacts({
+      ...(repo ? { repo } : {}),
+      ...(baseDir ? { baseDir } : {}),
+      limit: isLatest ? 1 : limit,
+    });
+    if (items.length === 0) {
+      if (isLatest) {
+        console.error(`No reports found in ${dir}`);
+        process.exit(1);
+      }
+      console.log(`No reports found in ${dir}`);
+      return;
+    }
+    for (const item of items) {
+      console.log(item.path);
+    }
+    return;
+  }
+
+  const positional = argv.find((a, i) => !a.startsWith("-") && !["--repo", "--dir", "--limit"].includes(argv[i - 1]));
 
   if (!positional) {
-    console.error("Usage: node scripts/artifact-path.mjs <report-name.ext> [--repo <name>] [--dir <base>] [--mkdir]");
+    console.error("Usage: node scripts/artifact-path.mjs <report-name.ext> [--repo <name>] [--dir <base>] [--mkdir] | --list [--limit <n>] | --latest");
     process.exit(1);
   }
 
