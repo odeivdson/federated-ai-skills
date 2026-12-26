@@ -6,12 +6,14 @@
  *   - Antigravity (~/.gemini/config/hooks.json): camelCase protojson
  *   - Claude Code (~/.claude/settings.json):     snake_case JSON (permissionDecision allow/ask/deny)
  *   - Codex       (~/.codex/hooks.json):         snake_case JSON (--dialect codex; maps HITL ask -> deny)
+ *   - Cursor      (~/.cursor/hooks.json):        version 1 hooks (beforeShellExecution, afterFileEdit, stop)
  *   - GitHub Copilot (~/.copilot/hooks/federated-ai-skills.json, VS 2026 CopilotCli,
  *     and .github/hooks/federated-ai-skills.json for VS Code, VS 2026, JetBrains/Rider, Cloud Agent):
  *     version 1 hooks (--dialect copilot --event <event>)
+ *   - Gemini CLI  (~/.gemini/settings.json):     BeforeTool/AfterTool/AfterAgent/SessionStart (--dialect gemini-cli)
  *
  * Usage:
- *   node scripts/hook-guard.mjs [--only report|safety|all] [--dialect auto|antigravity|claude|codex|cursor]
+ *   node scripts/hook-guard.mjs [--only report|safety|all] [--dialect auto|antigravity|claude|codex|cursor|copilot|gemini-cli] [--event <Event>]
  *   node scripts/hook-guard.mjs --stats [--json] [--dir <base>]
  */
 
@@ -55,6 +57,7 @@ const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|
 
 const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
 const COPILOT_EVENTS = new Set(["sessionStart", "preToolUse", "postToolUse", "agentStop"]);
+const GEMINI_CLI_EVENTS = new Set(["BeforeTool", "AfterTool", "AfterAgent"]);
 
 const HIGH_RISK_FILE_RULES = [
   {
@@ -164,6 +167,9 @@ export function detectHookDialect(payload, forcedDialect = "auto") {
     return "copilot";
   }
   if (typeof payload.hook_event_name === "string") {
+    if (GEMINI_CLI_EVENTS.has(payload.hook_event_name)) {
+      return "gemini-cli";
+    }
     if (CURSOR_EVENTS.has(payload.hook_event_name) || Array.isArray(payload.workspace_roots)) {
       return "cursor";
     }
@@ -177,14 +183,17 @@ export function detectHookDialect(payload, forcedDialect = "auto") {
 
 function normalizeEventName(rawEvent, payload) {
   switch (rawEvent) {
+    case "BeforeTool":
     case "beforeShellExecution":
     case "preToolUse":
       return "PreToolUse";
+    case "AfterTool":
     case "afterFileEdit":
     case "postToolUse":
       return "PostToolUse";
     case "sessionStart":
       return "SessionStart";
+    case "AfterAgent":
     case "agentStop":
     case "stop":
       return "Stop";
@@ -276,7 +285,7 @@ function getShellCommand(args) {
 }
 
 function isCommandTool(toolName) {
-  return /^(?:run_command|run_in_terminal|bash|shell|powershell|pwsh|execute)$/i.test(toolName);
+  return /^(?:run_command|run_shell_command|run_in_terminal|bash|shell|powershell|pwsh|execute)$/i.test(toolName);
 }
 
 function inferRepoName(workspaceRoot) {
@@ -401,6 +410,14 @@ export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
 }
 
 function formatPreToolResult(dialect, { decision, reason }) {
+  if (dialect === "gemini-cli") {
+    if (decision === "allow") return {};
+    // Gemini CLI BeforeTool supports allow/deny (no ask); map HITL force_ask safely to "deny".
+    return {
+      decision: "deny",
+      reason,
+    };
+  }
   if (dialect === "copilot") {
     if (decision === "allow") return {};
     const mapped = decision === "force_ask" ? "ask" : decision;
@@ -440,6 +457,9 @@ function formatPreToolResult(dialect, { decision, reason }) {
 }
 
 function formatPostToolWarning(dialect, message) {
+  if (dialect === "gemini-cli") {
+    return { hookSpecificOutput: { additionalContext: message } };
+  }
   if (dialect === "copilot") {
     return { additionalContext: message };
   }
@@ -453,6 +473,9 @@ function formatPostToolWarning(dialect, message) {
 }
 
 function formatStopContinue(dialect, reason) {
+  if (dialect === "gemini-cli") {
+    return { decision: "deny", reason };
+  }
   if (dialect === "claude" || dialect === "codex" || dialect === "copilot") {
     return { decision: "block", reason };
   }
@@ -463,6 +486,9 @@ function formatStopContinue(dialect, reason) {
 }
 
 function formatSessionNotice(dialect, message) {
+  if (dialect === "gemini-cli") {
+    return { hookSpecificOutput: { additionalContext: message } };
+  }
   if (dialect === "copilot") {
     return { additionalContext: message };
   }

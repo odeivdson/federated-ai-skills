@@ -127,11 +127,13 @@ export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = 
 
   const targets = [
     { id: "antigravity", file: join(homeDir, ".gemini", "config", "hooks.json"), baseDir: join(homeDir, ".gemini", "config") },
+    { id: "gemini-cli", file: join(homeDir, ".gemini", "settings.json"), baseDir: join(homeDir, ".gemini") },
     { id: "claude", file: join(homeDir, ".claude", "settings.json"), baseDir: join(homeDir, ".claude") },
     { id: "codex", file: join(homeDir, ".codex", "hooks.json"), baseDir: join(homeDir, ".codex"), strictRoot: true },
     { id: "cursor", file: join(homeDir, ".cursor", "hooks.json"), baseDir: join(homeDir, ".cursor"), requireVersion: 1 },
     { id: "copilot", file: join(homeDir, ".copilot", "hooks", "federated-ai-skills.json"), baseDir: join(homeDir, ".copilot"), requireVersion: 1 },
     { id: "repo-copilot", file: join(root, ".github", "hooks", "federated-ai-skills.json"), baseDir: root, requireVersion: 1 },
+    { id: "repo-gemini-cli", file: join(root, ".gemini", "settings.json"), baseDir: root },
   ];
   if (vsCopilotDir) {
     targets.push({

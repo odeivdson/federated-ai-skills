@@ -14,6 +14,7 @@ import {
   buildCodexHooksConfig,
   buildCopilotHooksConfig,
   buildCursorHooksConfig,
+  buildGeminiCliHooksConfig,
 } from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, PLACEHOLDER_RE, ROOT } from "./validate-repo.mjs";
 
@@ -264,6 +265,7 @@ export function exportHooks(target, outDir, root = ROOT) {
     claude: ".claude",
     codex: ".codex",
     cursor: ".cursor",
+    "gemini-cli": ".gemini",
   };
   const ideDir = baseDirMap[target];
   if (!ideDir) return written;
@@ -285,6 +287,11 @@ export function exportHooks(target, outDir, root = ROOT) {
   } else if (target === "claude") {
     const dest = resolve(outDir, ideDir, "settings.json");
     const cfg = { hooks: buildClaudeHooksConfig(".claude/scripts/hook-guard.mjs") };
+    writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    written.push(dest);
+  } else if (target === "gemini-cli") {
+    const dest = resolve(outDir, ideDir, "settings.json");
+    const cfg = { hooks: buildGeminiCliHooksConfig(".gemini/scripts/hook-guard.mjs") };
     writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
     written.push(dest);
   } else if (target === "codex") {

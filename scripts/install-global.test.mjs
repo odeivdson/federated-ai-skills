@@ -248,6 +248,53 @@ describe("install-global", () => {
     }
   });
 
+  it("discovers, merges, and cleanly uninstalls Gemini CLI ~/.gemini/settings.json hooks without touching Antigravity", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-gemini-cli-"));
+    try {
+      mkdirSync(join(fakeHome, ".gemini", "config"), { recursive: true });
+      const settingsPath = join(fakeHome, ".gemini", "settings.json");
+      writeFileSync(
+        settingsPath,
+        JSON.stringify(
+          {
+            theme: "dark",
+            hooks: {
+              BeforeTool: [{ matcher: "read_file", hooks: [{ type: "command", command: "echo user-gem" }] }],
+            },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+
+      const discovered = discoverInstalledTools(fakeHome).map((t) => t.id);
+      assert.ok(discovered.includes("antigravity"));
+      assert.ok(discovered.includes("gemini-cli"));
+
+      installForTool("gemini-cli", fakeHome);
+      const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+      assert.equal(settings.theme, "dark");
+      assert.equal(settings.hooks.BeforeTool.length, 2);
+      assert.equal(settings.hooks.BeforeTool[1].hooks[0].timeout, 10000);
+      assert.equal(settings.hooks.AfterTool.length, 1);
+      assert.equal(settings.hooks.AfterAgent.length, 1);
+      assert.equal(settings.hooks.SessionStart.length, 1);
+
+      uninstallForTool("gemini-cli", fakeHome);
+      const after = JSON.parse(readFileSync(settingsPath, "utf8"));
+      assert.equal(after.theme, "dark");
+      assert.equal(after.hooks.BeforeTool.length, 1);
+      assert.equal(after.hooks.BeforeTool[0].hooks[0].command, "echo user-gem");
+      assert.equal(after.hooks.AfterTool, undefined);
+      assert.equal(after.hooks.AfterAgent, undefined);
+      assert.equal(after.hooks.SessionStart, undefined);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config")), true);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
   it("reports install status and cleanly uninstalls only managed files", () => {
     const fakeHome = mkdtempSync(join(tmpdir(), "fais-status-"));
     try {

@@ -25,6 +25,7 @@ import {
   buildCodexHooksConfig,
   buildCopilotHooksConfig,
   buildCursorHooksConfig,
+  buildGeminiCliHooksConfig,
   renderAgentForTool,
   renderSkillMarkdown,
 } from "./install-renderers.mjs";
@@ -40,6 +41,12 @@ const TOOL_DEFINITIONS = [
     label: "Antigravity",
     markers: [".gemini/config", ".gemini/antigravity", ".antigravity-ide"],
     targetRelDir: ".gemini/config",
+  },
+  {
+    id: "gemini-cli",
+    label: "Gemini CLI",
+    markers: [".gemini/settings.json"],
+    targetRelDir: ".gemini",
   },
   {
     id: "copilot",
@@ -322,7 +329,7 @@ export function installForTool(
         path: join(targetDir, "rules", `federated-${fm.name}.mdc`),
         content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
       });
-    } else if (toolId === "claude" || toolId === "universal") {
+    } else if (toolId === "claude" || toolId === "universal" || toolId === "gemini-cli") {
       plannedWrites.push({
         path: join(targetDir, "agents", `${fm.name}.md`),
         content: renderAgentForTool(toolId, fm.name, description, resolved, meta),
@@ -444,7 +451,7 @@ export function installForTool(
   const managedHooks = toolId === "antigravity" ? buildAntigravityHooksConfig() : null;
   const managedHookKeys = managedHooks ? Object.keys(managedHooks) : [];
   const managedHooksFormat =
-    toolId === "claude" || toolId === "codex" || toolId === "cursor" ? toolId : null;
+    toolId === "claude" || toolId === "codex" || toolId === "cursor" || toolId === "gemini-cli" ? toolId : null;
   const managedClaudeHooks = toolId === "claude";
 
   if (!dryRun) {
@@ -471,6 +478,8 @@ export function installForTool(
 
     if (managedHooksFormat === "claude") {
       mergeNestedHooksFile(join(targetDir, "settings.json"), buildClaudeHooksConfig(hookScriptPath));
+    } else if (managedHooksFormat === "gemini-cli") {
+      mergeNestedHooksFile(join(targetDir, "settings.json"), buildGeminiCliHooksConfig(hookScriptPath));
     } else if (managedHooksFormat === "codex") {
       mergeNestedHooksFile(join(targetDir, "hooks.json"), buildCodexHooksConfig(hookScriptPath), {
         strictHooksRoot: true,
@@ -656,7 +665,7 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
   }
   const effectiveFormat = managedHooksFormat ?? (managedClaudeHooks ? "claude" : null);
   if (effectiveFormat && !dryRun) {
-    if (effectiveFormat === "claude") {
+    if (effectiveFormat === "claude" || effectiveFormat === "gemini-cli") {
       removeNestedHooksFile(join(targetDir, "settings.json"));
     } else if (effectiveFormat === "codex") {
       removeNestedHooksFile(join(targetDir, "hooks.json"));
@@ -685,7 +694,7 @@ function printUsage() {
       "  --list                Only list discovered tools and exit",
       "  --status              Show installed catalog version and missing managed files (read-only)",
       "  --uninstall           Remove only manifest-managed files for selected targets",
-      "  --targets <a,b>       Comma-separated tool IDs (antigravity,universal,copilot,claude,cursor,codex)",
+      "  --targets <a,b>       Comma-separated tool IDs (antigravity,gemini-cli,universal,copilot,claude,cursor,codex)",
       "  --all                 Install for all supported tools + copy & build bundled MCPs",
       "  --context <yaml>      Optional context YAML file to pre-resolve placeholders",
       "  --home <dir>          Override home directory (defaults to os.homedir())",

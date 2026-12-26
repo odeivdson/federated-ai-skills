@@ -252,3 +252,32 @@ export function buildCopilotHooksConfig(hookScriptPath) {
     },
   };
 }
+
+export function buildGeminiCliHooksConfig(hookScriptPath) {
+  const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  const cmd = `node "${normalizedScript}" --dialect gemini-cli`;
+  return {
+    BeforeTool: [
+      {
+        matcher: "run_shell_command|write_file|replace|read_file",
+        hooks: [{ type: "command", name: "federated-safety-and-report-guard", command: cmd, timeout: 10000 }],
+      },
+    ],
+    AfterTool: [
+      {
+        matcher: "write_file|replace",
+        hooks: [{ type: "command", name: "federated-evidence-and-hygiene-guard", command: cmd, timeout: 15000 }],
+      },
+    ],
+    AfterAgent: [
+      {
+        hooks: [{ type: "command", name: "federated-evidence-gate-stop", command: cmd, timeout: 15000 }],
+      },
+    ],
+    SessionStart: [
+      {
+        hooks: [{ type: "command", name: "federated-session-resume", command: cmd, timeout: 10000 }],
+      },
+    ],
+  };
+}

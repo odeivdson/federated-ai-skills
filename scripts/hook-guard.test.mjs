@@ -768,4 +768,94 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("supports Gemini CLI (BeforeTool, AfterTool, AfterAgent, SessionStart) and repo hook export", () => {
+    const fx = makeFixture();
+    try {
+      // BeforeTool denies secret read / risky command (Gemini CLI maps HITL force_ask -> deny)
+      const beforeDeny = handleHookPayload(
+        {
+          hook_event_name: "BeforeTool",
+          session_id: "gem-1",
+          cwd: fx.repoDir,
+          tool_name: "run_shell_command",
+          tool_input: { command: "git push --force origin main" },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(beforeDeny.decision, "deny");
+      assert.match(beforeDeny.reason, /federated-safety-guard/);
+
+      const beforeAllow = handleHookPayload(
+        {
+          hook_event_name: "BeforeTool",
+          session_id: "gem-1",
+          cwd: fx.repoDir,
+          tool_name: "run_shell_command",
+          tool_input: { command: "npm test" },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(beforeAllow, {});
+
+      // AfterTool emits hookSpecificOutput.additionalContext on hygiene warning
+      const csFile = join(fx.repoDir, "src", "Clock.cs");
+      writeFileSync(csFile, "public class Clock { public object Now() => DateTime.Now; }\n", "utf8");
+      const afterWarn = handleHookPayload(
+        {
+          hook_event_name: "AfterTool",
+          session_id: "gem-1",
+          cwd: fx.repoDir,
+          tool_name: "write_file",
+          tool_input: { file_path: csFile },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.match(afterWarn.hookSpecificOutput.additionalContext, /DateTime\.Now/);
+
+      // SessionStart injects hookSpecificOutput.additionalContext when .ai/pipeline-state.md exists
+      mkdirSync(join(fx.repoDir, ".ai"), { recursive: true });
+      writeFileSync(join(fx.repoDir, ".ai", "pipeline-state.md"), "# State\n", "utf8");
+      const startRes = handleHookPayload(
+        { hook_event_name: "SessionStart", session_id: "gem-1", cwd: fx.repoDir },
+        { dialect: "gemini-cli" },
+      );
+      assert.match(startRes.hookSpecificOutput.additionalContext, /\.ai\/pipeline-state\.md/);
+
+      // AfterAgent maps Stop evidence failure to decision: "deny" (loop-guarded by stop_hook_active)
+      const reportPath = join(fx.tempBaseDir, "orders-service", "20261226-100000-app-audit-report.md");
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, "# Proactive Application Audit Report\n\nSee `src/missing.js:9`.\n", "utf8");
+      handleHookPayload(
+        {
+          hook_event_name: "AfterTool",
+          session_id: "gem-stop",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          tool_name: "write_file",
+          tool_input: { file_path: reportPath },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      const afterAgentDeny = handleHookPayload(
+        {
+          hook_event_name: "AfterAgent",
+          session_id: "gem-stop",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          stop_hook_active: false,
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(afterAgentDeny.decision, "deny");
+      assert.match(afterAgentDeny.reason, /federated-evidence-gate/);
+
+      const gemOut = join(fx.root, "export-gemini-cli");
+      const gemWritten = exportHooks("gemini-cli", gemOut);
+      assert.ok(gemWritten.includes(join(gemOut, ".gemini", "settings.json")));
+      assert.ok(gemWritten.includes(join(gemOut, ".gemini", "scripts", "hook-guard.mjs")));
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });
