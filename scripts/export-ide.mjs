@@ -12,6 +12,7 @@ import {
   buildAntigravityHooksConfig,
   buildClaudeHooksConfig,
   buildCodexHooksConfig,
+  buildCopilotHooksConfig,
   buildCursorHooksConfig,
 } from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, PLACEHOLDER_RE, ROOT } from "./validate-repo.mjs";
@@ -240,6 +241,24 @@ const HOOK_SUPPORT_SCRIPTS = [
 
 export function exportHooks(target, outDir, root = ROOT) {
   const written = [];
+  if (target === "copilot") {
+    const hooksDir = resolve(outDir, ".github", "hooks");
+    const scriptsDestDir = resolve(hooksDir, "scripts");
+    mkdirSync(scriptsDestDir, { recursive: true });
+    for (const scriptName of HOOK_SUPPORT_SCRIPTS) {
+      const src = resolve(root, "scripts", scriptName);
+      if (!existsSync(src)) continue;
+      const dest = resolve(scriptsDestDir, scriptName);
+      writeFileSync(dest, readFileSync(src, "utf8"), "utf8");
+      written.push(dest);
+    }
+    const dest = resolve(hooksDir, "federated-ai-skills.json");
+    const cfg = buildCopilotHooksConfig(".github/hooks/scripts/hook-guard.mjs");
+    writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
+    written.push(dest);
+    return written;
+  }
+
   const baseDirMap = {
     antigravity: ".agent",
     claude: ".claude",

@@ -609,15 +609,73 @@ describe("hook-guard", () => {
     }
   });
 
-  it("exportHooks exports self-contained workspace hooks for antigravity, claude, codex, and cursor", () => {
+  it("supports GitHub Copilot (VS Code, Visual Studio 2026, Copilot CLI) with stringified toolArgs and top-level decisions", () => {
     const fx = makeFixture();
     try {
-      for (const target of ["antigravity", "claude", "codex", "cursor"]) {
+      // Visual Studio 2026 powershell tool with JSON-encoded toolArgs
+      const vsAsk = handleHookPayload(
+        {
+          cwd: fx.repoDir,
+          toolName: "powershell",
+          toolArgs: JSON.stringify({ command: "git push --force origin main" }),
+        },
+        { dialect: "copilot", event: "PreToolUse", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(vsAsk.permissionDecision, "ask");
+      assert.match(vsAsk.permissionDecisionReason, /federated-safety-guard/);
+
+      // VS Code run_in_terminal safe command returns valid empty JSON {} (fail-closed safe)
+      const vscodeAllow = handleHookPayload(
+        {
+          cwd: fx.repoDir,
+          toolName: "run_in_terminal",
+          toolArgs: JSON.stringify({ command: "dotnet test" }),
+        },
+        { dialect: "copilot", event: "PreToolUse", baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(vscodeAllow, {});
+
+      // Copilot create tool writing ephemeral audit report in repo root is denied with top-level permissionDecision
+      const repoAuditDeny = handleHookPayload(
+        {
+          cwd: fx.repoDir,
+          toolName: "create",
+          toolArgs: JSON.stringify({
+            path: join(fx.repoDir, "app-audit-report.md"),
+            file_text: "# Proactive Application Audit Report\n",
+          }),
+        },
+        { dialect: "copilot", event: "PreToolUse", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(repoAuditDeny.permissionDecision, "deny");
+      assert.match(repoAuditDeny.permissionDecisionReason, /federated-report-guard/);
+
+      // Copilot sessionStart without hook_event_name relies cleanly on --event SessionStart
+      mkdirSync(join(fx.repoDir, ".ai"), { recursive: true });
+      writeFileSync(join(fx.repoDir, ".ai", "pipeline-state.md"), "# State\n", "utf8");
+      const startRes = handleHookPayload(
+        { cwd: fx.repoDir, sessionId: "vs-1" },
+        { dialect: "copilot", event: "SessionStart" },
+      );
+      assert.match(startRes.additionalContext, /\.ai\/pipeline-state\.md/);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("exportHooks exports self-contained workspace hooks for antigravity, claude, codex, cursor, and copilot", () => {
+    const fx = makeFixture();
+    try {
+      for (const target of ["antigravity", "claude", "codex", "cursor", "copilot"]) {
         const out = join(fx.root, `export-${target}`);
         const written = exportHooks(target, out);
         assert.ok(written.length >= 6, `Expected scripts + config for ${target}`);
         assert.ok(written.some((p) => p.endsWith("hook-guard.mjs")));
       }
+      const copilotOut = join(fx.root, "export-copilot");
+      const copilotCfgPath = join(copilotOut, ".github", "hooks", "federated-ai-skills.json");
+      const copilotWritten = exportHooks("copilot", copilotOut);
+      assert.ok(copilotWritten.includes(copilotCfgPath));
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

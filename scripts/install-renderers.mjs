@@ -230,3 +230,25 @@ export function buildCursorHooksConfig(hookScriptPath) {
     ],
   };
 }
+
+export function buildCopilotHooksConfig(hookScriptPath) {
+  const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  const entry = (eventName, timeoutSec) => {
+    const cmd = `node "${normalizedScript}" --dialect copilot --event ${eventName}`;
+    return {
+      type: "command",
+      bash: cmd,
+      powershell: cmd,
+      timeoutSec,
+    };
+  };
+  return {
+    version: 1,
+    hooks: {
+      sessionStart: [entry("SessionStart", 10)],
+      preToolUse: [entry("PreToolUse", 10)],
+      postToolUse: [entry("PostToolUse", 15)],
+      agentStop: [entry("Stop", 15)],
+    },
+  };
+}

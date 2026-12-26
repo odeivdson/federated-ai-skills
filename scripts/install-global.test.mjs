@@ -124,13 +124,36 @@ describe("install-global", () => {
     }
   });
 
-  it("exports copilot agents with .agent.md extension", () => {
+  it("exports copilot agents and installs Copilot CLI + Visual Studio Professional hooks cleanly", () => {
     const fakeHome = mkdtempSync(join(tmpdir(), "fais-copilot-"));
+    const fakeLocalAppData = join(fakeHome, "LocalAppData");
+    const vsCopilotDir = join(fakeLocalAppData, "Microsoft", "VisualStudio", "CopilotCli");
     try {
-      mkdirSync(join(fakeHome, ".copilot"), { recursive: true });
-      installForTool("copilot", fakeHome);
+      mkdirSync(vsCopilotDir, { recursive: true });
+      const discovered = discoverInstalledTools(fakeHome, { localAppData: fakeLocalAppData });
+      assert.ok(discovered.some((t) => t.id === "copilot" && t.detectedBy === "VisualStudio/CopilotCli"));
+
+      installForTool("copilot", fakeHome, { localAppData: fakeLocalAppData });
       assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "engineering-orchestrator.agent.md")), true);
       assert.equal(existsSync(join(fakeHome, ".copilot", "skills", "test-edge-cases", "SKILL.md")), true);
+
+      const userHookPath = join(fakeHome, ".copilot", "hooks", "federated-ai-skills.json");
+      const vsHookPath = join(vsCopilotDir, "hooks", "federated-ai-skills.json");
+      assert.equal(existsSync(userHookPath), true);
+      assert.equal(existsSync(vsHookPath), true);
+
+      const hookCfg = JSON.parse(readFileSync(vsHookPath, "utf8"));
+      assert.equal(hookCfg.version, 1);
+      assert.match(hookCfg.hooks.preToolUse[0].powershell, /--dialect copilot --event PreToolUse/);
+      assert.match(hookCfg.hooks.preToolUse[0].bash, /--dialect copilot --event PreToolUse/);
+
+      // Preserve user-created hook files while removing only federated-ai-skills.json on uninstall
+      const customVsHook = join(vsCopilotDir, "hooks", "custom-user-hook.json");
+      writeFileSync(customVsHook, '{"version":1,"hooks":{}}\n', "utf8");
+      uninstallForTool("copilot", fakeHome);
+      assert.equal(existsSync(userHookPath), false);
+      assert.equal(existsSync(vsHookPath), false);
+      assert.equal(existsSync(customVsHook), true);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }

@@ -23,6 +23,7 @@ import {
   buildAntigravityHooksConfig,
   buildClaudeHooksConfig,
   buildCodexHooksConfig,
+  buildCopilotHooksConfig,
   buildCursorHooksConfig,
   renderAgentForTool,
   renderSkillMarkdown,
@@ -113,11 +114,28 @@ function readGitMetadata(root = ROOT) {
   };
 }
 
-export function discoverInstalledTools(homeDir = homedir()) {
+function findVisualStudioCopilotDir(homeDir = homedir(), localAppData = undefined) {
+  const candidates = [];
+  if (typeof localAppData === "string" && localAppData.trim()) {
+    candidates.push(join(localAppData.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+  } else {
+    if (process.platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
+      candidates.push(join(process.env.LOCALAPPDATA.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+    }
+    candidates.push(join(homeDir, "AppData", "Local", "Microsoft", "VisualStudio", "CopilotCli"));
+  }
+  return candidates.find((dir) => existsSync(dir)) ?? null;
+}
+
+export function discoverInstalledTools(homeDir = homedir(), { localAppData } = {}) {
   const discovered = [];
 
   for (const def of TOOL_DEFINITIONS) {
-    const matchedMarker = def.markers.find((rel) => existsSync(join(homeDir, rel)));
+    let matchedMarker = def.markers.find((rel) => existsSync(join(homeDir, rel)));
+    if (!matchedMarker && def.id === "copilot") {
+      const vsCopilotDir = findVisualStudioCopilotDir(homeDir, localAppData);
+      if (vsCopilotDir) matchedMarker = "VisualStudio/CopilotCli";
+    }
     if (matchedMarker) {
       discovered.push({
         id: def.id,
@@ -150,18 +168,31 @@ function getTargetDirForTool(toolId, homeDir) {
 
 function readManifestData(manifestPath) {
   if (!existsSync(manifestPath)) {
-    return { managedFiles: [], managedHookKeys: [], managedClaudeHooks: false, managedHooksFormat: null };
+    return {
+      managedFiles: [],
+      managedExtraFiles: [],
+      managedHookKeys: [],
+      managedClaudeHooks: false,
+      managedHooksFormat: null,
+    };
   }
   try {
     const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
     return {
       managedFiles: Array.isArray(parsed.managedFiles) ? parsed.managedFiles : [],
+      managedExtraFiles: Array.isArray(parsed.managedExtraFiles) ? parsed.managedExtraFiles : [],
       managedHookKeys: Array.isArray(parsed.managedHookKeys) ? parsed.managedHookKeys : [],
       managedClaudeHooks: Boolean(parsed.managedClaudeHooks),
       managedHooksFormat: typeof parsed.managedHooksFormat === "string" ? parsed.managedHooksFormat : null,
     };
   } catch {
-    return { managedFiles: [], managedHookKeys: [], managedClaudeHooks: false, managedHooksFormat: null };
+    return {
+      managedFiles: [],
+      managedExtraFiles: [],
+      managedHookKeys: [],
+      managedClaudeHooks: false,
+      managedHooksFormat: null,
+    };
   }
 }
 
@@ -230,7 +261,7 @@ function removeNestedHooksFile(filePath, { ignoreRootKeys = [] } = {}) {
 export function installForTool(
   toolId,
   homeDir = homedir(),
-  { root = ROOT, contextValues = {}, dryRun = false, clean = true } = {},
+  { root = ROOT, contextValues = {}, dryRun = false, clean = true, localAppData } = {},
 ) {
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
@@ -378,14 +409,37 @@ export function installForTool(
     }
   }
 
+  const hookScriptPath = join(targetDir, "scripts", "hook-guard.mjs");
+  const managedExtraFiles = [];
+  if (toolId === "copilot") {
+    const copilotHooksJson = `${JSON.stringify(buildCopilotHooksConfig(hookScriptPath), null, 2)}\n`;
+    plannedWrites.push({
+      path: join(targetDir, "hooks", "federated-ai-skills.json"),
+      content: copilotHooksJson,
+    });
+    const vsCopilotDir = findVisualStudioCopilotDir(homeDir, localAppData);
+    if (vsCopilotDir) {
+      managedExtraFiles.push({
+        path: join(vsCopilotDir, "hooks", "federated-ai-skills.json"),
+        content: copilotHooksJson,
+      });
+    }
+  }
+
   const nextManagedSet = new Set(plannedWrites.map((w) => w.path));
+  const nextExtraSet = new Set(managedExtraFiles.map((w) => w.path));
   const resolvedTarget = resolve(targetDir);
-  const previousManifest = clean ? readManifestData(manifestPath) : { managedFiles: [], managedHookKeys: [] };
+  const previousManifest = clean
+    ? readManifestData(manifestPath)
+    : { managedFiles: [], managedExtraFiles: [], managedHookKeys: [] };
   const removed = previousManifest.managedFiles.filter((oldPath) => {
     const resolvedOld = resolve(oldPath);
     const isInside = resolvedOld.startsWith(`${resolvedTarget}${sep}`);
     return isInside && !nextManagedSet.has(oldPath) && existsSync(oldPath);
   });
+  const removedExtra = (previousManifest.managedExtraFiles ?? []).filter(
+    (oldPath) => !nextExtraSet.has(oldPath) && existsSync(oldPath),
+  );
 
   const managedHooks = toolId === "antigravity" ? buildAntigravityHooksConfig() : null;
   const managedHookKeys = managedHooks ? Object.keys(managedHooks) : [];
@@ -394,10 +448,10 @@ export function installForTool(
   const managedClaudeHooks = toolId === "claude";
 
   if (!dryRun) {
-    for (const oldPath of removed) {
+    for (const oldPath of [...removed, ...removedExtra]) {
       rmSync(oldPath, { force: true });
     }
-    for (const item of plannedWrites) {
+    for (const item of [...plannedWrites, ...managedExtraFiles]) {
       mkdirSync(dirname(item.path), { recursive: true });
       writeFileSync(item.path, item.content, "utf8");
     }
@@ -415,7 +469,6 @@ export function installForTool(
       writeFileSync(hooksPath, `${JSON.stringify(mergedHooks, null, 2)}\n`, "utf8");
     }
 
-    const hookScriptPath = join(targetDir, "scripts", "hook-guard.mjs");
     if (managedHooksFormat === "claude") {
       mergeNestedHooksFile(join(targetDir, "settings.json"), buildClaudeHooksConfig(hookScriptPath));
     } else if (managedHooksFormat === "codex") {
@@ -439,6 +492,7 @@ export function installForTool(
           gitCommit: gitMeta.gitCommit,
           versions,
           managedFiles: [...nextManagedSet],
+          managedExtraFiles: [...nextExtraSet],
           managedHookKeys,
           managedClaudeHooks,
           managedHooksFormat,
@@ -453,8 +507,8 @@ export function installForTool(
   return {
     toolId,
     targetDir,
-    written: plannedWrites.map((w) => w.path),
-    removed,
+    written: [...plannedWrites, ...managedExtraFiles].map((w) => w.path),
+    removed: [...removed, ...removedExtra],
     managedHookKeys,
     managedClaudeHooks,
     managedHooksFormat,
@@ -568,7 +622,8 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
   const resolvedTarget = resolve(targetDir);
-  const { managedFiles, managedHookKeys, managedClaudeHooks, managedHooksFormat } = readManifestData(manifestPath);
+  const { managedFiles, managedExtraFiles, managedHookKeys, managedClaudeHooks, managedHooksFormat } =
+    readManifestData(manifestPath);
   const removed = [];
   for (const oldPath of managedFiles) {
     const resolvedOld = resolve(oldPath);
@@ -576,6 +631,14 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
     if (!existsSync(oldPath)) continue;
     if (!dryRun) rmSync(oldPath, { force: true });
     removed.push(oldPath);
+  }
+  for (const extraPath of managedExtraFiles) {
+    if (!extraPath.endsWith(`${sep}federated-ai-skills.json`) && !extraPath.endsWith("/federated-ai-skills.json")) {
+      continue;
+    }
+    if (!existsSync(extraPath)) continue;
+    if (!dryRun) rmSync(extraPath, { force: true });
+    removed.push(extraPath);
   }
   if (managedHookKeys.length > 0) {
     const hooksPath = join(targetDir, "hooks.json");

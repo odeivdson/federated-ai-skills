@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**45 skills · 4 agents · 8 MCP servers · 22 scripts · 18 templates · 26 golden evals · 82 automated tests**
+**45 skills · 4 agents · 8 MCP servers · 22 scripts · 19 templates · 26 golden evals · 83 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -167,7 +167,7 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Native lifecycle hook handler (auto-merged for Antigravity `~/.gemini/config/hooks.json`, Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`, and Cursor `~/.cursor/hooks.json`; also exportable per-repo via `export-ide.mjs --include-hooks`): blocks reports in IDE/repo dirs, hardcoded secrets, and theater tests; enforces HITL approval on contracts/migrations/BPMN/prod IaC/destructive commands; runs `verify-evidence.mjs`, `check-bpmn.mjs`, and single-file hygiene checks; auto-resumes `.ai/pipeline-state.md`; inspect metrics via `--stats` |
+| `hook-guard.mjs` | Native lifecycle hook handler across **all 5 IDEs** — Antigravity (`~/.gemini/config/hooks.json`), Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/hooks.json`), Cursor (`~/.cursor/hooks.json`), and GitHub Copilot (`~/.copilot/hooks/federated-ai-skills.json`, Visual Studio 2026 `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli\hooks\`, and `.github/hooks/federated-ai-skills.json` for VS Code / VS 2026 / Cloud Agent via `export-ide.mjs --include-hooks`; plus `templates/pre-commit-hygiene.template` for VS 2022): blocks reports in IDE/repo dirs, hardcoded secrets, and theater tests; enforces HITL approval on contracts/migrations/BPMN/prod IaC/destructive commands; runs `verify-evidence.mjs`, `check-bpmn.mjs`, and single-file hygiene checks; auto-resumes `.ai/pipeline-state.md`; inspect metrics via `--stats` |
 
 ---
 

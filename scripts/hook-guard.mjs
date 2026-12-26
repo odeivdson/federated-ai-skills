@@ -51,7 +51,8 @@ const HYGIENE_SELF_FILES_RE = /(?:^|\/)(?:check-repo-hygiene|validate-repo|hook-
 const HYGIENE_CODE_EXTS = new Set([".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
 const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
 
-const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "preToolUse", "postToolUse", "stop"]);
+const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
+const COPILOT_EVENTS = new Set(["sessionStart", "preToolUse", "postToolUse", "agentStop"]);
 
 const HIGH_RISK_FILE_RULES = [
   {
@@ -120,19 +121,39 @@ function isIdeInternalPath(targetPath, artifactDirectoryPath) {
   );
 }
 
+function parseMaybeJsonObject(value) {
+  if (!value) return null;
+  if (typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function detectHookDialect(payload, forcedDialect = "auto") {
   if (forcedDialect && forcedDialect !== "auto") return forcedDialect;
   if (!payload || typeof payload !== "object") return "antigravity";
+  if (typeof payload.toolName === "string" || payload.toolArgs !== undefined) {
+    return "copilot";
+  }
   if (typeof payload.hook_event_name === "string") {
     if (CURSOR_EVENTS.has(payload.hook_event_name) || Array.isArray(payload.workspace_roots)) {
       return "cursor";
+    }
+    if (COPILOT_EVENTS.has(payload.hook_event_name)) {
+      return "copilot";
     }
     if (!payload.hookEventName) return "claude";
   }
   return "antigravity";
 }
 
-function normalizeEventName(rawEvent) {
+function normalizeEventName(rawEvent, payload) {
   switch (rawEvent) {
     case "beforeShellExecution":
     case "preToolUse":
@@ -140,9 +161,15 @@ function normalizeEventName(rawEvent) {
     case "afterFileEdit":
     case "postToolUse":
       return "PostToolUse";
+    case "sessionStart":
+      return "SessionStart";
+    case "agentStop":
     case "stop":
       return "Stop";
     default:
+      if (!rawEvent && (typeof payload?.toolName === "string" || payload?.toolArgs !== undefined)) {
+        return payload?.toolResult !== undefined ? "PostToolUse" : "PreToolUse";
+      }
       return rawEvent;
   }
 }
@@ -150,23 +177,23 @@ function normalizeEventName(rawEvent) {
 function normalizeInput(payload, forcedDialect = "auto") {
   const dialect = detectHookDialect(payload, forcedDialect);
   const rawEvent = String(payload?.hookEventName ?? payload?.hook_event_name ?? "");
-  const event = normalizeEventName(rawEvent);
+  const event = normalizeEventName(rawEvent, payload);
   const toolName =
     rawEvent === "beforeShellExecution"
       ? "Bash"
       : rawEvent === "afterFileEdit"
         ? "Edit"
-        : String(payload?.toolCall?.name ?? payload?.tool_name ?? "");
+        : String(payload?.toolCall?.name ?? payload?.tool_name ?? payload?.toolName ?? "");
   const args =
-    payload?.toolCall?.args && typeof payload.toolCall.args === "object"
-      ? payload.toolCall.args
-      : payload?.tool_input && typeof payload.tool_input === "object"
-        ? payload.tool_input
-        : {
-            ...(typeof payload?.command === "string" ? { command: payload.command } : {}),
-            ...(typeof payload?.file_path === "string" ? { file_path: payload.file_path } : {}),
-          };
-  const conversationId = String(payload?.conversationId ?? payload?.conversation_id ?? payload?.session_id ?? "default");
+    parseMaybeJsonObject(payload?.toolCall?.args) ??
+    parseMaybeJsonObject(payload?.tool_input) ??
+    parseMaybeJsonObject(payload?.toolArgs) ?? {
+      ...(typeof payload?.command === "string" ? { command: payload.command } : {}),
+      ...(typeof payload?.file_path === "string" ? { file_path: payload.file_path } : {}),
+    };
+  const conversationId = String(
+    payload?.conversationId ?? payload?.conversation_id ?? payload?.sessionId ?? payload?.session_id ?? "default",
+  );
   const continuationActive = Boolean(payload?.continuationActive ?? payload?.stop_hook_active ?? false);
   const terminationReason = String(payload?.terminationReason ?? "");
   const artifactDirectoryPath =
@@ -202,6 +229,7 @@ function getTargetFile(args) {
     args.file_path ??
     args.filePath ??
     args.path ??
+    args.file ??
     "";
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
@@ -214,17 +242,19 @@ function getWrittenContent(args) {
     args.replacementContent ??
     args.content ??
     args.new_string ??
+    args.new_str ??
+    args.file_text ??
     "";
   return typeof raw === "string" ? raw : "";
 }
 
 function getShellCommand(args) {
-  const raw = args.CommandLine ?? args.commandLine ?? args.command ?? "";
+  const raw = args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd ?? args.script ?? "";
   return typeof raw === "string" ? raw : "";
 }
 
 function isCommandTool(toolName) {
-  return /^(?:run_command|bash|shell)$/i.test(toolName);
+  return /^(?:run_command|run_in_terminal|bash|shell|powershell|pwsh|execute)$/i.test(toolName);
 }
 
 function inferRepoName(workspaceRoot) {
@@ -349,6 +379,14 @@ export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
 }
 
 function formatPreToolResult(dialect, { decision, reason }) {
+  if (dialect === "copilot") {
+    if (decision === "allow") return {};
+    const mapped = decision === "force_ask" ? "ask" : decision;
+    return {
+      permissionDecision: mapped,
+      permissionDecisionReason: reason,
+    };
+  }
   if (dialect === "cursor") {
     const permission = decision === "force_ask" ? "ask" : decision;
     if (permission === "allow") return { permission: "allow" };
@@ -380,6 +418,9 @@ function formatPreToolResult(dialect, { decision, reason }) {
 }
 
 function formatPostToolWarning(dialect, message) {
+  if (dialect === "copilot") {
+    return { additionalContext: message };
+  }
   if (dialect === "claude" || dialect === "codex") {
     return { decision: "block", reason: message };
   }
@@ -390,7 +431,7 @@ function formatPostToolWarning(dialect, message) {
 }
 
 function formatStopContinue(dialect, reason) {
-  if (dialect === "claude" || dialect === "codex") {
+  if (dialect === "claude" || dialect === "codex" || dialect === "copilot") {
     return { decision: "block", reason };
   }
   if (dialect === "cursor") {
@@ -400,6 +441,9 @@ function formatStopContinue(dialect, reason) {
 }
 
 function formatSessionNotice(dialect, message) {
+  if (dialect === "copilot") {
+    return { additionalContext: message };
+  }
   if (dialect === "claude" || dialect === "codex") {
     return {
       hookSpecificOutput: {
@@ -719,8 +763,8 @@ export function handleSessionStart(payload, { dialect: forcedDialect = "auto" } 
 }
 
 export function handleHookPayload(payload, options = {}) {
-  const rawEvent = String(payload?.hookEventName ?? payload?.hook_event_name ?? "");
-  const event = normalizeEventName(rawEvent);
+  const rawEvent = String(options.event ?? payload?.hookEventName ?? payload?.hook_event_name ?? "");
+  const event = normalizeEventName(rawEvent, payload);
   switch (event) {
     case "PreToolUse":
       return handlePreToolUse(payload, options);
@@ -743,6 +787,7 @@ function parseCliOptions(argv = process.argv.slice(2)) {
   return {
     only: getArg("--only") ?? "all",
     dialect: getArg("--dialect") ?? "auto",
+    event: getArg("--event"),
     stats: argv.includes("--stats"),
     json: argv.includes("--json"),
     dir: getArg("--dir"),
@@ -780,7 +825,11 @@ async function main() {
       return;
     }
     const payload = JSON.parse(raw);
-    const result = handleHookPayload(payload, { only: options.only, dialect: options.dialect });
+    const result = handleHookPayload(payload, {
+      only: options.only,
+      dialect: options.dialect,
+      ...(options.event ? { event: options.event } : {}),
+    });
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch {
     process.stdout.write("{}\n");

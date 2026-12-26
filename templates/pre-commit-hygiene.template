@@ -1,0 +1,46 @@
+#!/usr/bin/env sh
+# IDE-agnostic deterministic Git pre-commit guard (works in Visual Studio 2022/2026, VS Code, CLI, Linux/macOS/Windows Git).
+# Install in a target repository:
+#   cp templates/pre-commit-hygiene.template .githooks/pre-commit
+#   git config core.hooksPath .githooks
+#   chmod +x .githooks/pre-commit
+
+set -eu
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "[pre-commit] WARNING: node not found in PATH; skipping federated-ai-skills hygiene check." >&2
+  exit 0
+fi
+
+find_script() {
+  name="$1"
+  for candidate in \
+    ".github/hooks/scripts/$name" \
+    "scripts/$name" \
+    "$HOME/.agents/scripts/$name" \
+    "$HOME/.copilot/scripts/$name"
+  do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+HYGIENE_SCRIPT="$(find_script check-repo-hygiene.mjs || true)"
+BPMN_SCRIPT="$(find_script check-bpmn.mjs || true)"
+
+if [ -n "$HYGIENE_SCRIPT" ]; then
+  node "$HYGIENE_SCRIPT" .
+fi
+
+if [ -n "$BPMN_SCRIPT" ]; then
+  STAGED_BPMN="$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.bpmn$' || true)"
+  if [ -n "$STAGED_BPMN" ]; then
+    printf '%s\n' "$STAGED_BPMN" | while IFS= read -r bpmn_file; do
+      [ -n "$bpmn_file" ] || continue
+      node "$BPMN_SCRIPT" "$bpmn_file"
+    done
+  fi
+fi
