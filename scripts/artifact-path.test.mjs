@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatUtcTimestamp, listArtifacts, resolveArtifactPath } from "./artifact-path.mjs";
+import { formatUtcTimestamp, detectRepoName, listArtifacts, resolveArtifactPath } from "./artifact-path.mjs";
 
 const SCRIPT_PATH = resolve(fileURLToPath(new URL("./artifact-path.mjs", import.meta.url)));
 
@@ -59,6 +59,34 @@ describe("artifact-path", () => {
       assert.deepEqual(listOut, [newer]);
     } finally {
       rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it("resolves main repository name when called from a linked Git worktree", () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), "artifact-wt-test-"));
+    const mainRepo = join(tempRoot, "my-main-repo");
+    const linkedWt = join(tempRoot, "my-main-repo-feat-auth");
+    try {
+      mkdirSync(mainRepo, { recursive: true });
+      execFileSync("git", ["init", "-b", "main"], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["config", "user.name", "Test User"], { cwd: mainRepo, stdio: "ignore" });
+      writeFileSync(join(mainRepo, "README.md"), "# test\n", "utf8");
+      execFileSync("git", ["add", "README.md"], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["commit", "-m", "init"], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["worktree", "add", "-b", "feat/auth", linkedWt], { cwd: mainRepo, stdio: "ignore" });
+
+      assert.equal(detectRepoName(mainRepo), "my-main-repo");
+      assert.equal(detectRepoName(linkedWt), "my-main-repo");
+
+      const wtOut = execFileSync(process.execPath, [SCRIPT_PATH, "audit.md", "--dir", tempRoot], {
+        cwd: linkedWt,
+        encoding: "utf8",
+      }).trim();
+      assert.ok(wtOut.includes("my-main-repo"), `expected main repo name in ${wtOut}`);
+      assert.ok(!wtOut.includes("my-main-repo-feat-auth"), `did not expect worktree suffix in ${wtOut}`);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

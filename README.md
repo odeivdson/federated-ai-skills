@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**45 skills · 4 agents · 8 MCP servers · 22 scripts · 21 templates · 26 golden evals · 88 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 22 scripts · 21 templates · 27 golden evals · 89 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -72,6 +72,7 @@ A **domain-agnostic, modular catalog of AI Skills and Agents** built for softwar
 | [`overload-resilience-check`](skills/overload-resilience-check/SKILL.md) | Audits `p50/p95/p99` tail amplification, backpressure, load shedding, and SPOFs | `stable` |
 | [`local-evidence-pack`](skills/local-evidence-pack/SKILL.md) | Collects local verification evidence into `<SystemDrive>\temp\federated-ai-skills\<repo>\evidences\<JIRA-KEY>\local\` (Linux/macOS: `/tmp/...`) with Xray mapping and gated Jira updates | `stable` |
 | [`camunda-bpmn-authority`](skills/camunda-bpmn-authority/SKILL.md) | Audits, hardens, refactors, and BPMNDI-aligns Camunda 7/8 BPMN, DMN, and Form workflows | `stable` |
+| [`orca-worktree-orchestration`](skills/orca-worktree-orchestration/SKILL.md) | Optional Orca (`orca.dev`) integration to isolate parallel write tasks in Git worktrees with graceful fallback | `stable` |
 
 ### Agents (`agents/*.md`)
 
@@ -131,7 +132,7 @@ node scripts/install-global.mjs --targets copilot,claude,gemini-cli --build-mcps
 # 2. Configure MCP credentials and verify connectivity + installed IDE hooks
 #    Generated MCP config with resolved paths: ~/.agents/mcp-config.json (use --print-mcp to print)
 node scripts/doctor.mjs
-node ~/.agents/mcps/scripts/doctor.mjs
+node ~/.agents/scripts/doctor.mjs
 
 # 3. Check install status, uninstall managed files, or update ~ from git
 node scripts/install-global.mjs --status
@@ -203,7 +204,7 @@ node scripts/hook-guard.mjs --stats
 
 Local MCP environment permissions (`dev`/`hml` gated writes with `dryRun` + human approval; `prod` read-only) are documented in [`mcps/mcp-policy.example.json`](mcps/mcp-policy.example.json) and verified automatically by `node scripts/doctor.mjs`.
 
-Behavioral regression scenarios (26 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md), [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md) (on-demand guardrails, prompt-injection protection, language policy, and 5-line HITL decision card), and [`docs/getting-started-squad.md`](docs/getting-started-squad.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, references, or scripts.
+Behavioral regression scenarios (27 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md), [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md) (on-demand guardrails, prompt-injection protection, language policy, and 5-line HITL decision card), and [`docs/getting-started-squad.md`](docs/getting-started-squad.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, references, or scripts.
 
 ---
 

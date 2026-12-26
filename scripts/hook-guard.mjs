@@ -21,7 +21,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveArtifactPath } from "./artifact-path.mjs";
+import { detectRepoName, resolveArtifactPath } from "./artifact-path.mjs";
 import { analyzeBpmnXml } from "./check-bpmn.mjs";
 import { scanBuffer } from "./check-repo-hygiene.mjs";
 import { verifyReport } from "./verify-evidence.mjs";
@@ -289,7 +289,7 @@ function isCommandTool(toolName) {
 }
 
 function inferRepoName(workspaceRoot) {
-  return basename(workspaceRoot) || "repo";
+  return detectRepoName(workspaceRoot) || "repo";
 }
 
 function isLikelyGeneratedReport(targetPath, content) {

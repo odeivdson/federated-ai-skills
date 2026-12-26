@@ -17,8 +17,9 @@
  *   node scripts/artifact-path.mjs --latest [--repo <name>] [--dir <base>]
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 function pad(n) {
@@ -45,6 +46,27 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "") || "report";
 }
 
+export function detectRepoName(cwd = process.cwd()) {
+  try {
+    const commonDir = execFileSync("git", ["rev-parse", "--git-common-dir"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (commonDir) {
+      const absCommon = resolve(cwd, commonDir);
+      const base = basename(absCommon);
+      if (base === ".git") {
+        return basename(dirname(absCommon));
+      }
+      return base.replace(/\.git$/i, "") || basename(cwd);
+    }
+  } catch {
+    // Not inside a git repository or git unavailable; fall back to directory name.
+  }
+  return basename(cwd);
+}
+
 function defaultBaseDir() {
   return process.env.FEDERATED_ARTIFACTS_DIR?.trim() ||
     (process.platform === "win32"
@@ -52,14 +74,14 @@ function defaultBaseDir() {
       : "/tmp/federated-ai-skills");
 }
 
-export function resolveArtifactDir({ repo = basename(process.cwd()), baseDir = defaultBaseDir() } = {}) {
+export function resolveArtifactDir({ repo = detectRepoName(), baseDir = defaultBaseDir() } = {}) {
   return join(baseDir, slugify(repo));
 }
 
 export function resolveArtifactPath(
   reportName,
   {
-    repo = basename(process.cwd()),
+    repo = detectRepoName(),
     baseDir = defaultBaseDir(),
     now = new Date(),
   } = {},
@@ -69,7 +91,7 @@ export function resolveArtifactPath(
   return join(resolveArtifactDir({ repo, baseDir }), `${stamp}-${safeName}`);
 }
 
-export function listArtifacts({ repo = basename(process.cwd()), baseDir = defaultBaseDir(), limit = 20 } = {}) {
+export function listArtifacts({ repo = detectRepoName(), baseDir = defaultBaseDir(), limit = 20 } = {}) {
   const dir = resolveArtifactDir({ repo, baseDir });
   if (!existsSync(dir)) return [];
 

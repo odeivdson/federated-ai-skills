@@ -14,7 +14,7 @@ After installation, devs don't need to memorize CLI flags — just ask `engineer
 
 For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template`, or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
-## 2. Five Daily Copy-Paste Prompts
+## 2. Six Daily Copy-Paste Prompts
 
 1. **Feature / Bugfix (Contract-First):**
    > Act as `engineering-orchestrator`. Plan and implement `<describe feature/fix>` anchored on `contracts/` with unit/edge-case tests (`>=90%` real coverage, zero theater tests) and summarize the diff for `pull_request_template.md`.
@@ -26,3 +26,14 @@ For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider*
    > Act as `camunda-bpmn-authority` on `<file.bpmn>`. Confirm production engine version (C7 vs. C8/Zeebe), run `node scripts/check-bpmn.mjs <file.bpmn>`, audit scripts/DMN/transactions, and separate execution changes from `BPMNDI` visual diffs.
 5. **Proactive Service Health Audit:**
    > Act as `engineering-orchestrator` and run `proactive-app-audit` + `security-auditor` in read-only mode on this repository. Save the report via `artifact-path.mjs` under `<SystemDrive>\temp\federated-ai-skills\<repo>\` (Linux/macOS: `/tmp/...`) and output the 7-pillar scorecard and prioritized `P0`–`P3` roadmap grounded in observed `file:line` evidence.
+6. **Parallel Tasks in Isolated Worktrees (Orca or Native Git):**
+   > Act as `engineering-orchestrator` using `orca-worktree-orchestration` to split `<Task A>` and `<Task B>` after freezing `contracts/`. Use `ORCA_WORKTREE` if an active Orca runtime (`orca`/`orca-ide status --json`) is available, or `GIT_WORKTREE_ISOLATED` (`git worktree add` for VS Code/JetBrains/Visual Studio), integrate changes, run tests, and report cleanup + review isolation (`BLIND_SUBAGENT` or `SINGLE_SESSION_FALLBACK`).
+
+## 3. Optional Parallel Worktrees with Orca (`orca.dev`)
+
+If your squad uses **Orca** (`orca.dev`) to run multiple coding agents concurrently, skills installed globally under `~/.agents/skills/` are automatically available to Orca workspaces.
+
+- When parallel file-modifying tasks are planned, `engineering-orchestrator` delegates branch/worktree isolation to `orca-worktree-orchestration` **only** when the CLI (`orca`, or `orca-ide` on Linux) is installed, `<orca-bin> status --json` succeeds, and the session runs inside an Orca-managed worktree (`ORCA_WORKTREE`).
+- Without Orca, **VS Code**, **JetBrains/Rider**, and **Visual Studio** users can still use the intermediate `GIT_WORKTREE_ISOLATED` fallback (native `git worktree add`, only for 2+ independent write tasks—watch `.NET` `dotnet restore`/memory cost in Visual Studio), and `artifact-path.mjs` keeps reports grouped under the main repository name via `git rev-parse --git-common-dir`.
+- For single-task edits or when worktree isolation is unneeded, it falls back seamlessly to `SINGLE_WORKSPACE_FALLBACK` with zero extra setup required.
+

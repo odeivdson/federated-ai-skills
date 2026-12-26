@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.8",
+  "catalogVersion": "1.5.10",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -319,6 +319,13 @@
       "version": "1.2.0",
       "status": "stable",
       "summary": "Primary technical authority for auditing, hardening, refactoring, and BPMNDI-aligning Camunda 7/8 BPMN, DMN, and Form workflows."
+    },
+    {
+      "name": "orca-worktree-orchestration",
+      "path": "skills/orca-worktree-orchestration/SKILL.md",
+      "version": "1.0.1",
+      "status": "stable",
+      "summary": "Optional Orca (orca.dev) integration to isolate concurrent write tasks in Git worktrees with cross-platform detection (orca/orca-ide), live runtime verification, decision gates, and graceful fallback."
     }
   ],
   "agents": [
@@ -346,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.4.7",
+      "version": "1.4.9",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

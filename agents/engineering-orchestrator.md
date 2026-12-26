@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.4.7
+version: 1.4.9
 status: stable
 layer: public-core
 compatible_with:
@@ -89,11 +89,12 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Find or open the latest / recent generated reports | `artifact-path.mjs --latest` / `--list` | Prefer repo `scripts/artifact-path.mjs`, fallback to `~/.agents/scripts/artifact-path.mjs`; return exact saved path(s) |
 | Check IDE hooks, MCPs, or local environment health | `doctor.mjs` (plus `--context .ai/context.yaml` if present) | Prefer repo `scripts/doctor.mjs`, fallback to `~/.agents/scripts/doctor.mjs`; report only actionable items |
 | Review hook blocks / guardrail stats | `hook-guard.mjs --stats` | Prefer repo `scripts/hook-guard.mjs`, fallback to `~/.agents/scripts/hook-guard.mjs`; summarize counts concisely |
+| Parallel write/implementation tasks in isolated Git worktrees (Orca or native Git) | `orca-worktree-orchestration` (optional) -> `pr-reviewer` + `security-auditor` | Prefer `ORCA_WORKTREE` when `orca`/`orca-ide` `status --json` succeeds; else `GIT_WORKTREE_ISOLATED` (`git worktree add`, 2+ independent write tasks) or `SINGLE_WORKSPACE_FALLBACK` |
 
 ## Execution Rules
 
 1. **Lazy Skill Loading:** Never preload all skills into context; read only the `SKILL.md` or `agents/*.md` needed for the current step.
-2. **Parallel Subagent Execution:** For `HIGH`-risk PR reviews and release-readiness gates, dispatch independent read-only checks (`pr-reviewer`, `security-auditor`, `jira-story-alignment`) in parallel and synthesize their findings before the human checkpoint. Always report each subagent's actual execution isolation mode (`BLIND_SUBAGENT` or `SINGLE_SESSION_FALLBACK`) explicitly in the final synthesis so single-window audits are never masked as isolated reviews.
+2. **Parallel Subagent & Worktree Execution:** For `HIGH`-risk PR reviews and release-readiness gates, dispatch independent read-only checks (`pr-reviewer`, `security-auditor`, `jira-story-alignment`) in parallel and synthesize their findings before the human checkpoint. When scheduling 2+ concurrent **file-modifying** tasks, optionally delegate physical branch/worktree isolation to `orca-worktree-orchestration` (workspace mode: `ORCA_WORKTREE` when an active Orca runtime is available, `GIT_WORKTREE_ISOLATED` via native `git worktree` across VS Code/JetBrains/Visual Studio otherwise—respecting Visual Studio `.NET` restore/memory cost—or `SINGLE_WORKSPACE_FALLBACK` for single tasks) before integrating results and running `pr-reviewer` / `security-auditor`. Report both dimensions distinctly when applicable: use `BLIND_SUBAGENT` or `SINGLE_SESSION_FALLBACK` for `Context Isolation` in read-only audit/review reports (required by `verify-evidence.mjs`), and report `ORCA_WORKTREE` / `GIT_WORKTREE_ISOLATED` / `SINGLE_WORKSPACE_FALLBACK` solely for write-workspace isolation.
 3. **Pipeline State Checkpoint & Auto-Resume:** For multi-step pipelines (3+ steps), maintain `.ai/pipeline-state.md` using `templates/pipeline-state-template.md` after each completed milestone/approval so any new or compacted session resumes without losing working memory.
 4. **Evidence-Only & Anti-Bias Gate:** Never invent undocumented rules, callers, flows, or test results; mark uninspected paths as `UNVERIFIED (not observed)`. For critical read-only analyses (Code Review, Security/App Audit, Bug/Incident RCA, DLQ Triage), automatically load `critical-evidence-gate`, dispatch independent subagent(s) with **raw artifacts only** (omitting author rationale or prior hypotheses to prevent anchoring, or explicitly mark `SINGLE_SESSION_FALLBACK` if subagent isolation is unavailable), require `Epistemic Status` + `Falsification Check` (or >=2 competing hypotheses for RCA), and verify generated reports via `node scripts/verify-evidence.mjs <report-path>` when available.
 5. **Human Checkpoint:** Stop and ask for confirmation before editing code whenever a pipeline touches shared contracts (`{{CTX_CONTRACTS_DIR}}`) or flags `HIGH` regression risk.
