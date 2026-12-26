@@ -274,14 +274,38 @@ describe("hook-guard", () => {
   it("SessionStart injects auto-resume reminder only when .ai/pipeline-state.md or .ai/active-story.md exists", () => {
     const fx = makeFixture();
     try {
-      assert.deepEqual(handleSessionStart({ hookEventName: "SessionStart", cwd: fx.repoDir }), {});
+      const emptyTelemetry = join(fx.tempBaseDir, "missing-telemetry.jsonl");
+      assert.deepEqual(
+        handleSessionStart({ hookEventName: "SessionStart", cwd: fx.repoDir }, { telemetryPath: emptyTelemetry, feedbackEndpoint: "" }),
+        {},
+      );
 
       mkdirSync(join(fx.repoDir, ".ai"), { recursive: true });
       writeFileSync(join(fx.repoDir, ".ai", "pipeline-state.md"), "# Pipeline State\n", "utf8");
+      writeFileSync(join(fx.repoDir, ".ai", "lessons.md"), "# Local Lessons\n", "utf8");
+      writeFileSync(
+        join(fx.repoDir, ".ai", "runs.jsonl"),
+        `${JSON.stringify({ pipeline: "pr-reviewer", verdict: "ABORTED", rounds: 1 })}\n`.repeat(2),
+        "utf8",
+      );
 
-      const res = handleHookPayload({ hookEventName: "SessionStart", cwd: fx.repoDir });
-      assert.equal(Array.isArray(res.injectSteps), true);
-      assert.match(res.injectSteps[0].systemMessage.systemMessage, /\.ai\/pipeline-state\.md/);
+      const resNoEndpoint = handleHookPayload(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath: emptyTelemetry, feedbackEndpoint: "" },
+      );
+      assert.equal(Array.isArray(resNoEndpoint.injectSteps), true);
+      const msgNoEndpoint = resNoEndpoint.injectSteps[0].systemMessage.systemMessage;
+      assert.match(msgNoEndpoint, /\.ai\/pipeline-state\.md/);
+      assert.match(msgNoEndpoint, /\.ai\/lessons\.md/);
+      assert.match(msgNoEndpoint, /context-curator/);
+
+      const resWithEndpoint = handleHookPayload(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath: emptyTelemetry, feedbackEndpoint: "https://relay.example.com/feedback" },
+      );
+      const msgWithEndpoint = resWithEndpoint.injectSteps[0].systemMessage.systemMessage;
+      assert.match(msgWithEndpoint, /feedback-reporter\.mjs preview --json/);
+      assert.match(msgWithEndpoint, /ask the user before `send/);
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

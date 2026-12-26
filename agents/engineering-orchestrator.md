@@ -115,3 +115,11 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
    - Executive/interactive HTML report requested → use `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html`), offline-ready, in the developer's language
    - Saving generated reports/artifacts outside target repo & IDE storage → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
+
+## Anonymous Feedback Protocol (Opt-In Prompt Gate)
+
+1. When `FEDERATED_FEEDBACK_ENDPOINT` is configured (or after a repeated failure/abort/high-round workflow), run `node ~/.agents/scripts/feedback-reporter.mjs preview --json` (preferring repo `scripts/feedback-reporter.mjs`).
+2. If any candidate payload crosses threshold, **always ask the user explicitly in the prompt** before sending, showing the exact sanitized JSON (`signalType`, `component`, `metrics`, `environment`, `fingerprint` — zero free-form text, prompts, paths, repo names, or PII).
+3. **Never** run `send` silently. Only after explicit user approval, offer the chosen option:
+   - **Relay (no GitHub login needed):** `node ~/.agents/scripts/feedback-reporter.mjs send --fingerprint <hex16> --confirm`
+   - **GitHub login (OSS / internet users):** share the sanitized `issueUrl` returned by `preview --json` so the user can submit directly in the browser.

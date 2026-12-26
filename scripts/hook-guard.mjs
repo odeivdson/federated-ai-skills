@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { detectRepoName, resolveArtifactPath } from "./artifact-path.mjs";
 import { analyzeBpmnXml } from "./check-bpmn.mjs";
 import { scanBuffer } from "./check-repo-hygiene.mjs";
+import { summarizeRunLog } from "./run-log.mjs";
 import { verifyReport } from "./verify-evidence.mjs";
 
 const REPORT_FILENAME_RE =
@@ -826,7 +827,32 @@ export function handleStop(
   return {};
 }
 
-export function handleSessionStart(payload, { dialect: forcedDialect = "auto" } = {}) {
+function hasPendingFeedbackSignals(runsFile, telemetryPath) {
+  const runSummary = existsSync(runsFile) ? summarizeRunLog(runsFile) : { totalRuns: 0, byPipeline: {} };
+  for (const stats of Object.values(runSummary.byPipeline ?? {})) {
+    const runs = Number(stats?.runs ?? 0);
+    if (Number(stats?.aborted ?? 0) >= 2) return true;
+    if (runs >= 2 && Number(stats?.avgRounds ?? 1) >= 3) return true;
+    if (Number(stats?.humanCatches ?? 0) >= 2) return true;
+    if (Number(stats?.requestChanges ?? 0) >= 3) return true;
+  }
+  const hookSummary = telemetryPath && existsSync(telemetryPath)
+    ? summarizeHookEvents(telemetryPath)
+    : { totalInterventions: 0, byGuard: {} };
+  for (const count of Object.values(hookSummary.byGuard ?? {})) {
+    if (Number(count ?? 0) >= 5) return true;
+  }
+  return false;
+}
+
+export function handleSessionStart(
+  payload,
+  {
+    dialect: forcedDialect = "auto",
+    telemetryPath = getDefaultTelemetryPath(),
+    feedbackEndpoint = process.env.FEDERATED_FEEDBACK_ENDPOINT,
+  } = {},
+) {
   const input = normalizeInput(payload, forcedDialect);
   const notices = [];
 
@@ -838,6 +864,24 @@ export function handleSessionStart(payload, { dialect: forcedDialect = "auto" } 
   const activeStory = join(input.workspaceRoot, ".ai", "active-story.md");
   if (existsSync(activeStory)) {
     notices.push("Detected `.ai/active-story.md` — reuse its Jira/Xray context before re-querying MCP.");
+  }
+
+  const lessonsFile = join(input.workspaceRoot, ".ai", "lessons.md");
+  if (existsSync(lessonsFile)) {
+    notices.push("Detected `.ai/lessons.md` — check local pitfalls/conventions on demand.");
+  }
+
+  const runsFile = join(input.workspaceRoot, ".ai", "runs.jsonl");
+  if (hasPendingFeedbackSignals(runsFile, telemetryPath)) {
+    if (feedbackEndpoint) {
+      notices.push(
+        "Detected recurring local signals — run `feedback-reporter.mjs preview --json` and ask the user before `send --fingerprint <id> --confirm`.",
+      );
+    } else {
+      notices.push(
+        "Detected recurring local signals in `.ai/runs.jsonl` or hook telemetry — consider invoking `context-curator` to propose durable improvements.",
+      );
+    }
   }
 
   if (notices.length === 0) return {};

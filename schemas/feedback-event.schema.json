@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/odeivdson/federated-ai-skills/schemas/feedback-event.schema.json",
+  "title": "Federated AI Skills Anonymous Feedback Event",
+  "description": "Strict allowlist schema for privacy-safe, aggregated feedback sent to a relay endpoint for creating/updating public GitHub issues. Free-form text, prompts, diffs, paths, repo names, and PII are strictly forbidden.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogVersion",
+    "signalType",
+    "component",
+    "metrics",
+    "environment",
+    "fingerprint",
+    "generatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "catalogVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "signalType": {
+      "type": "string",
+      "enum": [
+        "HIGH_ROUND_COUNT",
+        "ABORTED_RUN",
+        "HUMAN_CATCH",
+        "REPEATED_HOOK_BLOCK",
+        "REQUEST_CHANGES_PATTERN"
+      ]
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count"],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "avgRounds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "ide"],
+      "properties": {
+        "os": {
+          "type": "string",
+          "enum": ["windows", "linux", "macos", "other"]
+        },
+        "ide": {
+          "type": "string",
+          "enum": ["antigravity", "copilot", "claude", "cursor", "codex", "gemini-cli", "unknown"]
+        }
+      }
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

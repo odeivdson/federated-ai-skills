@@ -395,6 +395,7 @@ export function installForTool(
     "validate-repo.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",
+    "feedback-reporter.mjs",
     "run-log.mjs",
   ];
   for (const scriptName of UTILITY_SCRIPTS) {
@@ -405,6 +406,14 @@ export function installForTool(
         content: readFileSync(scriptSrc, "utf8"),
       });
     }
+  }
+
+  const feedbackSchemaSrc = resolve(root, "schemas", "feedback-event.schema.json");
+  if (existsSync(feedbackSchemaSrc)) {
+    plannedWrites.push({
+      path: join(targetDir, "schemas", "feedback-event.schema.json"),
+      content: readFileSync(feedbackSchemaSrc, "utf8"),
+    });
   }
 
   const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
