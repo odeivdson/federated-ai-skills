@@ -91,7 +91,7 @@ describe("checkIdeHooksHealth", () => {
           },
         }),
       );
-      const valid = checkIdeHooksHealth({ homeDir: fakeHome, root: tmp });
+      const valid = checkIdeHooksHealth({ homeDir: fakeHome, localAppData: path.join(fakeHome, "AppData", "Local"), root: tmp });
       assert.equal(valid.ok, true);
       assert.deepEqual(valid.checked, ["antigravity"]);
 
@@ -111,7 +111,7 @@ describe("checkIdeHooksHealth", () => {
       );
       writeFile(fakeHome, ".cursor/hooks.json", "{invalid-json");
 
-      const invalid = checkIdeHooksHealth({ homeDir: fakeHome, root: tmp });
+      const invalid = checkIdeHooksHealth({ homeDir: fakeHome, localAppData: path.join(fakeHome, "AppData", "Local"), root: tmp });
       assert.equal(invalid.ok, false);
       assert.ok(invalid.errors.some((e) => e.includes("codex:") && e.includes("$schema")));
       assert.ok(invalid.errors.some((e) => e.includes("copilot:") && e.includes("version=1")));
@@ -143,6 +143,7 @@ describe("runDoctor", () => {
       const result = runDoctor({
         root: tmp,
         homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
         env: { GRAFANA_URL: "https://example.com", GRAFANA_API_TOKEN: secretValue },
       });
       assert.equal(result.ok, true);

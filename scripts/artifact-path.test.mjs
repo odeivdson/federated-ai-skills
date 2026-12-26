@@ -66,21 +66,25 @@ describe("artifact-path", () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "artifact-wt-test-"));
     const mainRepo = join(tempRoot, "my-main-repo");
     const linkedWt = join(tempRoot, "my-main-repo-feat-auth");
+    const cleanGitEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+    );
     try {
       mkdirSync(mainRepo, { recursive: true });
-      execFileSync("git", ["init", "-b", "main"], { cwd: mainRepo, stdio: "ignore" });
-      execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: mainRepo, stdio: "ignore" });
-      execFileSync("git", ["config", "user.name", "Test User"], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["init", "-b", "main"], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
+      execFileSync("git", ["config", "user.name", "Test User"], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
       writeFileSync(join(mainRepo, "README.md"), "# test\n", "utf8");
-      execFileSync("git", ["add", "README.md"], { cwd: mainRepo, stdio: "ignore" });
-      execFileSync("git", ["commit", "-m", "init"], { cwd: mainRepo, stdio: "ignore" });
-      execFileSync("git", ["worktree", "add", "-b", "feat/auth", linkedWt], { cwd: mainRepo, stdio: "ignore" });
+      execFileSync("git", ["add", "README.md"], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
+      execFileSync("git", ["commit", "-m", "init"], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
+      execFileSync("git", ["worktree", "add", "-b", "feat/auth", linkedWt], { cwd: mainRepo, env: cleanGitEnv, stdio: "ignore" });
 
       assert.equal(detectRepoName(mainRepo), "my-main-repo");
       assert.equal(detectRepoName(linkedWt), "my-main-repo");
 
       const wtOut = execFileSync(process.execPath, [SCRIPT_PATH, "audit.md", "--dir", tempRoot], {
         cwd: linkedWt,
+        env: cleanGitEnv,
         encoding: "utf8",
       }).trim();
       assert.ok(wtOut.includes("my-main-repo"), `expected main repo name in ${wtOut}`);

@@ -10,6 +10,8 @@ import { buildYamlFrontmatter } from "./install-renderers.mjs";
 describe("install-global", () => {
   it("discovers installed AI tools in home directory and includes universal", () => {
     const fakeHome = mkdtempSync(join(tmpdir(), "fais-home-"));
+    const prevLocalAppData = process.env.LOCALAPPDATA;
+    process.env.LOCALAPPDATA = join(fakeHome, "AppData", "Local");
     try {
       assert.deepEqual(discoverInstalledTools(fakeHome), []);
 
@@ -20,6 +22,11 @@ describe("install-global", () => {
       const ids = found.map((t) => t.id);
       assert.deepEqual(ids, ["antigravity", "copilot", "universal"]);
     } finally {
+      if (prevLocalAppData === undefined) {
+        delete process.env.LOCALAPPDATA;
+      } else {
+        process.env.LOCALAPPDATA = prevLocalAppData;
+      }
       rmSync(fakeHome, { recursive: true, force: true });
     }
   });
