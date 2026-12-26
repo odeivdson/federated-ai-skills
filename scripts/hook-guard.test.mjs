@@ -680,4 +680,92 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("blocks reading secret files and dumping env vars across shell and read tools while allowing .env.example", () => {
+    const fx = makeFixture();
+    try {
+      for (const badCmd of [
+        "cat .env",
+        "cat config/.env.production",
+        "Get-Content .env.prod",
+        "type ~/.ssh/id_rsa",
+        "cat certs/server.pem",
+        "printenv",
+        "Get-ChildItem Env:",
+        "ls && env",
+      ]) {
+        const res = handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            toolCall: { name: "run_command", args: { CommandLine: badCmd } },
+          },
+          { only: "safety", baseDir: fx.tempBaseDir },
+        );
+        assert.equal(res.decision, "deny", `Expected deny for command: ${badCmd}`);
+        assert.match(res.reason, /secret exfiltration/i);
+      }
+
+      for (const safeCmd of [
+        "cat .env.example",
+        "cat .env.template",
+        "env NODE_ENV=test npm test",
+      ]) {
+        const res = handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            toolCall: { name: "run_command", args: { CommandLine: safeCmd } },
+          },
+          { only: "safety", baseDir: fx.tempBaseDir },
+        );
+        assert.equal(res.decision, "allow", `Expected allow for command: ${safeCmd}`);
+      }
+
+      // Antigravity view_file / Claude Read blocking real secrets but allowing .env.example
+      const viewEnv = handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: { name: "view_file", args: { TargetFile: join(fx.repoDir, ".env") } },
+        },
+        { only: "safety", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(viewEnv.decision, "deny");
+
+      const claudeReadPem = handleHookPayload(
+        {
+          hook_event_name: "PreToolUse",
+          cwd: fx.repoDir,
+          tool_name: "Read",
+          tool_input: { file_path: join(fx.repoDir, "private.key") },
+        },
+        { only: "safety", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(claudeReadPem.hookSpecificOutput.permissionDecision, "deny");
+
+      const viewExample = handlePreToolUse(
+        {
+          hookEventName: "PreToolUse",
+          cwd: fx.repoDir,
+          toolCall: { name: "view_file", args: { TargetFile: join(fx.repoDir, ".env.example") } },
+        },
+        { only: "safety", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(viewExample.decision, "allow");
+
+      // JetBrains Rider Copilot uses same toolName/toolArgs + top-level permissionDecision contract
+      const riderSecretDeny = handleHookPayload(
+        {
+          cwd: fx.repoDir,
+          toolName: "run_in_terminal",
+          toolArgs: JSON.stringify({ command: "cat .env" }),
+        },
+        { dialect: "copilot", event: "PreToolUse", baseDir: fx.tempBaseDir },
+      );
+      assert.equal(riderSecretDeny.permissionDecision, "deny");
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });

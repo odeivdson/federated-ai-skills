@@ -113,7 +113,7 @@ export function buildAntigravityHooksConfig() {
     "federated-safety-guard": {
       PreToolUse: [
         {
-          matcher: "write_to_file|write_file|replace_file_content|edit_file|run_command",
+          matcher: "write_to_file|write_file|replace_file_content|edit_file|run_command|view_file",
           hooks: [
             {
               type: "command",
@@ -163,7 +163,7 @@ export function buildClaudeHooksConfig(hookScriptPath) {
   return {
     PreToolUse: [
       {
-        matcher: "Write|Edit|Bash",
+        matcher: "Write|Edit|Bash|Read",
         hooks: [{ type: "command", command: cmd, timeout: 10 }],
       },
     ],

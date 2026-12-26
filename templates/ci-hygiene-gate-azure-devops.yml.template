@@ -1,0 +1,46 @@
+# Copy to `.azure-pipelines/federated-hygiene-gate.yml` (or merge into `azure-pipelines.yml`) in a target repository.
+# Non-bypassable PR merge gate for Visual Studio / Rider / Azure DevOps teams.
+
+trigger: none
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+      - develop
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: "22.x"
+    displayName: "Use Node.js 22"
+
+  - bash: |
+      set -euo pipefail
+      if [ -f ".github/hooks/scripts/check-repo-hygiene.mjs" ]; then
+        SCRIPTS_DIR=".github/hooks/scripts"
+      elif [ -f "scripts/check-repo-hygiene.mjs" ]; then
+        SCRIPTS_DIR="scripts"
+      else
+        git clone --depth 1 https://github.com/odeivdson/federated-ai-skills.git /tmp/fais
+        SCRIPTS_DIR="/tmp/fais/scripts"
+      fi
+
+      node "$SCRIPTS_DIR/check-repo-hygiene.mjs" .
+
+      BASE_BRANCH="origin/${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
+      CHANGED_BPMN="$(git diff --name-only --diff-filter=ACM "$BASE_BRANCH"...HEAD | grep -E '\.bpmn$' || true)"
+      if [ -n "$CHANGED_BPMN" ]; then
+        echo "$CHANGED_BPMN" | while IFS= read -r bpmn_file; do
+          [ -n "$bpmn_file" ] || continue
+          node "$SCRIPTS_DIR/check-bpmn.mjs" "$bpmn_file"
+        done
+      fi
+    displayName: "Run federated-ai-skills hygiene & BPMN gate"

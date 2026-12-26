@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { runDoctor, validateMcpPolicy } from "./doctor.mjs";
+import { checkIdeHooksHealth, runDoctor, validateMcpPolicy } from "./doctor.mjs";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "doctor-test-"));
@@ -75,9 +75,58 @@ describe("validateMcpPolicy", () => {
   });
 });
 
+describe("checkIdeHooksHealth", () => {
+  it("passes on valid hook configs and fails on broken JSON, missing scripts, or schema violations", () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    try {
+      // Valid Antigravity hook referencing an existing script
+      writeFile(fakeHome, ".gemini/config/scripts/hook-guard.mjs", "// ok\n");
+      writeFile(
+        fakeHome,
+        ".gemini/config/hooks.json",
+        JSON.stringify({
+          "federated-report-guard": {
+            PreToolUse: [{ matcher: "write_to_file", hooks: [{ type: "command", command: "node scripts/hook-guard.mjs" }] }],
+          },
+        }),
+      );
+      const valid = checkIdeHooksHealth({ homeDir: fakeHome, root: tmp });
+      assert.equal(valid.ok, true);
+      assert.deepEqual(valid.checked, ["antigravity"]);
+
+      // Malformed Codex JSON + extra root key test + missing script in Copilot
+      writeFile(
+        fakeHome,
+        ".codex/hooks.json",
+        JSON.stringify({ $schema: "https://example.com", hooks: {} }),
+      );
+      writeFile(
+        fakeHome,
+        ".copilot/hooks/federated-ai-skills.json",
+        JSON.stringify({
+          version: 2,
+          hooks: { preToolUse: [{ type: "command", bash: 'node "/missing/scripts/hook-guard.mjs"' }] },
+        }),
+      );
+      writeFile(fakeHome, ".cursor/hooks.json", "{invalid-json");
+
+      const invalid = checkIdeHooksHealth({ homeDir: fakeHome, root: tmp });
+      assert.equal(invalid.ok, false);
+      assert.ok(invalid.errors.some((e) => e.includes("codex:") && e.includes("$schema")));
+      assert.ok(invalid.errors.some((e) => e.includes("copilot:") && e.includes("version=1")));
+      assert.ok(invalid.errors.some((e) => e.includes("copilot:") && e.includes("missing hook script")));
+      assert.ok(invalid.errors.some((e) => e.includes("cursor:") && e.includes("invalid JSON")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("runDoctor", () => {
   it("reports statuses cleanly without leaking env secret values", () => {
     const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "empty-home");
     try {
       writeFile(tmp, "catalog.json", JSON.stringify({ catalogVersion: "1.0.0" }));
       writeFile(tmp, "mcps/packages/mcp-obs/package.json", JSON.stringify({ name: "mcp-obs" }));
@@ -93,12 +142,14 @@ describe("runDoctor", () => {
       const secretValue = "super-secret-token-value-123";
       const result = runDoctor({
         root: tmp,
+        homeDir: fakeHome,
         env: { GRAFANA_URL: "https://example.com", GRAFANA_API_TOKEN: secretValue },
       });
       assert.equal(result.ok, true);
       const serialized = JSON.stringify(result);
       assert.ok(!serialized.includes(secretValue));
       assert.ok(result.checks.some((c) => c.name === "mcp-env" && c.detail.includes("observability-grafana")));
+      assert.ok(result.checks.some((c) => c.name === "ide-hooks" && c.status === "UNVERIFIED"));
       assert.ok(result.checks.some((c) => c.name === "context" && c.status === "UNVERIFIED"));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

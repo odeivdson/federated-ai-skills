@@ -1,0 +1,46 @@
+# Copy to `.github/workflows/federated-hygiene-gate.yml` in a target repository.
+# Non-bypassable PR merge gate running the same hygiene & BPMN checks as local hooks.
+name: Federated Hygiene Gate
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+
+jobs:
+  hygiene-and-bpmn:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Locate federated-ai-skills scripts (bundled or checkout)
+        id: scripts
+        run: |
+          if [ -f ".github/hooks/scripts/check-repo-hygiene.mjs" ]; then
+            echo "dir=.github/hooks/scripts" >> "$GITHUB_OUTPUT"
+          elif [ -f "scripts/check-repo-hygiene.mjs" ]; then
+            echo "dir=scripts" >> "$GITHUB_OUTPUT"
+          else
+            git clone --depth 1 https://github.com/odeivdson/federated-ai-skills.git /tmp/fais
+            echo "dir=/tmp/fais/scripts" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run repository hygiene check (secrets, theater tests, BOM, DateTime.Now)
+        run: node "${{ steps.scripts.outputs.dir }}/check-repo-hygiene.mjs" .
+
+      - name: Validate changed BPMN files (if any)
+        run: |
+          CHANGED_BPMN="$(git diff --name-only --diff-filter=ACM origin/${{ github.base_ref }}...HEAD | grep -E '\.bpmn$' || true)"
+          if [ -n "$CHANGED_BPMN" ]; then
+            echo "$CHANGED_BPMN" | while IFS= read -r bpmn_file; do
+              [ -n "$bpmn_file" ] || continue
+              node "${{ steps.scripts.outputs.dir }}/check-bpmn.mjs" "$bpmn_file"
+            done
+          fi

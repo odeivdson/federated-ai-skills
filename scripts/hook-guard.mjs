@@ -6,7 +6,9 @@
  *   - Antigravity (~/.gemini/config/hooks.json): camelCase protojson
  *   - Claude Code (~/.claude/settings.json):     snake_case JSON (permissionDecision allow/ask/deny)
  *   - Codex       (~/.codex/hooks.json):         snake_case JSON (--dialect codex; maps HITL ask -> deny)
- *   - Cursor      (~/.cursor/hooks.json):        version 1 hooks (beforeShellExecution, afterFileEdit, stop)
+ *   - GitHub Copilot (~/.copilot/hooks/federated-ai-skills.json, VS 2026 CopilotCli,
+ *     and .github/hooks/federated-ai-skills.json for VS Code, VS 2026, JetBrains/Rider, Cloud Agent):
+ *     version 1 hooks (--dialect copilot --event <event>)
  *
  * Usage:
  *   node scripts/hook-guard.mjs [--only report|safety|all] [--dialect auto|antigravity|claude|codex|cursor]
@@ -87,6 +89,26 @@ const DESTRUCTIVE_COMMAND_RULES = [
   { label: "destructive SQL DDL", re: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i },
   { label: "cluster/IaC mutation or destroy", re: /\b(?:kubectl\s+(?:delete|apply)|helm\s+(?:uninstall|delete|upgrade)|terraform\s+(?:destroy|apply))\b/i },
   { label: "recursive root/home delete", re: /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))|\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))/i },
+];
+
+const SECRET_FILE_BASENAME_RE =
+  /^(?:\.env(?:\.(?!example$|sample$|template$|dist$)[A-Za-z0-9._-]+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|credentials\.json|\.npmrc|\.pypirc)$/i;
+
+const SECRET_FILE_EXT_RE = /\.(?:pem|key|pfx|p12)$/i;
+
+const SECRET_COMMAND_RULES = [
+  {
+    label: "reading .env secrets file",
+    re: /\b(?:cat|type|more|less|head|tail|bat|get-content|gc|sed|awk)\b[^\n|;&]*?(?:^|[\s"'/\\])\.env(?:\.(?!example\b|sample\b|template\b|dist\b)[A-Za-z0-9._-]+)?(?=[\s"'|;&]|$)/i,
+  },
+  {
+    label: "reading private key or credential file",
+    re: /\b(?:cat|type|more|less|head|tail|bat|get-content|gc)\b[^\n|;&]*?(?:id_rsa|id_ed25519|id_ecdsa|id_dsa|credentials\.json|\.npmrc|\.pypirc|\.(?:pem|key|pfx|p12))(?=[\s"'|;&]|$)/i,
+  },
+  {
+    label: "dumping environment variables",
+    re: /(?:^|[;&|]\s*)(?:printenv(?:\s|$|[;&|])|env\s*(?:$|[;&|])|(?:get-childitem|gci|dir|ls)\s+env:)/i,
+  },
 ];
 
 function normalizePath(p) {
@@ -466,8 +488,27 @@ function formatSessionNotice(dialect, message) {
   };
 }
 
+function isReadTool(toolName) {
+  return /^(?:view_file|read_file|read|view)$/i.test(toolName);
+}
+
+function isSecretFilePath(targetPath) {
+  const base = basename(String(targetPath ?? ""));
+  if (!base) return false;
+  return SECRET_FILE_BASENAME_RE.test(base) || SECRET_FILE_EXT_RE.test(base);
+}
+
 function checkCommandSafety(command) {
   if (!command) return null;
+  for (const rule of SECRET_COMMAND_RULES) {
+    if (rule.re.test(command)) {
+      return {
+        guard: "secret-read-blocker",
+        decision: "deny",
+        reason: `BLOCKED by federated-safety-guard: Potential secret exfiltration (${rule.label}). Never print .env files, private keys, or full environment variables into agent output.`,
+      };
+    }
+  }
   for (const rule of DESTRUCTIVE_COMMAND_RULES) {
     if (rule.re.test(command)) {
       return {
@@ -552,6 +593,21 @@ export function handlePreToolUse(
   if (!rawTarget) return formatPreToolResult(input.dialect, { decision: "allow" });
 
   const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(input.workspaceRoot, rawTarget);
+
+  if (runSafety && isReadTool(input.toolName)) {
+    if (isSecretFilePath(targetPath)) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PreToolUse", guard: "secret-read-blocker", decision: "deny", repo },
+        { telemetryPath, disableTelemetry },
+      );
+      return formatPreToolResult(input.dialect, {
+        decision: "deny",
+        reason: `BLOCKED by federated-safety-guard: Reading secret file '${basename(targetPath)}' is forbidden. Use .env.example or ask the user to verify required env var names without exposing values.`,
+      });
+    }
+    return formatPreToolResult(input.dialect, { decision: "allow" });
+  }
+
   const content = getWrittenContent(input.args);
 
   if (runReport && !isInsideScratch(targetPath, input.artifactDirectoryPath) && !isPathInside(baseDir, targetPath)) {

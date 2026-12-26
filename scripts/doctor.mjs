@@ -11,7 +11,8 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, parseContextYaml } from "./check-context.mjs";
 import { ROOT } from "./validate-repo.mjs";
@@ -95,7 +96,97 @@ function getGitHooksPath(root) {
   }
 }
 
-export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, env = process.env } = {}) {
+function extractHookGuardPaths(obj, out = new Set()) {
+  if (!obj || typeof obj !== "object") return out;
+  if (Array.isArray(obj)) {
+    for (const item of obj) extractHookGuardPaths(item, out);
+    return out;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    if ((k === "command" || k === "bash" || k === "powershell") && typeof v === "string") {
+      const m = v.match(/node\s+"?([^"]*hook-guard\.mjs)"?/i);
+      if (m?.[1]) out.add(m[1]);
+    } else {
+      extractHookGuardPaths(v, out);
+    }
+  }
+  return out;
+}
+
+export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = ROOT } = {}) {
+  const vsDirCandidates = [];
+  if (typeof localAppData === "string" && localAppData.trim()) {
+    vsDirCandidates.push(join(localAppData.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+  } else {
+    if (process.platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
+      vsDirCandidates.push(join(process.env.LOCALAPPDATA.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+    }
+    vsDirCandidates.push(join(homeDir, "AppData", "Local", "Microsoft", "VisualStudio", "CopilotCli"));
+  }
+  const vsCopilotDir = vsDirCandidates.find((d) => existsSync(d)) ?? null;
+
+  const targets = [
+    { id: "antigravity", file: join(homeDir, ".gemini", "config", "hooks.json"), baseDir: join(homeDir, ".gemini", "config") },
+    { id: "claude", file: join(homeDir, ".claude", "settings.json"), baseDir: join(homeDir, ".claude") },
+    { id: "codex", file: join(homeDir, ".codex", "hooks.json"), baseDir: join(homeDir, ".codex"), strictRoot: true },
+    { id: "cursor", file: join(homeDir, ".cursor", "hooks.json"), baseDir: join(homeDir, ".cursor"), requireVersion: 1 },
+    { id: "copilot", file: join(homeDir, ".copilot", "hooks", "federated-ai-skills.json"), baseDir: join(homeDir, ".copilot"), requireVersion: 1 },
+    { id: "repo-copilot", file: join(root, ".github", "hooks", "federated-ai-skills.json"), baseDir: root, requireVersion: 1 },
+  ];
+  if (vsCopilotDir) {
+    targets.push({
+      id: "visual-studio-copilot",
+      file: join(vsCopilotDir, "hooks", "federated-ai-skills.json"),
+      baseDir: vsCopilotDir,
+      requireVersion: 1,
+    });
+  }
+
+  const errors = [];
+  const checked = [];
+
+  for (const t of targets) {
+    if (!existsSync(t.file)) continue;
+    checked.push(t.id);
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(t.file, "utf8"));
+    } catch (err) {
+      errors.push(`${t.id}: invalid JSON in ${t.file} (${err.message})`);
+      continue;
+    }
+
+    if (t.strictRoot) {
+      const extraKeys = Object.keys(parsed ?? {}).filter((k) => k !== "hooks");
+      if (extraKeys.length > 0) {
+        errors.push(`${t.id}: unexpected root key(s) in ${t.file} (${extraKeys.join(", ")}); Codex requires only 'hooks'.`);
+      }
+    }
+    if (t.requireVersion !== undefined && parsed?.version !== t.requireVersion) {
+      errors.push(`${t.id}: expected version=${t.requireVersion} in ${t.file}.`);
+    }
+
+    const guardPaths = extractHookGuardPaths(parsed);
+    for (const ref of guardPaths) {
+      const normalizedRef = ref.replaceAll("\\", "/");
+      const resolvedRef = isAbsolute(ref) || /^[A-Za-z]:\//.test(normalizedRef)
+        ? ref
+        : resolve(t.baseDir ?? dirname(t.file), ref);
+      if (!existsSync(resolvedRef)) {
+        errors.push(`${t.id}: missing hook script referenced by ${t.file}: ${ref}`);
+      }
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    inspectedCount: checked.length,
+    checked,
+    errors,
+  };
+}
+
+export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, env = process.env, homeDir = homedir(), localAppData } = {}) {
   const checks = [];
 
   const catalogExists = existsSync(resolve(root, "catalog.json"));
@@ -116,6 +207,17 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
     name: "git-hooks",
     status: hooksPath ? "OK" : "WARN",
     detail: hooksPath ? `core.hooksPath=${hooksPath}` : "core.hooksPath not set (run: git config core.hooksPath .githooks)",
+  });
+
+  const ideHooks = checkIdeHooksHealth({ homeDir, localAppData, root });
+  checks.push({
+    name: "ide-hooks",
+    status: ideHooks.inspectedCount === 0 ? "UNVERIFIED" : ideHooks.ok ? "OK" : "FAIL",
+    detail: ideHooks.inspectedCount === 0
+      ? "No IDE hook configs detected yet (run: node scripts/install-global.mjs --all --no-mcps)"
+      : ideHooks.ok
+        ? `Valid hook configs (${ideHooks.checked.join(", ")})`
+        : ideHooks.errors.join("; "),
   });
 
   if (contextPath) {

@@ -20,4 +20,6 @@ Standardized templates used by `feature-kickoff`, `jira-story-alignment`, and `p
 - [`interactive-report-template.html`](interactive-report-template.html) — Self-contained offline interactive executive HTML report (**BLUF & STAR**, As-Is/To-Be clickable SVG, searchable/filterable Risks & Opportunities, light/dark toggle, print-to-PDF CSS).
 - [`editorconfig.template`](editorconfig.template) — Baseline UTF-8/LF/indentation config proposed by `repo-bootstrap`.
 - [`gitattributes.template`](gitattributes.template) — Baseline LF/CRLF/binary line-ending policy proposed by `repo-bootstrap`.
-- [`pre-commit-hygiene.template`](pre-commit-hygiene.template) — IDE-agnostic Git `pre-commit` guard (works in Visual Studio 2022/2026, VS Code, and CLI) running `check-repo-hygiene.mjs` and `check-bpmn.mjs` before commits.
+- [`pre-commit-hygiene.template`](pre-commit-hygiene.template) — IDE-agnostic Git `pre-commit` guard (works in Visual Studio 2022/2026, Rider, VS Code, and CLI) running `check-repo-hygiene.mjs` and `check-bpmn.mjs` before commits.
+- [`ci-hygiene-gate-github.yml.template`](ci-hygiene-gate-github.yml.template) — GitHub Actions PR merge-gate workflow running `check-repo-hygiene.mjs` and `check-bpmn.mjs` (non-bypassable server-side complement to local hooks).
+- [`ci-hygiene-gate-azure-devops.yml.template`](ci-hygiene-gate-azure-devops.yml.template) — Azure DevOps Pipelines PR merge-gate running `check-repo-hygiene.mjs` and `check-bpmn.mjs` for .NET/Visual Studio/Rider squads.
