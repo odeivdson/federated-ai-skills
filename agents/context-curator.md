@@ -44,6 +44,28 @@ If none of these apply (e.g., trivial refactor or formatting fix), report `"No c
 
 ## Execution Steps
 
-1. Inspect the session summary or `git diff` for `{{PROJECT_NAME}}`.
+1. Inspect the session summary, `git diff`, and (if present) `.ai/lessons.md` for `{{PROJECT_NAME}}`.
 2. Check existing rules in `{{CTX_INSTRUCTIONS_FILE}}` and `{{CTX_ADR_DIR}}` to prevent duplication.
 3. Draft minimal, actionable diffs respecting `{{POL_PR_CHECKLIST}}`.
+
+## Telemetry-Driven Learning Loop (Human-Gated)
+
+When invoked after repeated failures, high round counts, or periodic curation:
+
+1. Inspect local aggregated signals (read-only):
+   - `node ~/.agents/scripts/run-log.mjs summary --json` (or repo `scripts/run-log.mjs`)
+   - `node ~/.agents/scripts/hook-guard.mjs --stats --json`
+   - `node ~/.agents/scripts/feedback-reporter.mjs preview --json`
+2. Propose only the smallest durable fix matching the observed signal:
+   - **Local pitfall/workaround** (not ADR-worthy) → propose a concise row in `.ai/lessons.md` (using `templates/lessons-template.md`, keeping it under 80 lines; prune obsolete entries).
+   - **Cross-session rule or repeated `hook-guard` block** → propose a surgical edit to `{{CTX_INSTRUCTIONS_FILE}}` or the relevant skill.
+   - **Repeated multi-step workflow** → propose a **draft skill** outside the stable catalog (next section).
+3. **Never** write changes or send feedback silently; present the proposed diff/payload and require explicit human approval.
+
+## Draft / Learned Skills Layer (Separate from `stable` Catalog)
+
+Keep experimental skills discovered during real sessions isolated from `catalog.json` (`layer: public-core`):
+
+1. Save drafts locally under `~/.agents/learned-skills/<skill-name>/SKILL.md` (never mutate `catalog.json` directly for unverified workflows).
+2. Mature the draft through real runs and verify it has zero hardcoded internal context, PII, or secrets.
+3. Only when proven reusable across repositories, promote it via `skill-scaffolder` with a golden eval under `examples/evals/` and run `node scripts/validate-repo.mjs` + `node scripts/sync-catalog.mjs --write --bump`.

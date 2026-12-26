@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 22 scripts · 21 templates · 27 golden evals · 89 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 23 scripts · 22 templates · 27 golden evals · 98 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -169,7 +169,16 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler enforcing report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, `.ai/pipeline-state.md` auto-resume, and `--stats` telemetry |
+| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler enforcing report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, `.ai/pipeline-state.md` auto-resume, `.ai/lessons.md` & feedback-signal notices, and `--stats` telemetry |
+| `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats` for relay endpoints (`FEDERATED_FEEDBACK_ENDPOINT`); requires explicit `--confirm` after user prompt consent |
+
+### Opt-In Anonymous Feedback (Relay or GitHub Login)
+
+To receive privacy-safe improvement signals without exposing tokens or internal data (zero free-form text, prompts, diffs, repo names, paths, emails, or Jira keys):
+
+- **Option A — Relay (no GitHub login needed, ideal for restricted/corporate networks):** Host an HTTPS endpoint based on [`examples/feedback-relay/worker.mjs`](examples/feedback-relay/worker.mjs) that revalidates [`schemas/feedback-event.schema.json`](schemas/feedback-event.schema.json) server-side and creates/updates issues deduplicated by `fingerprint`. Set `FEDERATED_FEEDBACK_ENDPOINT=https://<your-relay>/feedback`.
+- **Option B — GitHub login (zero server, ideal for internet/OSS users):** `feedback-reporter.mjs preview --json` always includes a sanitized pre-filled `issueUrl` for `odeivdson/federated-ai-skills` (override via `FEDERATED_FEEDBACK_REPO`) so users with a GitHub account can submit directly in the browser.
+- **Consent gate:** The orchestrator runs `node ~/.agents/scripts/feedback-reporter.mjs preview --json` and **always asks the user in the prompt** before running `send --fingerprint <hex16> --confirm` or sharing the `issueUrl`.
 
 ### Deterministic Lifecycle Hooks Matrix
 

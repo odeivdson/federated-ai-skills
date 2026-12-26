@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkFileEncodings, lintRepo } from "./lint-repo.mjs";
+import { checkFileEncodings, checkTokenBudgets, lintRepo } from "./lint-repo.mjs";
 
 test("checkFileEncodings passes clean UTF-8 and flags UTF-8 BOM and ANSI/Latin-1 bytes", () => {
   const dir = mkdtempSync(join(tmpdir(), "lint-encoding-"));
@@ -24,6 +24,29 @@ test("checkFileEncodings passes clean UTF-8 and flags UTF-8 BOM and ANSI/Latin-1
     assert.ok(errors.some((e) => e.includes("UTF-8 BOM detected in bom.mjs")));
     assert.ok(errors.some((e) => e.includes("UTF-16 BOM detected in utf16.mjs")));
     assert.ok(errors.some((e) => e.includes("non-UTF-8") && e.includes("ansi.mjs")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("checkTokenBudgets warns on oversized catalog summaries and prompt docs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lint-budget-"));
+  try {
+    mkdirSync(join(dir, "skills", "demo"), { recursive: true });
+    writeFileSync(
+      join(dir, "catalog.json"),
+      JSON.stringify({
+        skills: [{ name: "demo", summary: "x".repeat(250) }],
+        agents: [],
+      }),
+      "utf8",
+    );
+    writeFileSync(join(dir, "skills", "demo", "SKILL.md"), "line\n".repeat(260), "utf8");
+
+    const warnings = checkTokenBudgets(dir);
+    assert.equal(warnings.length, 2);
+    assert.ok(warnings.some((w) => w.includes("catalog.json skills[demo].summary")));
+    assert.ok(warnings.some((w) => w.includes("skills/demo/SKILL.md")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

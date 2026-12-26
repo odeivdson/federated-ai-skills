@@ -133,6 +133,49 @@ function checkAstRules(ts, filePath, root = ROOT) {
   return errors;
 }
 
+export const TOKEN_BUDGET_LIMITS = Object.freeze({
+  maxCatalogSummaryChars: 220,
+  maxPromptDocLines: 240,
+});
+
+export function checkTokenBudgets(root = ROOT, limits = TOKEN_BUDGET_LIMITS) {
+  const warnings = [];
+  const catalogPath = resolve(root, "catalog.json");
+  if (existsSync(catalogPath)) {
+    try {
+      const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+      for (const group of ["skills", "agents"]) {
+        for (const item of catalog[group] ?? []) {
+          const summary = String(item?.summary ?? "");
+          if (summary.length > limits.maxCatalogSummaryChars) {
+            warnings.push(
+              `token-budget: catalog.json ${group}[${item.name}].summary is ${summary.length} chars (recommended <= ${limits.maxCatalogSummaryChars}).`,
+            );
+          }
+        }
+      }
+    } catch {
+      // Syntax/schema errors are handled by validate-repo.mjs
+    }
+  }
+
+  const promptDocs = [
+    ...collectFiles(resolve(root, "skills"), "SKILL.md"),
+    ...collectFiles(resolve(root, "agents"), ".md"),
+  ];
+  for (const filePath of promptDocs) {
+    const lineCount = readFileSync(filePath, "utf8").split(/\r?\n/).length;
+    if (lineCount > limits.maxPromptDocLines) {
+      const rel = relative(root, filePath).replaceAll("\\", "/");
+      warnings.push(
+        `token-budget: ${rel} has ${lineCount} lines (recommended <= ${limits.maxPromptDocLines}; move details to references/templates).`,
+      );
+    }
+  }
+
+  return warnings;
+}
+
 export async function lintRepo(root = ROOT) {
   const mjsFiles = [
     ...collectFiles(resolve(root, "scripts"), ".mjs"),
@@ -162,11 +205,18 @@ export async function lintRepo(root = ROOT) {
     }
   }
 
-  return { errors, checkedFiles: mjsFiles.length };
+  const warnings = checkTokenBudgets(root);
+  return { errors, warnings, checkedFiles: mjsFiles.length };
 }
 
 async function main() {
-  const { errors, checkedFiles } = await lintRepo(ROOT);
+  const { errors, warnings, checkedFiles } = await lintRepo(ROOT);
+  if (warnings.length > 0) {
+    console.warn(`LINT WARNINGS (${warnings.length}):`);
+    for (const warn of warnings) {
+      console.warn(`  - ${warn}`);
+    }
+  }
   if (errors.length > 0) {
     console.error("LINT FAILED:");
     for (const err of errors) {
@@ -174,7 +224,7 @@ async function main() {
     }
     process.exit(1);
   }
-  console.log(`LINT PASSED: ${checkedFiles} .mjs file(s) and mcps TypeScript packages verified (0 errors).`);
+  console.log(`LINT PASSED: ${checkedFiles} .mjs file(s) and mcps TypeScript packages verified (0 errors, ${warnings.length} warning(s)).`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

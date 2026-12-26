@@ -4,6 +4,7 @@ Standardized templates used across `federated-ai-skills` workflows (PRs, Code Re
 
 - [`pull_request_template.md`](pull_request_template.md) — Compact, auditable PR description (`Jira`/`Epic`/`Xray`/`GMUD`, `Risk Tier`, `Context Isolation`, `Regression Check`, `Blast Radius`, `Verification Evidence`, and fast checklist).
 - [`pipeline-state-template.md`](pipeline-state-template.md) — Externalized `.ai/pipeline-state.md` checkpoint for resuming multi-step pipelines across sessions.
+- [`lessons-template.md`](lessons-template.md) — Compact, zero-noise `.ai/lessons.md` memory for repo-local pitfalls and conventions (under 80 lines).
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
 - [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
 - [`app-audit-report-template.md`](app-audit-report-template.md) — Standardized Proactive Application Audit Report (scorecard, impact-ranked findings & opportunities) enforced by `proactive-app-audit`.
