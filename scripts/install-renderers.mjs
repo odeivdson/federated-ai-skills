@@ -93,3 +93,52 @@ export function renderAgentForTool(toolId, name, description, resolvedBody, meta
   const fm = buildYamlFrontmatter(fields);
   return `${fm}\n\n${bodyWithUpdate}\n`;
 }
+
+export function buildAntigravityHooksConfig() {
+  return {
+    "federated-report-guard": {
+      PreToolUse: [
+        {
+          matcher: "write_to_file|write_file",
+          hooks: [
+            {
+              type: "command",
+              command: "node scripts/hook-guard.mjs",
+              timeout: 10,
+            },
+          ],
+        },
+      ],
+    },
+    "federated-evidence-gate": {
+      PostToolUse: [
+        {
+          matcher: "write_to_file|write_file|replace_file_content|edit_file",
+          hooks: [
+            {
+              type: "command",
+              command: "node scripts/hook-guard.mjs",
+              timeout: 15,
+            },
+          ],
+        },
+      ],
+      Stop: [
+        {
+          type: "command",
+          command: "node scripts/hook-guard.mjs",
+          timeout: 15,
+        },
+      ],
+    },
+    "federated-session-resume": {
+      SessionStart: [
+        {
+          type: "command",
+          command: "node scripts/hook-guard.mjs",
+          timeout: 10,
+        },
+      ],
+    },
+  };
+}

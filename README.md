@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**45 skills · 4 agents · 8 MCP servers · 21 scripts · 18 templates · 26 golden evals · 68 automated tests**
+**45 skills · 4 agents · 8 MCP servers · 22 scripts · 18 templates · 26 golden evals · 75 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -166,6 +166,8 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
+| `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
+| `hook-guard.mjs` | Native lifecycle hook handler (`hooks.json`, auto-merged into `~/.gemini/config/hooks.json` for Antigravity): blocks reports in IDE/repo dirs (`PreToolUse`), runs `verify-evidence.mjs` & `check-bpmn.mjs` (`PostToolUse`/`Stop`), and auto-resumes `.ai/pipeline-state.md` (`SessionStart`) |
 
 ---
 

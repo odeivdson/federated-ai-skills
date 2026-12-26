@@ -91,8 +91,31 @@ describe("install-global", () => {
       assert.match(readFileSync(skillRef, "utf8"), /# XML-Safe Editing/);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-bpmn.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "check-repo-hygiene.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "hook-guard.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "parse-test-results-xray.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
+
+      const hooksPath = join(fakeHome, ".gemini", "config", "hooks.json");
+      assert.equal(existsSync(hooksPath), true);
+      const installedHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
+      assert.ok(installedHooks["federated-report-guard"]);
+      assert.ok(installedHooks["federated-evidence-gate"]);
+      assert.ok(installedHooks["federated-session-resume"]);
+
+      // Re-install with a pre-existing user hook and verify user hook is preserved across install & uninstall
+      installedHooks["user-custom-hook"] = { SessionStart: [{ type: "command", command: "echo ok" }] };
+      writeFileSync(hooksPath, JSON.stringify(installedHooks, null, 2), "utf8");
+      installForTool("antigravity", fakeHome);
+      const mergedHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
+      assert.ok(mergedHooks["user-custom-hook"]);
+      assert.ok(mergedHooks["federated-report-guard"]);
+
+      uninstallForTool("antigravity", fakeHome);
+      const afterUninstallHooks = JSON.parse(readFileSync(hooksPath, "utf8"));
+      assert.ok(afterUninstallHooks["user-custom-hook"]);
+      assert.equal(afterUninstallHooks["federated-report-guard"], undefined);
+      assert.equal(afterUninstallHooks["federated-evidence-gate"], undefined);
+      assert.equal(afterUninstallHooks["federated-session-resume"], undefined);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }

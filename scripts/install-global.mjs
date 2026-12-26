@@ -19,7 +19,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
 import { resolveBody } from "./export-ide.mjs";
-import { renderAgentForTool, renderSkillMarkdown } from "./install-renderers.mjs";
+import { buildAntigravityHooksConfig, renderAgentForTool, renderSkillMarkdown } from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
 
 const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
@@ -141,13 +141,26 @@ function getTargetDirForTool(toolId, homeDir) {
   return join(homeDir, def.targetRelDir);
 }
 
-function readManifest(manifestPath) {
-  if (!existsSync(manifestPath)) return [];
+function readManifestData(manifestPath) {
+  if (!existsSync(manifestPath)) return { managedFiles: [], managedHookKeys: [] };
   try {
     const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
-    return Array.isArray(parsed.managedFiles) ? parsed.managedFiles : [];
+    return {
+      managedFiles: Array.isArray(parsed.managedFiles) ? parsed.managedFiles : [],
+      managedHookKeys: Array.isArray(parsed.managedHookKeys) ? parsed.managedHookKeys : [],
+    };
   } catch {
-    return [];
+    return { managedFiles: [], managedHookKeys: [] };
+  }
+}
+
+function readHooksJson(hooksPath) {
+  if (!existsSync(hooksPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(hooksPath, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
   }
 }
 
@@ -267,6 +280,7 @@ export function installForTool(
     "check-bpmn.mjs",
     "check-repo-hygiene.mjs",
     "diff-bpmn-summary.mjs",
+    "hook-guard.mjs",
     "log-digest.mjs",
     "parse-test-results-xray.mjs",
     "pr-triage.mjs",
@@ -303,12 +317,15 @@ export function installForTool(
 
   const nextManagedSet = new Set(plannedWrites.map((w) => w.path));
   const resolvedTarget = resolve(targetDir);
-  const previousManaged = clean ? readManifest(manifestPath) : [];
-  const removed = previousManaged.filter((oldPath) => {
+  const previousManifest = clean ? readManifestData(manifestPath) : { managedFiles: [], managedHookKeys: [] };
+  const removed = previousManifest.managedFiles.filter((oldPath) => {
     const resolvedOld = resolve(oldPath);
     const isInside = resolvedOld.startsWith(`${resolvedTarget}${sep}`);
     return isInside && !nextManagedSet.has(oldPath) && existsSync(oldPath);
   });
+
+  const managedHooks = toolId === "antigravity" ? buildAntigravityHooksConfig() : null;
+  const managedHookKeys = managedHooks ? Object.keys(managedHooks) : [];
 
   if (!dryRun) {
     for (const oldPath of removed) {
@@ -319,6 +336,19 @@ export function installForTool(
       writeFileSync(item.path, item.content, "utf8");
     }
     mkdirSync(targetDir, { recursive: true });
+
+    if (managedHooks) {
+      const hooksPath = join(targetDir, "hooks.json");
+      const mergedHooks = { ...readHooksJson(hooksPath) };
+      for (const staleKey of previousManifest.managedHookKeys) {
+        if (!Object.hasOwn(managedHooks, staleKey)) {
+          delete mergedHooks[staleKey];
+        }
+      }
+      Object.assign(mergedHooks, managedHooks);
+      writeFileSync(hooksPath, `${JSON.stringify(mergedHooks, null, 2)}\n`, "utf8");
+    }
+
     writeFileSync(
       manifestPath,
       `${JSON.stringify(
@@ -330,6 +360,7 @@ export function installForTool(
           gitCommit: gitMeta.gitCommit,
           versions,
           managedFiles: [...nextManagedSet],
+          managedHookKeys,
         },
         null,
         2,
@@ -343,6 +374,7 @@ export function installForTool(
     targetDir,
     written: plannedWrites.map((w) => w.path),
     removed,
+    managedHookKeys,
   };
 }
 
@@ -423,7 +455,7 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
 export function getInstallStatus(toolId, homeDir = homedir(), { root = ROOT } = {}) {
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
-  const managedFiles = readManifest(manifestPath);
+  const { managedFiles } = readManifestData(manifestPath);
   const missing = managedFiles.filter((p) => !existsSync(p));
   const catalogPath = resolve(root, "catalog.json");
   const installedCatalogPath = join(targetDir, "federated-catalog.json");
@@ -453,7 +485,7 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
   const resolvedTarget = resolve(targetDir);
-  const managedFiles = readManifest(manifestPath);
+  const { managedFiles, managedHookKeys } = readManifestData(manifestPath);
   const removed = [];
   for (const oldPath of managedFiles) {
     const resolvedOld = resolve(oldPath);
@@ -462,8 +494,22 @@ export function uninstallForTool(toolId, homeDir = homedir(), { dryRun = false }
     if (!dryRun) rmSync(oldPath, { force: true });
     removed.push(oldPath);
   }
+  if (managedHookKeys.length > 0) {
+    const hooksPath = join(targetDir, "hooks.json");
+    if (existsSync(hooksPath) && !dryRun) {
+      const existing = { ...readHooksJson(hooksPath) };
+      for (const key of managedHookKeys) {
+        delete existing[key];
+      }
+      if (Object.keys(existing).length === 0) {
+        rmSync(hooksPath, { force: true });
+      } else {
+        writeFileSync(hooksPath, `${JSON.stringify(existing, null, 2)}\n`, "utf8");
+      }
+    }
+  }
   if (!dryRun && existsSync(manifestPath)) rmSync(manifestPath, { force: true });
-  return { toolId, targetDir, removed };
+  return { toolId, targetDir, removed, removedHookKeys: managedHookKeys };
 }
 
 function printUsage() {
