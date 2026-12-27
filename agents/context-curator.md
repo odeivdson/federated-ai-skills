@@ -1,6 +1,6 @@
 ---
 name: context-curator
-version: 1.0.1
+version: 1.0.2
 status: stable
 layer: public-core
 compatible_with:
@@ -41,6 +41,12 @@ Propose updates **only** when the session/diff reveals a durable pattern in one 
 - **Repeated multi-step workflow** worth extracting into a new skill.
 
 If none of these apply (e.g., trivial refactor or formatting fix), report `"No context update required"`.
+
+### Anti-Bloat Rule (Keep `{{CTX_INSTRUCTIONS_FILE}}` Lean)
+
+- Add a new rule only after the same failure recurs **twice** (one-off mistakes stay in commit notes or `.ai/lessons.md`).
+- When a deterministic script/hook/lint check enforces a rule, **delete** the redundant prose line from `{{CTX_INSTRUCTIONS_FILE}}`.
+- During periodic reviews, prune obsolete or repo-discoverable lines so context cost and instruction drift stay low.
 
 ## Execution Steps
 

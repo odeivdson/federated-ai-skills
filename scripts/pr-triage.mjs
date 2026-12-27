@@ -32,10 +32,37 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
   const touchedTests = cleanFiles.filter((f) => TEST_RE.test(f));
   const sourceFiles = cleanFiles.filter((f) => !DOC_ONLY_RE.test(f) && !TEST_RE.test(f));
 
-  const addedLines = diffText
-    .split(/\r?\n/)
-    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
-    .map((l) => l.slice(1));
+  const diffLines = diffText.split(/\r?\n/);
+  const addedLines = [];
+  let removedLinesCount = 0;
+  let removedTestLines = 0;
+  let currentFile = "";
+  for (const l of diffLines) {
+    if (l.startsWith("diff --git ")) {
+      const m = l.match(/\sb\/(.+)$/);
+      if (m?.[1]) currentFile = m[1].replaceAll("\\", "/");
+      continue;
+    }
+    if (l.startsWith("--- ")) {
+      const m = l.match(/^---\s+(?:a\/)?(.+)$/);
+      if (m?.[1] && m[1] !== "/dev/null") currentFile = m[1].replaceAll("\\", "/");
+      continue;
+    }
+    if (l.startsWith("+++ ")) {
+      const m = l.match(/^\+\+\+\s+(?:b\/)?(.+)$/);
+      if (m?.[1] && m[1] !== "/dev/null") currentFile = m[1].replaceAll("\\", "/");
+      continue;
+    }
+    if (l.startsWith("+") && !l.startsWith("+++")) {
+      addedLines.push(l.slice(1));
+    } else if (l.startsWith("-") && !l.startsWith("---")) {
+      removedLinesCount += 1;
+      if (currentFile && TEST_RE.test(currentFile) && !GENERATED_RE.test(currentFile)) {
+        removedTestLines += 1;
+      }
+    }
+  }
+  const changedLines = addedLines.length + removedLinesCount;
 
   const suppressionsInDiff = addedLines.filter((l) => SUPPRESSION_RE.test(l)).length;
   const triggers = [];
@@ -45,10 +72,19 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
   if (touchedBpmn.length > 0) triggers.push("camunda-bpmn");
   if (touchedAuth.length > 0) triggers.push("auth-security");
   if (suppressionsInDiff > 0) triggers.push("coverage-suppression");
+  if (removedTestLines > 0) triggers.push("removed-test-lines");
   if (sourceFiles.length > 0 && touchedTests.length === 0) triggers.push("source-without-tests");
-  if (cleanFiles.length >= 12) triggers.push("large-diff");
+  if (cleanFiles.length >= 12 || changedLines > 400) triggers.push("large-diff");
 
-  const highTriggers = new Set(["contracts", "db-migrations", "camunda-bpmn", "auth-security", "coverage-suppression", "large-diff"]);
+  const highTriggers = new Set([
+    "contracts",
+    "db-migrations",
+    "camunda-bpmn",
+    "auth-security",
+    "coverage-suppression",
+    "removed-test-lines",
+    "large-diff",
+  ]);
   let riskTier = "LOW";
   if (triggers.some((t) => highTriggers.has(t))) {
     riskTier = "HIGH";
@@ -61,6 +97,8 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
     fileCount: cleanFiles.length,
     sourceCount: sourceFiles.length,
     testCount: touchedTests.length,
+    changedLines,
+    removedTestLines,
     triggers,
     touchedContracts,
     touchedMigrations,

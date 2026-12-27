@@ -37,4 +37,25 @@ describe("pr-triage", () => {
     assert.deepEqual(res.ignoredGeneratedFiles, ["package-lock.json", "dist/bundle.min.js"]);
     assert.equal(res.fileCount, 1);
   });
+
+  it("escalates to HIGH when test lines are removed or total changed lines exceed 400", () => {
+    const removedRes = triageDiff({
+      files: ["src/calc.ts", "src/calc.test.ts"],
+      diffText: [
+        "diff --git a/src/calc.test.ts b/src/calc.test.ts",
+        "--- a/src/calc.test.ts",
+        "+++ b/src/calc.test.ts",
+        "-assert.equal(calc(2), 4);",
+      ].join("\n"),
+    });
+    assert.equal(removedRes.riskTier, "HIGH");
+    assert.equal(removedRes.removedTestLines, 1);
+    assert.ok(removedRes.triggers.includes("removed-test-lines"));
+
+    const bigDiff = Array.from({ length: 405 }, (_, i) => `+line ${i}`).join("\n");
+    const bigRes = triageDiff({ files: ["src/a.ts", "src/a.test.ts"], diffText: bigDiff });
+    assert.equal(bigRes.riskTier, "HIGH");
+    assert.equal(bigRes.changedLines, 405);
+    assert.ok(bigRes.triggers.includes("large-diff"));
+  });
 });

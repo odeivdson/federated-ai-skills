@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.14",
+  "catalogVersion": "1.5.15",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -346,14 +346,14 @@
     {
       "name": "context-curator",
       "path": "agents/context-curator.md",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "stable",
       "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise."
     },
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.2",
+      "version": "1.5.3",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

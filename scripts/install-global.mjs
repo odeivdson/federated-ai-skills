@@ -391,6 +391,7 @@ export function installForTool(
     "log-digest.mjs",
     "parse-test-results-xray.mjs",
     "pr-triage.mjs",
+    "prove-change.mjs",
     "repo-snapshot.mjs",
     "validate-repo.mjs",
     "verify-evidence.mjs",

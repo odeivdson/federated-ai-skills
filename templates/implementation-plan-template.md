@@ -18,6 +18,8 @@
 ## 1. Objective & Assumed Defaults
 
 - **Goal:** `<1–2 sentences describing the problem and expected outcome>`
+- **Now → Want:** `<Current behavior>` → `<Expected behavior after this change>`
+- **Size Target:** `<Expected diff size; keep <= ~100 lines when practical, or propose splitting>`
 - **Assumed Defaults:** `<List any optional context defaults applied, or "None">`
 
 ## 2. Scope & Non-Goals
