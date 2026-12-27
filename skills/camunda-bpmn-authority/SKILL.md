@@ -1,6 +1,6 @@
 ---
 name: camunda-bpmn-authority
-version: 1.2.0
+version: 1.2.1
 status: stable
 layer: public-core
 compatible_with:
@@ -133,7 +133,8 @@ Before returning modified XML:
 - Run `node scripts/check-bpmn.mjs <file.bpmn>` and, when comparing revisions, `node scripts/diff-bpmn-summary.mjs <before.bpmn> <after.bpmn>` (falling back to `~/.agents/scripts/` if outside this repo) to separate execution diffs from `BPMNDI` visual noise deterministically; otherwise state explicitly **`XML schema/CLI validation: UNVERIFIED (not run)`**.
 - Verify structural integrity: `id` <-> `bpmnElement`, existing `sourceRef` and `targetRef`, namespace parity with production version, and valid tag closure.
 
-### Mandatory Response Structure
+### Mandatory Response Structure (`templates/camunda-bpmn-audit-report-template.md`)
+Format shareable reports using `templates/camunda-bpmn-audit-report-template.md` (or `~/.agents/templates/camunda-bpmn-audit-report-template.md`). When saving a report file, generate the path via `node scripts/artifact-path.mjs camunda-bpmn-audit-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs`) outside the target Git repo and IDE-internal artifact/brain directories.
 1. **Verdict:** `[BLOCKED | APPROVED WITH RESERVATIONS | APPROVED | GATE HOLD (insufficient evidence)]`
 2. **Version Assumptions:** production engine vs. XML Web Modeler hints (`[VERSION DRIFT]` if any).
 3. **Business Intent (when immature):** up to 5 bullets.

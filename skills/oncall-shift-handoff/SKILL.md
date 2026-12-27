@@ -1,6 +1,6 @@
 ---
 name: oncall-shift-handoff
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -34,5 +34,6 @@ Generate a concise, evidence-based on-call shift handoff summarizing active inci
    - Active/acknowledged incidents or Dynatrace/Grafana alerts.
    - Recent production deploys or GMUDs during the shift window.
    - Any DLQ spikes, consumer lag, or mitigated-but-monitored issues.
-2. **Draft Structured Handoff:**
-   - Output: **Shift Status (`GREEN | ELEVATED | INCIDENT_ACTIVE`)**, **Active Incidents & Alerts**, **Recent Deploys / Changes**, **Watch Items & Runbooks**, and **Explicit Next Actions** for the incoming on-call.
+2. **Draft Structured Handoff (`templates/oncall-shift-handoff-template.md`):**
+   - Format using `templates/oncall-shift-handoff-template.md` (or `~/.agents/templates/oncall-shift-handoff-template.md`), covering **Shift Status (`GREEN | ELEVATED | INCIDENT_ACTIVE`)**, **Active Incidents & Alerts**, **Recent Deploys / Changes**, **Queues/DLQs & Consumer Lag**, **Watch Items & Explicit Next Actions**, and **Unqueried / `UNVERIFIED` Sources**.
+   - When saving a shareable file, resolve the output path via `node scripts/artifact-path.mjs oncall-shift-handoff.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs`).

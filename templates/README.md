@@ -8,6 +8,13 @@ Standardized templates used across `federated-ai-skills` workflows (PRs, Code Re
 - [`code-review-checklist.md`](code-review-checklist.md) — Staff-level review rubric aligned with `pr-reviewer`.
 - [`code-review-report-template.md`](code-review-report-template.md) — Standardized, shareable Code Review Report document enforced by `pr-reviewer`.
 - [`app-audit-report-template.md`](app-audit-report-template.md) — Standardized Proactive Application Audit Report (scorecard, impact-ranked findings & opportunities) enforced by `proactive-app-audit`.
+- [`implementation-plan-template.md`](implementation-plan-template.md) — Standardized, shareable Implementation Plan (scope/non-goals, contract impact, ordered steps, Shift-Left Pre-Review Checklist, rollback, and approval gate) enforced by `spec-to-plan`.
+- [`adr-template.md`](adr-template.md) — Standardized Architecture Decision Record (Context, Decision, Alternatives, FinOps & Operational Impact, Consequences) enforced by `adr-writer`.
+- [`security-threat-model-template.md`](security-threat-model-template.md) — Pre-code STRIDE/OWASP Threat Model (entry points, trust boundaries, mitigations) enforced by `security-threat-model`.
+- [`security-audit-report-template.md`](security-audit-report-template.md) — Formal Security Audit Report (`PASS`/`FAIL`, `Context Isolation`, `Epistemic Status`, `file:line`, `Falsification Check`) compatible with `verify-evidence.mjs`, enforced by `security-auditor`.
+- [`legacy-impact-map-template.md`](legacy-impact-map-template.md) — Blast-radius, call graph, side effects, and stored-procedure impact map enforced by `legacy-impact-map`.
+- [`oncall-shift-handoff-template.md`](oncall-shift-handoff-template.md) — Auditable On-Call Shift Handoff (active alerts, deploys, DLQs/lag, `UNVERIFIED` sources) enforced by `oncall-shift-handoff`.
+- [`camunda-bpmn-audit-report-template.md`](camunda-bpmn-audit-report-template.md) — Camunda 7/8 BPMN/DMN Audit Report (verdict, version drift, inventories, semantic vs. `BPMNDI` diff, production HITL gate) enforced by `camunda-bpmn-authority`.
 - [`rfc-design-doc-template.md`](rfc-design-doc-template.md) — Standardized RFC / Technical Design Doc enforced by `rfc-design-doc-writer`.
 - [`release-briefing-template.md`](release-briefing-template.md) — Executive Release & Sprint Status Briefing enforced by `release-status-briefing`.
 - [`bluf-star-template.md`](bluf-star-template.md) — Standardized BLUF & STAR communication template enforced by `executive-bluf-star`.

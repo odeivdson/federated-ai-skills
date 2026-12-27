@@ -73,6 +73,25 @@ describe("hook-guard", () => {
       );
       assert.equal(resByContent.decision, "deny");
       assert.match(resByContent.reason, /20261225-153000-summary\.md/);
+
+      for (const reportName of ["checkout-implementation-plan.md", "oncall-shift-handoff.md"]) {
+        const res = handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            artifactDirectoryPath: fx.artifactDir,
+            toolCall: {
+              name: "write_to_file",
+              args: {
+                TargetFile: join(fx.artifactDir, reportName),
+                CodeContent: "# Report\n",
+              },
+            },
+          },
+          { now, baseDir: fx.tempBaseDir },
+        );
+        assert.equal(res.decision, "deny", `Expected deny for ${reportName}`);
+      }
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }
@@ -878,6 +897,191 @@ describe("hook-guard", () => {
       const gemWritten = exportHooks("gemini-cli", gemOut);
       assert.ok(gemWritten.includes(join(gemOut, ".gemini", "settings.json")));
       assert.ok(gemWritten.includes(join(gemOut, ".gemini", "scripts", "hook-guard.mjs")));
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("reminds once on Stop when source files were edited without running tests, and clears on passing test command", () => {
+    const fx = makeFixture();
+    try {
+      const codeFile = join(fx.repoDir, "src", "service.js");
+      mkdirSync(join(fx.repoDir, "src"), { recursive: true });
+      writeFileSync(codeFile, "export const add = (a, b) => a + b;\n", "utf8");
+
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: codeFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+
+      // First Stop without running tests emits reminder once
+      const stopRemind = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(stopRemind.decision, "continue");
+      assert.match(stopRemind.reason, /federated-test-gate/);
+
+      // Second Stop does not loop infinitely
+      const stopSecond = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(stopSecond, {});
+
+      // Edit again, run failing test (exitCode: 1) -> flag stays dirty
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: codeFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "run_command", args: { CommandLine: "npm test" } },
+          exitCode: 1,
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      const stopAfterFail = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(stopAfterFail.decision, "continue");
+
+      // Edit again, run Copilot failing test (toolResult.resultType: "failure") -> flag stays dirty
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: codeFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "run_command", args: { CommandLine: "bun test" } },
+          toolResult: { resultType: "failure" },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      const stopAfterCopilotFail = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(stopAfterCopilotFail.decision, "continue");
+
+      // Edit again, run failing test with tool_response.is_error -> flag stays dirty
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: codeFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "run_command", args: { CommandLine: "npm t" } },
+          tool_response: { is_error: true },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      const stopAfterIsError = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.equal(stopAfterIsError.decision, "continue");
+
+      // Edit again, run passing test (exitCode: 0) -> flag cleared cleanly
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: codeFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "run_command", args: { CommandLine: "npm test" } },
+          exitCode: 0,
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      const stopAfterPass = handleStop(
+        {
+          hookEventName: "Stop",
+          conversationId: "conv-test-gate",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          terminationReason: "NO_TOOL_CALL",
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(stopAfterPass, {});
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

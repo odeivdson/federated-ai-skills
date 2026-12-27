@@ -1,6 +1,6 @@
 ---
 name: adr-writer
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -34,8 +34,8 @@ Author concise, reviewer-ready Architecture Decision Records (ADRs) in `{{CTX_AD
 
 1. **Check Existing Decisions:**
    - Scan `{{CTX_ADR_DIR}}` for overlapping or superseded ADRs in `{{PROJECT_NAME}}`.
-2. **Write Complete ADR Structure:**
-   - Include all mandatory sections: `## Context`, `## Decision`, `## Alternatives Considered`, and `## Consequences`.
+2. **Write Complete ADR Structure (`templates/adr-template.md`):**
+   - Format using `templates/adr-template.md` (or `~/.agents/templates/adr-template.md`), covering `## Context`, `## Decision`, `## Alternatives Considered`, `## FinOps & Operational Impact`, and `## Consequences`.
    - For cloud or messaging decisions (e.g., `OrderProcessing` or `InventoryReservation` queues), include a concise **FinOps / Cost Trade-off** note or table.
    - Add a small Mermaid diagram when visualizing multi-component flows.
 3. **Update Index:**

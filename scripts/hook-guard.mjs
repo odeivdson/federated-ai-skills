@@ -28,7 +28,7 @@ import { summarizeRunLog } from "./run-log.mjs";
 import { verifyReport } from "./verify-evidence.mjs";
 
 const REPORT_FILENAME_RE =
-  /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|postmortem|release-briefing|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;
+  /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|implementation-plan|postmortem|release-briefing|shift-handoff|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;
 
 const CRITICAL_REPORT_FILENAME_RE =
   /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report)(?=[-_.])(?:.*)\.md$/i;
@@ -54,6 +54,8 @@ const ALLOWED_REPO_SUBDIRS = [
 
 const HYGIENE_SELF_FILES_RE = /(?:^|\/)(?:check-repo-hygiene|validate-repo|hook-guard)(?:\.test)?\.mjs$/i;
 const HYGIENE_CODE_EXTS = new Set([".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
+const TEST_COMMAND_RE =
+  /\b(?:npm\s+(?:run\s+)?test|npm\s+t|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|node\s+--test|dotnet\s+test|pytest|python3?\s+-m\s+(?:pytest|unittest)|go\s+test|mvn\s+(?:[\w:-]+\s+)*test|gradle(?:w)?\s+(?:[\w:-]+\s+)*test|cargo\s+test|rspec|bundle\s+exec\s+rspec|phpunit|vitest|jest|mocha|playwright\s+test)\b/i;
 const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
 
 const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
@@ -699,13 +701,48 @@ export function handlePostToolUse(
   const input = normalizeInput(payload, forcedDialect);
   if (input.error) return {};
 
+  const repo = inferRepoName(input.workspaceRoot);
+
+  if (isCommandTool(input.toolName)) {
+    const cmd = getShellCommand(input.args);
+    const exitCode =
+      payload?.tool_response?.exitCode ??
+      payload?.tool_response?.exit_code ??
+      payload?.result?.exitCode ??
+      payload?.result?.exit_code ??
+      payload?.exitCode ??
+      payload?.exit_code;
+    const resultFailed =
+      payload?.toolResult?.resultType === "failure" ||
+      payload?.tool_response?.is_error === true ||
+      payload?.is_error === true;
+    const succeeded = !resultFailed && (typeof exitCode !== "number" || exitCode === 0);
+    if (succeeded && cmd && TEST_COMMAND_RE.test(cmd)) {
+      const statePath = getStateFilePath(input);
+      const state = readHookState(statePath);
+      const prev = state[input.conversationId];
+      if (prev && (prev.dirtyCode || prev.testReminderSent || prev.lastEditedFile)) {
+        const next = { ...prev };
+        delete next.dirtyCode;
+        delete next.lastEditedFile;
+        delete next.testReminderSent;
+        next.updatedAt = new Date().toISOString();
+        if (next.lastReportPath) {
+          state[input.conversationId] = next;
+        } else {
+          delete state[input.conversationId];
+        }
+        writeHookState(statePath, state);
+      }
+    }
+    return {};
+  }
+
   const rawTarget = getTargetFile(input.args);
   if (!rawTarget) return {};
 
   const targetPath = isAbsolute(rawTarget) ? resolve(rawTarget) : resolve(input.workspaceRoot, rawTarget);
   if (!existsSync(targetPath)) return {};
-
-  const repo = inferRepoName(input.workspaceRoot);
 
   if (targetPath.toLowerCase().endsWith(".bpmn")) {
     const xml = readFileSync(targetPath, "utf8");
@@ -733,7 +770,9 @@ export function handlePostToolUse(
     const verification = verifyReport(content, input.workspaceRoot);
     const statePath = getStateFilePath(input);
     const state = readHookState(statePath);
+    const prev = state[input.conversationId] ?? {};
     state[input.conversationId] = {
+      ...prev,
       lastReportPath: targetPath,
       workspaceRoot: input.workspaceRoot,
       errorCount: verification.errors.length,
@@ -755,8 +794,26 @@ export function handlePostToolUse(
     return {};
   }
 
-  if (isPathInside(input.workspaceRoot, targetPath) && HYGIENE_CODE_EXTS.has(extname(targetPath).toLowerCase())) {
+  if (
+    isPathInside(input.workspaceRoot, targetPath) &&
+    !isPathInside(baseDir, targetPath) &&
+    !isInsideScratch(targetPath, input.artifactDirectoryPath) &&
+    HYGIENE_CODE_EXTS.has(extname(targetPath).toLowerCase())
+  ) {
     const relPath = relative(resolve(input.workspaceRoot), resolve(targetPath)).replaceAll("\\", "/");
+    const statePath = getStateFilePath(input);
+    const state = readHookState(statePath);
+    const prev = state[input.conversationId] ?? {};
+    state[input.conversationId] = {
+      ...prev,
+      dirtyCode: true,
+      lastEditedFile: relPath,
+      testReminderSent: false,
+      workspaceRoot: input.workspaceRoot,
+      updatedAt: new Date().toISOString(),
+    };
+    writeHookState(statePath, state);
+
     if (!HYGIENE_SELF_FILES_RE.test(relPath)) {
       const findings = scanBuffer(readFileSync(targetPath), relPath);
       if (findings.length > 0) {
@@ -796,29 +853,55 @@ export function handleStop(
   const state = readHookState(statePath);
   const entry = state[input.conversationId];
 
-  if (!entry?.lastReportPath || !existsSync(entry.lastReportPath)) {
+  if (!entry) {
     return {};
   }
 
   const rootDir = entry.workspaceRoot || input.workspaceRoot;
-  const content = readFileSync(entry.lastReportPath, "utf8");
-  const verification = verifyReport(content, rootDir);
 
-  if (verification.errors.length > 0) {
+  if (entry.lastReportPath && existsSync(entry.lastReportPath)) {
+    const content = readFileSync(entry.lastReportPath, "utf8");
+    const verification = verifyReport(content, rootDir);
+
+    if (verification.errors.length > 0) {
+      recordHookEvent(
+        {
+          dialect: input.dialect,
+          event: "Stop",
+          guard: "evidence-gate-stop",
+          decision: "continue",
+          repo: inferRepoName(rootDir),
+        },
+        { telemetryPath, disableTelemetry },
+      );
+      const sample = verification.errors.slice(0, 4).join(" | ");
+      return formatStopContinue(
+        input.dialect,
+        `[federated-evidence-gate] Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
+      );
+    }
+
+    delete entry.lastReportPath;
+    delete entry.errorCount;
+  }
+
+  if (entry.dirtyCode && !entry.testReminderSent) {
+    const edited = entry.lastEditedFile || "source/test file(s)";
+    delete state[input.conversationId];
+    writeHookState(statePath, state);
     recordHookEvent(
       {
         dialect: input.dialect,
         event: "Stop",
-        guard: "evidence-gate-stop",
+        guard: "test-after-edit-stop",
         decision: "continue",
         repo: inferRepoName(rootDir),
       },
       { telemetryPath, disableTelemetry },
     );
-    const sample = verification.errors.slice(0, 4).join(" | ");
     return formatStopContinue(
       input.dialect,
-      `[federated-evidence-gate] Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
+      `[federated-test-gate] Code was modified (${edited}) without running automated tests afterward. Run the repository's test suite ({{CMD_TEST}}, e.g., npm test, dotnet test, pytest, go test) before concluding, or explicitly state if no automated tests exist.`,
     );
   }
 

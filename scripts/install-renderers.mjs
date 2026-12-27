@@ -127,7 +127,7 @@ export function buildAntigravityHooksConfig() {
     "federated-evidence-gate": {
       PostToolUse: [
         {
-          matcher: "write_to_file|write_file|replace_file_content|edit_file",
+          matcher: "write_to_file|write_file|replace_file_content|edit_file|run_command",
           hooks: [
             {
               type: "command",
@@ -169,7 +169,7 @@ export function buildClaudeHooksConfig(hookScriptPath) {
     ],
     PostToolUse: [
       {
-        matcher: "Write|Edit",
+        matcher: "Write|Edit|Bash",
         hooks: [{ type: "command", command: cmd, timeout: 15 }],
       },
     ],
@@ -265,7 +265,7 @@ export function buildGeminiCliHooksConfig(hookScriptPath) {
     ],
     AfterTool: [
       {
-        matcher: "write_file|replace",
+        matcher: "write_file|replace|run_shell_command",
         hooks: [{ type: "command", name: "federated-evidence-and-hygiene-guard", command: cmd, timeout: 15000 }],
       },
     ],

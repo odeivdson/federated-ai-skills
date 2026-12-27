@@ -1,6 +1,6 @@
 ---
 name: spec-to-plan
-version: 1.1.0
+version: 1.2.2
 status: stable
 layer: public-core
 compatible_with:
@@ -39,19 +39,22 @@ Transform a feature specification, RFC, or contract change into an incremental, 
 
 ## Execution Steps
 
-1. **Scope & Boundaries:**
+1. **Scope, Boundaries & Non-Goals:**
    - Identify what `{{PROJECT_NAME}}` owns vs. what upstream/downstream services own (e.g., in an `OrderProcessing` or `InventoryReservation` flow).
+   - Explicitly list **exact target files/modules** and **Non-Goals** (what will intentionally *not* be changed) to prevent scope creep.
    - Inspect `{{CTX_CONTRACTS_DIR}}` and `{{CTX_ADR_DIR}}` to surface existing schemas and prior architectural decisions.
 2. **Contract-First Decomposition:**
    - Break the requirement into small, sequential steps respecting `{{PROJECT_ARCH_PATTERN}}` and existing repository conventions (reuse existing helpers/modules; avoid speculative abstractions or competing cross-team patterns).
    - Check upfront for repeated user-facing/error messages across source and test files (propose centralizing into constants/resources/error codes) and mixed file encodings (UTF-8 vs. UTF-8-BOM/ANSI); include normalization in the plan if found.
    - Flag any additive vs. breaking schema changes in `{{CTX_CONTRACTS_DIR}}` and list impacted producers/consumers.
-3. **Verification Plan:**
-   - Define concrete acceptance checks per step (unit tests, edge-case tests, and `{{CMD_TEST}}`).
-   - Call out failure modes (timeouts, duplicate deliveries, partial failures) before implementation starts.
+3. **Shift-Left Pre-Review & Verification Plan:**
+   - Surface what a post-hoc code review would otherwise catch **before** writing code:
+     - **Failure Modes & Edge Cases:** null/empty inputs, duplicate delivery/idempotency, concurrency/race conditions, timeouts, and partial failures.
+     - **Security & Observability:** authz/validation boundaries, zero PII or secrets in logs/errors, and `correlationId`/key metrics when applicable.
+     - **Acceptance Checks & Real Tests:** map each requirement to concrete unit/edge-case test cases (zero theater tests) and `{{CMD_TEST}}`.
 
 ## Output Format
 
-- **Assumed Defaults:** Bullet list of any `optional` defaults applied.
-- **Architectural Impact:** Affected modules, contracts (`{{CTX_CONTRACTS_DIR}}`), and cross-service risks.
-- **Ordered Implementation Steps:** Numbered steps with target files and verification criteria (`{{CMD_TEST}}`).
+- **Standardized Output (`templates/implementation-plan-template.md`):** Format the plan using `templates/implementation-plan-template.md` (or `~/.agents/templates/implementation-plan-template.md`) so it is ready to review and share across squads (Objective & Assumed Defaults, Scope & Non-Goals, Architectural & Contract Impact, Ordered Implementation Steps, Shift-Left Pre-Review Checklist, Rollback & Open Risks, Approval Gate).
+- **Saving the Full Plan File:** Generate the path via `node scripts/artifact-path.mjs <slug>-implementation-plan.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs`) so the plan stays outside target Git repos and IDE-internal artifact/brain directories.
+- **Chat Presentation & Approval Prompt:** Return a concise **Executive Summary** in chat (objective, risk tier, scope/non-goals, key risks, test plan) plus a clickable `file://` link to the saved full plan. Immediately ask the user to confirm implementation using the host IDE's interactive prompt/button tool when available (e.g., `ask_question` with options: *"Implement plan"*, *"Revise plan"*, *"Cancel"*), or a short plain-text confirmation request in CLIs/IDEs without interactive buttons.

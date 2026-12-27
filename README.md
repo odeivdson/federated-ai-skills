@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 23 scripts · 22 templates · 27 golden evals · 98 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 23 scripts · 29 templates · 28 golden evals · 99 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -169,7 +169,7 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, and `DateTime.Now` |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler enforcing report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, `.ai/pipeline-state.md` auto-resume, `.ai/lessons.md` & feedback-signal notices, and `--stats` telemetry |
+| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler enforcing report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, one-time `test-after-edit` Stop reminder, `.ai/pipeline-state.md` auto-resume, `.ai/lessons.md` & feedback-signal notices, and `--stats` telemetry |
 | `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats` for relay endpoints (`FEDERATED_FEEDBACK_ENDPOINT`); requires explicit `--confirm` after user prompt consent |
 
 ### Opt-In Anonymous Feedback (Relay or GitHub Login)
@@ -213,7 +213,7 @@ node scripts/hook-guard.mjs --stats
 
 Local MCP environment permissions (`dev`/`hml` gated writes with `dryRun` + human approval; `prod` read-only) are documented in [`mcps/mcp-policy.example.json`](mcps/mcp-policy.example.json) and verified automatically by `node scripts/doctor.mjs`.
 
-Behavioral regression scenarios (27 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md), [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md) (on-demand guardrails, prompt-injection protection, language policy, and 5-line HITL decision card), and [`docs/getting-started-squad.md`](docs/getting-started-squad.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, references, or scripts.
+Behavioral regression scenarios (28 golden evals covering `pr-reviewer`, `security-auditor`, `critical-evidence-gate`, `proactive-app-audit`, `design-pattern-guide`, `immutable-data-compliance`, `storage-engine-diff`, `overload-resilience-check`, `dlq-incident-triage`, `kafka-broker-lag-triage`, `concurrency-race-audit`, and more) live in [`examples/evals/`](examples/evals/README.md). Architectural decisions are recorded in [`docs/adr/`](docs/adr/README.md) (see [ADR-0001: Unify Tooling on Node.js ESM](docs/adr/0001-unify-tooling-on-nodejs-esm.md)). For a practical map of GoF pattern selection, storage trade-offs, immutability, and overload resilience workflows, see [`docs/design-and-data-tradeoffs-guide.md`](docs/design-and-data-tradeoffs-guide.md), [`docs/orchestrator-guardrails.md`](docs/orchestrator-guardrails.md) (on-demand guardrails, prompt-injection protection, language policy, and 5-line HITL decision card), and [`docs/getting-started-squad.md`](docs/getting-started-squad.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, references, or scripts.
 
 ---
 

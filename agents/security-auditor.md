@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.0.2
+version: 1.0.3
 status: stable
 layer: public-core
 compatible_with:
@@ -42,6 +42,7 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 
 ## Output Format
 
+- **Standardized Template:** Format using `templates/security-audit-report-template.md` (or `~/.agents/templates/security-audit-report-template.md`) so reports are auditable and compatible with `verify-evidence.mjs`.
 - **Context Isolation:** `BLIND_SUBAGENT` \| `SINGLE_SESSION_FALLBACK`
 - **Assumed Defaults:** List any `optional` defaults applied.
 - **Security Findings Table:** `Severity (CRITICAL | HIGH | MEDIUM | LOW)` | `Epistemic Status (PROVEN | OBSERVED_INFERENCE | UNVERIFIED)` | `Category` | `Location (file:line)` | `Observed Evidence` | `Falsification Check` | `Required Remediation`.
