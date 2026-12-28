@@ -251,9 +251,9 @@ export function checkIdeHooksHealth({
     }
     if (platform === "win32" && !bashChecked) {
       bashChecked = true;
-      bashPresent = Boolean(whichBin("bash", platform));
+      bashPresent = Boolean(detectGitBash(platform, homeDir, localAppData));
       if (!bashPresent) {
-        warnings.push("Git Bash not found in PATH on Windows (optional for Copilot, recommended for Claude/Cursor hooks).");
+        warnings.push("Git Bash not found in PATH or standard install dirs on Windows (optional for Copilot, recommended for Claude/Cursor hooks).");
       }
     }
 
@@ -446,6 +446,25 @@ function whichBin(name, platform = process.platform) {
   }
 }
 
+function detectGitBash(platform = process.platform, homeDir = homedir(), localAppData = undefined) {
+  const fromPath = whichBin("bash", platform);
+  if (fromPath) return fromPath;
+  if (platform !== "win32") return null;
+  const candidates = [];
+  if (process.env.ProgramFiles?.trim()) {
+    candidates.push(join(process.env.ProgramFiles.trim(), "Git", "bin", "bash.exe"));
+  }
+  if (process.env["ProgramFiles(x86)"]?.trim()) {
+    candidates.push(join(process.env["ProgramFiles(x86)"].trim(), "Git", "bin", "bash.exe"));
+  }
+  const appData =
+    typeof localAppData === "string" && localAppData.trim()
+      ? localAppData.trim()
+      : process.env.LOCALAPPDATA?.trim() || join(homeDir, "AppData", "Local");
+  candidates.push(join(appData, "Programs", "Git", "bin", "bash.exe"));
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
 function getToolVersion(bin, args = ["--version"]) {
   try {
     const res = spawnSync(bin, args, { encoding: "utf8", timeout: 3000 });
@@ -587,7 +606,7 @@ export function diagnoseHooks({
     nodeInPath: whichBin("node", platform),
     pwshPath: whichBin("pwsh", platform),
     pwshVersion: getToolVersion("pwsh", ["--version"]),
-    bashPath: whichBin("bash", platform),
+    bashPath: detectGitBash(platform, homeDir, localAppData),
   };
 
   const targets = [
