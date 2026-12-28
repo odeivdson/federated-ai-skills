@@ -183,6 +183,11 @@ export function buildClaudeHooksConfig(hookScriptPath) {
         hooks: [{ type: "command", command: cmd, timeout: 10 }],
       },
     ],
+    PreCompact: [
+      {
+        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+      },
+    ],
   };
 }
 

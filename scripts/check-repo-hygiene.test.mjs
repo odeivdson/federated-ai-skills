@@ -25,4 +25,31 @@ describe("check-repo-hygiene", () => {
     const findings = scanBuffer(Buffer.from("export const utcNow = () => new Date().toISOString();\n"), "src/clock.ts");
     assert.deepEqual(findings, []);
   });
+
+  it("warns on debug leftovers across JS/TS, C#, Python, Java, and Go while ignoring tests, comments, and CLI scripts", () => {
+    const jsFindings = scanBuffer(Buffer.from("console.log('debug');\ndebugger;\n"), "src/app.ts");
+    assert.equal(jsFindings.filter((f) => f.category === "debug-leftover" && f.severity === "WARN").length, 2);
+
+    const csFindings = scanBuffer(
+      Buffer.from("Console.WriteLine(id);\nDebug.WriteLine(x);\nDebugger.Break();\n"),
+      "src/OrderService.cs",
+    );
+    assert.equal(csFindings.filter((f) => f.category === "debug-leftover" && f.severity === "WARN").length, 3);
+    assert.deepEqual(scanBuffer(Buffer.from("// Console.WriteLine(id);\n"), "src/OrderService.cs"), []);
+    assert.deepEqual(scanBuffer(Buffer.from("Console.WriteLine(id);\n"), "tests/OrderServiceTests.cs"), []);
+    assert.deepEqual(scanBuffer(Buffer.from("Console.WriteLine(id);\n"), "src/docs.ts"), []);
+
+    const pyFindings = scanBuffer(Buffer.from("breakpoint()\n# breakpoint()\n"), "src/worker.py");
+    assert.equal(pyFindings.filter((f) => f.category === "debug-leftover").length, 1);
+
+    const javaFindings = scanBuffer(Buffer.from("System.out.println(x);\n"), "src/App.java");
+    assert.equal(javaFindings.filter((f) => f.category === "debug-leftover").length, 1);
+
+    const goFindings = scanBuffer(Buffer.from("fmt.Println(x)\n"), "src/main.go");
+    assert.equal(goFindings.filter((f) => f.category === "debug-leftover").length, 1);
+
+    assert.deepEqual(scanBuffer(Buffer.from("// console.log('comment');\n"), "src/app.ts"), []);
+    assert.deepEqual(scanBuffer(Buffer.from("console.log('ok');\n"), "scripts/cli.mjs"), []);
+    assert.deepEqual(scanBuffer(Buffer.from("console.log('ok');\n"), "src/app.test.ts"), []);
+  });
 });

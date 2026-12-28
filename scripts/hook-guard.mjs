@@ -4,7 +4,7 @@
  *
  * Supported IDE hook protocols:
  *   - Antigravity (~/.gemini/config/hooks.json): camelCase protojson
- *   - Claude Code (~/.claude/settings.json):     snake_case JSON (permissionDecision allow/ask/deny)
+ *   - Claude Code (~/.claude/settings.json):     snake_case JSON (permissionDecision allow/ask/deny, PreCompact)
  *   - Codex       (~/.codex/hooks.json):         snake_case JSON (--dialect codex; maps HITL ask -> deny)
  *   - Cursor      (~/.cursor/hooks.json):        version 1 hooks (beforeShellExecution, afterFileEdit, stop)
  *   - GitHub Copilot (~/.copilot/hooks/federated-ai-skills.json, VS 2026 CopilotCli,
@@ -56,6 +56,8 @@ const HYGIENE_SELF_FILES_RE = /(?:^|\/)(?:check-repo-hygiene|validate-repo|hook-
 const HYGIENE_CODE_EXTS = new Set([".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
 const TEST_COMMAND_RE =
   /\b(?:npm\s+(?:run\s+)?test|npm\s+t|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|node\s+--test|dotnet\s+test|pytest|python3?\s+-m\s+(?:pytest|unittest)|go\s+test|mvn\s+(?:[\w:-]+\s+)*test|gradle(?:w)?\s+(?:[\w:-]+\s+)*test|cargo\s+test|rspec|bundle\s+exec\s+rspec|phpunit|vitest|jest|mocha|playwright\s+test)\b/i;
+const DEFAULT_COMPACT_THRESHOLD = 50;
+const DEFAULT_COMPACT_INTERVAL = 25;
 const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
 
 const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
@@ -689,6 +691,36 @@ export function handlePreToolUse(
   return formatPreToolResult(input.dialect, { decision: "allow" });
 }
 
+function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry }) {
+  const compactThresholdRaw = Number.parseInt(process.env.FEDERATED_COMPACT_THRESHOLD ?? "", 10);
+  const compactThreshold = Number.isFinite(compactThresholdRaw) && compactThresholdRaw > 0
+    ? compactThresholdRaw
+    : DEFAULT_COMPACT_THRESHOLD;
+  const compactStatePath = getStateFilePath(input);
+  const compactState = readHookState(compactStatePath);
+  const compactPrev = compactState[input.conversationId] ?? {};
+  const toolCallCount = (Number(compactPrev.toolCallCount) || 0) + 1;
+  compactState[input.conversationId] = {
+    ...compactPrev,
+    toolCallCount,
+    workspaceRoot: input.workspaceRoot,
+    updatedAt: new Date().toISOString(),
+  };
+  writeHookState(compactStatePath, compactState);
+
+  if (toolCallCount >= compactThreshold && (toolCallCount - compactThreshold) % DEFAULT_COMPACT_INTERVAL === 0) {
+    recordHookEvent(
+      { dialect: input.dialect, event: "PostToolUse", guard: "strategic-compact", decision: "warn", repo },
+      { telemetryPath, disableTelemetry },
+    );
+    return formatPostToolWarning(
+      input.dialect,
+      `[federated-strategic-compact] ${toolCallCount} tool calls reached in this session. Consider compacting context at a clean phase boundary (e.g., after approving a plan or completing a milestone/debug) after persisting .ai/pipeline-state.md — never mid-edit.`,
+    );
+  }
+  return {};
+}
+
 export function handlePostToolUse(
   payload,
   {
@@ -727,7 +759,7 @@ export function handlePostToolUse(
         delete next.lastEditedFile;
         delete next.testReminderSent;
         next.updatedAt = new Date().toISOString();
-        if (next.lastReportPath) {
+        if (next.lastReportPath || next.toolCallCount) {
           state[input.conversationId] = next;
         } else {
           delete state[input.conversationId];
@@ -735,7 +767,7 @@ export function handlePostToolUse(
         writeHookState(statePath, state);
       }
     }
-    return {};
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
   }
 
   const rawTarget = getTargetFile(input.args);
@@ -758,13 +790,13 @@ export function handlePostToolUse(
         `Updated ${targetPath}.\n\n[federated-bpmn-guard] BPMN structural check FAILED (${result.errors.length} error(s)):\n${listed}\nFix these BPMN XML errors before finishing.`,
       );
     }
-    return {};
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
   }
 
   if (targetPath.toLowerCase().endsWith(".md") && isPathInside(baseDir, targetPath)) {
     const content = readFileSync(targetPath, "utf8");
     if (!isCriticalEvidenceReport(targetPath, content)) {
-      return {};
+      return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
     }
 
     const verification = verifyReport(content, input.workspaceRoot);
@@ -791,7 +823,7 @@ export function handlePostToolUse(
         `Saved report to ${targetPath}.\n\n[federated-evidence-gate] Evidence verification FAILED (${verification.errors.length} error(s), ${verification.checkedCitations} citation(s) checked):\n${listed}\nFix these issues in ${targetPath} before finishing.`,
       );
     }
-    return {};
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
   }
 
   if (
@@ -833,7 +865,7 @@ export function handlePostToolUse(
     }
   }
 
-  return {};
+  return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
 }
 
 export function handleStop(
@@ -887,7 +919,12 @@ export function handleStop(
 
   if (entry.dirtyCode && !entry.testReminderSent) {
     const edited = entry.lastEditedFile || "source/test file(s)";
-    delete state[input.conversationId];
+    const preserved = entry.toolCallCount ? { toolCallCount: entry.toolCallCount, workspaceRoot: rootDir, updatedAt: new Date().toISOString() } : null;
+    if (preserved) {
+      state[input.conversationId] = preserved;
+    } else {
+      delete state[input.conversationId];
+    }
     writeHookState(statePath, state);
     recordHookEvent(
       {
@@ -905,9 +942,58 @@ export function handleStop(
     );
   }
 
-  delete state[input.conversationId];
+  if (entry.toolCallCount) {
+    state[input.conversationId] = {
+      toolCallCount: entry.toolCallCount,
+      workspaceRoot: rootDir,
+      updatedAt: new Date().toISOString(),
+    };
+  } else {
+    delete state[input.conversationId];
+  }
   writeHookState(statePath, state);
   return {};
+}
+
+export function handlePreCompact(
+  payload,
+  {
+    baseDir = getDefaultArtifactsBaseDir(),
+    dialect: forcedDialect = "auto",
+    telemetryPath = getDefaultTelemetryPath(baseDir),
+    disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+  } = {},
+) {
+  const input = normalizeInput(payload, forcedDialect);
+  const statePath = getStateFilePath(input);
+  const state = readHookState(statePath);
+  const entry = state[input.conversationId] ?? {};
+  const pipelineStatePath = join(input.workspaceRoot, ".ai", "pipeline-state.md");
+  const hasPipelineState = existsSync(pipelineStatePath);
+
+  if (hasPipelineState || entry.dirtyCode || entry.lastReportPath) {
+    recordHookEvent(
+      {
+        dialect: input.dialect,
+        event: "PreCompact",
+        guard: "pre-compact",
+        decision: "warn",
+        repo: inferRepoName(input.workspaceRoot),
+      },
+      { telemetryPath, disableTelemetry },
+    );
+  }
+
+  const parts = ["[federated-pre-compact] Context compaction imminent."];
+  if (hasPipelineState) {
+    parts.push("Re-read `.ai/pipeline-state.md` after compaction to restore exact milestone state.");
+  } else {
+    parts.push("Persist active progress/open checks in `.ai/pipeline-state.md` before long multi-step work is summarized.");
+  }
+  if (entry.dirtyCode) {
+    parts.push(`Unverified code edits remain (${entry.lastEditedFile || "source/test file(s)"}); run tests after resuming.`);
+  }
+  return { systemMessage: parts.join(" ") };
 }
 
 function hasPendingFeedbackSignals(runsFile, telemetryPath) {
@@ -981,6 +1067,8 @@ export function handleHookPayload(payload, options = {}) {
       return handlePostToolUse(payload, options);
     case "Stop":
       return handleStop(payload, options);
+    case "PreCompact":
+      return handlePreCompact(payload, options);
     case "SessionStart":
       return handleSessionStart(payload, options);
     default:

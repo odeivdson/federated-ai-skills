@@ -203,6 +203,7 @@ describe("install-global", () => {
       assert.equal(claudeSettings.hooks.PostToolUse.length, 1);
       assert.equal(claudeSettings.hooks.Stop.length, 1);
       assert.equal(claudeSettings.hooks.SessionStart.length, 1);
+      assert.equal(claudeSettings.hooks.PreCompact.length, 1);
 
       // Re-installing must be idempotent (no duplicate managed hook groups)
       installForTool("claude", fakeHome);
@@ -216,6 +217,7 @@ describe("install-global", () => {
       assert.equal(afterUninstall.hooks.PreToolUse.length, 1);
       assert.equal(afterUninstall.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
       assert.equal(afterUninstall.hooks.PostToolUse, undefined);
+      assert.equal(afterUninstall.hooks.PreCompact, undefined);
       assert.equal(afterUninstall.hooks.Stop, undefined);
       assert.equal(afterUninstall.hooks.SessionStart, undefined);
     } finally {

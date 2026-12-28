@@ -1086,4 +1086,82 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("suggests strategic compaction at configured FEDERATED_COMPACT_THRESHOLD intervals", () => {
+    const fx = makeFixture();
+    const prevThreshold = process.env.FEDERATED_COMPACT_THRESHOLD;
+    process.env.FEDERATED_COMPACT_THRESHOLD = "2";
+    try {
+      const docFile = join(fx.repoDir, "README.md");
+      writeFileSync(docFile, "# test\n", "utf8");
+      const first = handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-compact",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "replace_file_content", args: { TargetFile: docFile } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.deepEqual(first, {});
+
+      const second = handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-compact",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "run_command", args: { CommandLine: "echo hi" } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.match(second.systemMessage ?? JSON.stringify(second), /federated-strategic-compact/);
+    } finally {
+      if (prevThreshold === undefined) {
+        delete process.env.FEDERATED_COMPACT_THRESHOLD;
+      } else {
+        process.env.FEDERATED_COMPACT_THRESHOLD = prevThreshold;
+      }
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("handles PreCompact hook by reminding about .ai/pipeline-state.md and unverified edits", () => {
+    const fx = makeFixture();
+    try {
+      mkdirSync(join(fx.repoDir, ".ai"), { recursive: true });
+      writeFileSync(join(fx.repoDir, ".ai", "pipeline-state.md"), "# state\n", "utf8");
+      const codeFile = join(fx.repoDir, "src", "order.js");
+      mkdirSync(join(fx.repoDir, "src"), { recursive: true });
+      writeFileSync(codeFile, "export const x = 1;\n", "utf8");
+
+      handlePostToolUse(
+        {
+          hook_event_name: "PostToolUse",
+          session_id: "claude-compact",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          tool_name: "Edit",
+          tool_input: { file_path: codeFile },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+
+      const res = handleHookPayload(
+        {
+          hook_event_name: "PreCompact",
+          session_id: "claude-compact",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+      assert.match(res.systemMessage, /federated-pre-compact/);
+      assert.match(res.systemMessage, /\.ai\/pipeline-state\.md/);
+      assert.match(res.systemMessage, /src\/order\.js/);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });

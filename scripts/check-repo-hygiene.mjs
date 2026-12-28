@@ -41,6 +41,19 @@ const PORTABILITY_PATTERNS = [
   { name: "Local DateTime.Now", re: /\bDateTime\.Now\b/ },
 ];
 
+const CLI_SCRIPT_RE = /(?:^|\/)(?:scripts|examples|templates|fixtures)\//i;
+const JS_EXTS = new Set([".js", ".jsx", ".mjs", ".ts", ".tsx"]);
+const DEBUG_LEFTOVER_PATTERNS = [
+  { name: "console.log()", re: /\bconsole\.log\s*\(/, matchExt: (ext) => JS_EXTS.has(ext) },
+  { name: "debugger statement", re: /^\s*debugger\s*;?\s*$/, matchExt: (ext) => JS_EXTS.has(ext) },
+  { name: "Console.WriteLine()/Write()", re: /\bConsole\.Write(?:Line)?\s*\(/, matchExt: (ext) => ext === ".cs" },
+  { name: "Debug.WriteLine()", re: /\bDebug\.WriteLine\s*\(/, matchExt: (ext) => ext === ".cs" },
+  { name: "Debugger.Break()", re: /\bDebugger\.Break\s*\(/, matchExt: (ext) => ext === ".cs" },
+  { name: "breakpoint()", re: /\bbreakpoint\s*\(/, matchExt: (ext) => ext === ".py" },
+  { name: "System.out.print", re: /\bSystem\.out\.print(?:ln|f)?\s*\(/, matchExt: (ext) => ext === ".java" },
+  { name: "fmt.Print", re: /\bfmt\.Print(?:ln|f)?\s*\(/, matchExt: (ext) => ext === ".go" },
+];
+
 function walkFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
@@ -64,7 +77,9 @@ export function scanBuffer(buf, relPath) {
   }
 
   const lines = text.split(/\r?\n/);
+  const ext = extname(relPath).toLowerCase();
   const isTest = TEST_FILE_RE.test(relPath);
+  const isScriptOrSample = CLI_SCRIPT_RE.test(relPath);
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -90,6 +105,14 @@ export function scanBuffer(buf, relPath) {
       for (const p of PORTABILITY_PATTERNS) {
         if (p.re.test(line)) {
           findings.push({ severity: "WARN", category: "utc-portability", file: relPath, line: lineNo, message: `Non-UTC clock usage detected: ${p.name} (prefer DateTime.UtcNow / DateTimeOffset.UtcNow)` });
+        }
+      }
+      const isCommentLine = ext === ".py" ? /^\s*#/.test(line) : /^\s*\/\//.test(line);
+      if (!isScriptOrSample && !isCommentLine) {
+        for (const p of DEBUG_LEFTOVER_PATTERNS) {
+          if (p.matchExt(ext) && p.re.test(line)) {
+            findings.push({ severity: "WARN", category: "debug-leftover", file: relPath, line: lineNo, message: `Debug leftover detected: ${p.name} (remove or use structured logger before committing)` });
+          }
         }
       }
     }
