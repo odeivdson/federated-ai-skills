@@ -1,6 +1,6 @@
 ---
 name: dlq-incident-triage
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -51,3 +51,7 @@ Systematically diagnose Dead-Letter Queue (DLQ) incidents, isolate root causes, 
 4. **Remediate & Verify:**
    - Add a regression test reproducing the failed payload via `{{CMD_TEST}}`.
    - Document a safe, batched DLQ redrive plan with monitoring thresholds.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

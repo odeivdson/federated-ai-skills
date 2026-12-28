@@ -14,7 +14,7 @@ After installation, devs don't need to memorize CLI flags — just ask `engineer
 
 For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template`, or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
-## 2. Six Daily Copy-Paste Prompts
+## 2. Seven Daily Copy-Paste Prompts
 
 1. **Feature / Bugfix (Contract-First):**
    > Act as `engineering-orchestrator`. Plan and implement `<describe feature/fix>` anchored on `contracts/` with unit/edge-case tests (`>=90%` real coverage, zero theater tests) and summarize the diff for `pull_request_template.md`.
@@ -28,6 +28,8 @@ For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider*
    > Act as `engineering-orchestrator` and run `proactive-app-audit` + `security-auditor` in read-only mode on this repository. Save the report via `artifact-path.mjs` under `<SystemDrive>\temp\federated-ai-skills\<repo>\` (Linux/macOS: `/tmp/...`) and output the 7-pillar scorecard and prioritized `P0`–`P3` roadmap grounded in observed `file:line` evidence.
 6. **Parallel Tasks in Isolated Worktrees (Orca or Native Git):**
    > Act as `engineering-orchestrator` using `orca-worktree-orchestration` to split `<Task A>` and `<Task B>` after freezing `contracts/`. Use `ORCA_WORKTREE` if an active Orca runtime (`orca`/`orca-ide status --json`) is available, or `GIT_WORKTREE_ISOLATED` (`git worktree add` for VS Code/JetBrains/Visual Studio), integrate changes, run tests, and report cleanup + review isolation (`BLIND_SUBAGENT` or `SINGLE_SESSION_FALLBACK`).
+7. **Legacy Stored Procedure (Sybase / SQL) + *As-Is*/*To-Be* HTML Report (Anti-Bias):**
+   > Act as `engineering-orchestrator`. Load `critical-evidence-gate` and `legacy-impact-map` (with `references/stored-proc-and-html-report.md`). Run `analyze-sql-proc.mjs` on `<file.sql>` and recursively on every `calledProcs` found. Do not assume any prompt claim without `file:line` evidence; separate `PROVEN`, `OBSERVED_INFERENCE`, and `UNVERIFIED`. Generate the offline interactive HTML *As-Is* vs. *To-Be* report using `templates/interactive-report-template.html` via `artifact-path.mjs`, then draft the `spec-to-plan` Spec with its Evidence & Assumptions Ledger.
 
 ## 3. Optional Parallel Worktrees with Orca (`orca.dev`)
 

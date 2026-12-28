@@ -1,6 +1,6 @@
 ---
 name: ci-pipeline-failure-triage
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -42,3 +42,7 @@ Diagnose failed CI/CD build, lint, test, or packaging steps from observed logs a
 3. **Minimal Fix & Verification:**
    - Apply the smallest targeted fix without relaxing assertions, disabling lint rules, or skipping tests.
    - Re-run the failing check locally and report exact pass/fail output.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

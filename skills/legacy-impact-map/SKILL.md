@@ -1,6 +1,6 @@
 ---
 name: legacy-impact-map
-version: 1.1.2
+version: 1.1.3
 status: stable
 layer: public-core
 compatible_with:
@@ -45,9 +45,10 @@ Map dependencies, couplings, side effects, and regression risks before modifying
    - Database tables, transactions, and locks (`{{PROJECT_ARCH_PATTERN}}`); when `mcp-data-readonly` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), inspect live schemas via `mongo_sample_schema` or `sybase_describe_table`.
    - Outbound events/queues in `{{CTX_CONTRACTS_DIR}}` and synchronous downstream calls (e.g., `CatalogSearch`, `OrderProcessing`).
    - Prior constraints recorded in `{{CTX_ADR_DIR}}` and telemetry hooks (`{{POL_OBSERVABILITY}}`).
-3. **Produce Risk Matrix & Save Report (`templates/legacy-impact-map-template.md`):**
+3. **Apply Anti-Bias Gate & Produce Risk Matrix (`templates/legacy-impact-map-template.md`):**
+   - Load `critical-evidence-gate`: tag every caller, table, `#temp` table, transaction, `OUTPUT` param, and side effect with `Epistemic Status` (`PROVEN` with `file:line`, `OBSERVED_INFERENCE`, or `UNVERIFIED (not observed)`) and a brief `Falsification Check` before finalizing blast radius or `To-Be` recommendations.
    - Format Markdown reports using `templates/legacy-impact-map-template.md` (or `~/.agents/templates/legacy-impact-map-template.md`).
    - Classify impacted components by blast radius (`HIGH` / `MEDIUM` / `LOW`).
    - Highlight missing test coverage and recommend safe incremental seams (e.g., Strangler Fig, feature flags, or additive contract changes) before editing code.
-   - For legacy stored procedures/packages (Sybase ASE, SQL Server/T-SQL, PostgreSQL/PL-pgSQL, Oracle/PL-SQL), DB-to-API migrations, or rich offline HTML *As-Is*/*To-Be* reports, run `node scripts/analyze-sql-proc.mjs <file.sql>` (or `~/.agents/scripts/analyze-sql-proc.mjs`) and load `references/stored-proc-and-html-report.md`.
+   - For legacy stored procedures/packages (Sybase ASE, SQL Server/T-SQL, PostgreSQL/PL-pgSQL, Oracle/PL-SQL), DB-to-API migrations, or rich offline HTML *As-Is*/*To-Be* reports, run `node scripts/analyze-sql-proc.mjs <file.sql>` (or `~/.agents/scripts/analyze-sql-proc.mjs`) recursively on every discovered `calledProcs` **before** drafting prose, and load `references/stored-proc-and-html-report.md` (+ `templates/interactive-report-template.html` for HTML output).
    - When writing a report file (`.md` or `.html`), resolve the output path via `node scripts/artifact-path.mjs legacy-impact-map.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

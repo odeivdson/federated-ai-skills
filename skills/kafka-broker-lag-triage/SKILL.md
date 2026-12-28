@@ -1,6 +1,6 @@
 ---
 name: kafka-broker-lag-triage
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -43,3 +43,7 @@ Diagnose growing consumer lag, rebalance storms, partition skew, and downstream 
    - Check batch size (`max.poll.records`), commit strategy (auto vs manual/batch), and thread/async pool saturation.
 3. **Safe Remediation & Verification:**
    - Propose targeted config/code fixes (e.g., bounded processing timeout, async/batch DB writes, partition key adjustment) and verify with `{{CMD_TEST}}`.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

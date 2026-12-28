@@ -1,6 +1,6 @@
 ---
 name: concurrency-race-audit
-version: 1.1.1
+version: 1.1.2
 status: stable
 layer: public-core
 compatible_with:
@@ -41,3 +41,7 @@ Detect and remediate race conditions, lost updates, deadlocks, and unsafe shared
    - Add parallel/duplicate-execution tests and run `{{CMD_TEST}}`.
    - Load `references/race-and-locking-patterns.md` for TOCTOU, lost-update, deadlock ordering, fencing tokens, and atomic SQL/outbox fixes.
    - When writing an audit report file, resolve the output path via `node scripts/artifact-path.mjs concurrency-audit-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

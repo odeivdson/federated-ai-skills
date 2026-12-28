@@ -22,6 +22,13 @@
 - **Size Target:** `<Expected diff size; keep <= ~100 lines when practical, or propose splitting>`
 - **Assumed Defaults:** `<List any optional context defaults applied, or "None">`
 
+### 1.1 Evidence & Assumptions Ledger (Anti-Bias)
+
+| Claim / Assumption | Source (`Prompt` / `Code`) | Epistemic Status (`PROVEN` / `OBSERVED_INFERENCE` / `UNVERIFIED`) | Evidence (`file:line` or `N/A`) | Bias / Falsification Check |
+| :--- | :--- | :--- | :--- | :--- |
+| `<Behavior or rule relied upon by this plan>` | `Code` | `PROVEN` | `<path/to/file:line>` | `<What would disprove this?>` |
+| `<Unconfirmed assumption from prompt or missing proc>` | `Prompt` | `UNVERIFIED` | `N/A` | `<Confirm before implementing>` |
+
 ## 2. Scope & Non-Goals
 
 ### In Scope (Target Files / Modules)

@@ -1,6 +1,6 @@
 ---
 name: spec-to-plan
-version: 1.2.2
+version: 1.2.3
 status: stable
 layer: public-core
 compatible_with:
@@ -39,15 +39,18 @@ Transform a feature specification, RFC, or contract change into an incremental, 
 
 ## Execution Steps
 
-1. **Scope, Boundaries & Non-Goals:**
+1. **Anti-Bias & Evidence Gate (for *As-Is* Claims):**
+   - When planning over existing code, legacy services, or stored procedures, load `critical-evidence-gate` and **never** treat assumptions in the user's prompt as proven facts without `file:line` evidence.
+   - Separate strictly: **Observed *As-Is* Facts** (`PROVEN` with `file:line`), **Inferences** (`OBSERVED_INFERENCE`), **Requester Assumptions / Biases to Confirm**, and **Proposed *To-Be*** — never base a `To-Be` contract, migration, or cutover on `UNVERIFIED` behavior without flagging it as an open blocker.
+2. **Scope, Boundaries & Non-Goals:**
    - Identify what `{{PROJECT_NAME}}` owns vs. what upstream/downstream services own (e.g., in an `OrderProcessing` or `InventoryReservation` flow).
    - Explicitly list **exact target files/modules** and **Non-Goals** (what will intentionally *not* be changed) to prevent scope creep.
    - Inspect `{{CTX_CONTRACTS_DIR}}` and `{{CTX_ADR_DIR}}` to surface existing schemas and prior architectural decisions.
-2. **Contract-First Decomposition:**
+3. **Contract-First Decomposition:**
    - Break the requirement into small, sequential steps respecting `{{PROJECT_ARCH_PATTERN}}` and existing repository conventions (reuse existing helpers/modules; avoid speculative abstractions or competing cross-team patterns).
    - Check upfront for repeated user-facing/error messages across source and test files (propose centralizing into constants/resources/error codes) and mixed file encodings (UTF-8 vs. UTF-8-BOM/ANSI); include normalization in the plan if found.
    - Flag any additive vs. breaking schema changes in `{{CTX_CONTRACTS_DIR}}` and list impacted producers/consumers.
-3. **Shift-Left Pre-Review & Verification Plan:**
+4. **Shift-Left Pre-Review & Verification Plan:**
    - Surface what a post-hoc code review would otherwise catch **before** writing code:
      - **Failure Modes & Edge Cases:** null/empty inputs, duplicate delivery/idempotency, concurrency/race conditions, timeouts, and partial failures.
      - **Security & Observability:** authz/validation boundaries, zero PII or secrets in logs/errors, and `correlationId`/key metrics when applicable.

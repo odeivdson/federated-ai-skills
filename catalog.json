@@ -8,7 +8,7 @@
     {
       "name": "spec-to-plan",
       "path": "skills/spec-to-plan/SKILL.md",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "status": "stable",
       "summary": "Transforms requirements and event/API contracts into an incremental, verifiable engineering plan."
     },
@@ -29,7 +29,7 @@
     {
       "name": "legacy-impact-map",
       "path": "skills/legacy-impact-map/SKILL.md",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "status": "stable",
       "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code."
     },
@@ -43,21 +43,21 @@
     {
       "name": "dlq-incident-triage",
       "path": "skills/dlq-incident-triage/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Diagnoses Dead-Letter Queue incidents, isolates poison pills, and verifies consumer idempotency before redrive."
     },
     {
       "name": "adr-writer",
       "path": "skills/adr-writer/SKILL.md",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "stable",
       "summary": "Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps trade-offs."
     },
     {
       "name": "contract-evolution-check",
       "path": "skills/contract-evolution-check/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Detects breaking vs. additive API/event schema changes and enforces safe producer/consumer evolution."
     },
@@ -85,7 +85,7 @@
     {
       "name": "incident-root-cause",
       "path": "skills/incident-root-cause/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Correlates Grafana, Dynatrace, Kibana logs, and read-only DB state to isolate incident root cause."
     },
@@ -99,7 +99,7 @@
     {
       "name": "db-migration-safety",
       "path": "skills/db-migration-safety/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Validates database migrations for lock safety, expand-contract compatibility, and rollback readiness."
     },
@@ -113,14 +113,14 @@
     {
       "name": "security-threat-model",
       "path": "skills/security-threat-model/SKILL.md",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "status": "stable",
       "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation."
     },
     {
       "name": "ci-pipeline-failure-triage",
       "path": "skills/ci-pipeline-failure-triage/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Diagnoses failed CI/CD pipeline steps from observed logs and verifies minimal local fixes."
     },
@@ -134,7 +134,7 @@
     {
       "name": "kafka-broker-lag-triage",
       "path": "skills/kafka-broker-lag-triage/SKILL.md",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "stable",
       "summary": "Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure."
     },
@@ -162,21 +162,21 @@
     {
       "name": "performance-profiling-opt",
       "path": "skills/performance-profiling-opt/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks without regressions."
     },
     {
       "name": "concurrency-race-audit",
       "path": "skills/concurrency-race-audit/SKILL.md",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "stable",
       "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates."
     },
     {
       "name": "iac-terraform-helm-review",
       "path": "skills/iac-terraform-helm-review/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and rollout safety."
     },
@@ -190,7 +190,7 @@
     {
       "name": "god-class-decomposition",
       "path": "skills/god-class-decomposition/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction."
     },
@@ -353,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.5",
+      "version": "1.5.6",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

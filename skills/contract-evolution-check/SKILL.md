@@ -1,6 +1,6 @@
 ---
 name: contract-evolution-check
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -50,3 +50,7 @@ Inspect diffs in `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` or `InventoryR
    - Flag all impacted producers and consumers per `{{POL_PR_CHECKLIST}}`.
 3. Run `{{CMD_TEST}}` to confirm schema and serialization tests pass.
 4. Load `references/schema-evolution-matrix.md` for OpenAPI, AsyncAPI, Avro, and Protobuf compatibility rules.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

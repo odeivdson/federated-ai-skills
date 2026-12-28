@@ -1,6 +1,6 @@
 ---
 name: adr-writer
-version: 1.0.1
+version: 1.0.2
 status: stable
 layer: public-core
 compatible_with:
@@ -40,3 +40,7 @@ Author concise, reviewer-ready Architecture Decision Records (ADRs) in `{{CTX_AD
    - Add a small Mermaid diagram when visualizing multi-component flows.
 3. **Update Index:**
    - Add the new ADR entry to `{{CTX_ADR_DIR}}/README.md` if an index exists.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

@@ -463,6 +463,19 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
     }
   }
 
+  const orchestratorPath = resolve(root, "agents", "engineering-orchestrator.md");
+  if (existsSync(orchestratorPath) && existsSync(catalogPath)) {
+    const orchestratorText = readFileSync(orchestratorPath, "utf8");
+    const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+    for (const entry of catalog.skills ?? []) {
+      if (entry?.name && !orchestratorText.includes(entry.name)) {
+        errors.push(
+          `agents/engineering-orchestrator.md is missing route/reference to skill '${entry.name}'.`,
+        );
+      }
+    }
+  }
+
   const mdFilesToCheck = ["README.md", "CONTRIBUTING.md"]
     .map((rel) => resolve(root, rel))
     .filter((p) => existsSync(p));

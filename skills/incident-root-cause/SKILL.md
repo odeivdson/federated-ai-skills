@@ -1,6 +1,6 @@
 ---
 name: incident-root-cause
-version: 1.0.0
+version: 1.0.1
 status: stable
 layer: public-core
 compatible_with:
@@ -45,3 +45,7 @@ Correlate live telemetry (Grafana, Dynatrace, Kibana), read-only database state 
 3. **Trace Code & Recommend Fix:**
    - Map the failing stack trace/log to source files, propose a regression test via `{{CMD_TEST}}`, and optionally create/update a Jira Bug (`jira_create_issue` / `jira_add_comment`) when `JIRA_ALLOW_WRITES=true`.
    - Summarize the timeline and preventive actions using `templates/postmortem-template.md` and hand off durable lessons to `context-curator`.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

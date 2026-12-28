@@ -1,6 +1,6 @@
 ---
 name: god-class-decomposition
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -50,3 +50,7 @@ Safely break down 1,000–2,000+ line God Classes and patchwork services into co
 4. **Stop the Bleeding (Boy-Scout Rule):**
    - When adding a new feature or bugfix to a patchwork file, extract the touched seam rather than appending more inline branches.
    - Load `references/strangler-extraction-playbook.md` for characterization nets, seam ordering, anti-patterns, and commit-per-extraction gates.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

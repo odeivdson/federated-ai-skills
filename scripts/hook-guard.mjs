@@ -351,8 +351,10 @@ function isLikelyGeneratedReport(targetPath, content) {
 
 function isCriticalEvidenceReport(targetPath, content) {
   const base = basename(targetPath);
-  if (!base.toLowerCase().endsWith(".md")) return false;
+  const lowerBase = base.toLowerCase();
+  if (!lowerBase.endsWith(".md")) return false;
   if (CRITICAL_REPORT_FILENAME_RE.test(base)) return true;
+  if (lowerBase.includes("implementation-plan") || lowerBase.includes("impact-map")) return false;
   const head = content.slice(0, 2000);
   return REPORT_CONTENT_RE.test(head);
 }
@@ -831,7 +833,21 @@ export function handlePostToolUse(
 
   if (targetPath.toLowerCase().endsWith(".md") && isPathInside(baseDir, targetPath)) {
     const content = readFileSync(targetPath, "utf8");
+    const lowerBase = basename(targetPath).toLowerCase();
     if (!isCriticalEvidenceReport(targetPath, content)) {
+      if (
+        (lowerBase.includes("implementation-plan") || lowerBase.includes("impact-map")) &&
+        !/\b(?:Epistemic Status|PROVEN|OBSERVED_INFERENCE|UNVERIFIED)\b/.test(content)
+      ) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PostToolUse", guard: "plan-evidence-reminder", decision: "warn", repo },
+          { telemetryPath, disableTelemetry },
+        );
+        return formatPostToolWarning(
+          input.dialect,
+          `Saved ${targetPath}.\n\n[federated-anti-bias] This plan/impact map has no Epistemic Status tags (PROVEN / OBSERVED_INFERENCE / UNVERIFIED). Add an Evidence & Assumptions Ledger citing file:line for As-Is claims and mark unconfirmed assumptions UNVERIFIED to avoid biased specs.`,
+        );
+      }
       return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
     }
 

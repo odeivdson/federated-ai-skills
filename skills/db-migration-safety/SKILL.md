@@ -1,6 +1,6 @@
 ---
 name: db-migration-safety
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -46,3 +46,7 @@ Ensure database schema migrations and DDL/DML scripts are zero-downtime, backwar
 4. **Verification:**
    - Run `{{CMD_TEST}}` (or migration dry-run/lint) and report observed results.
    - Load `references/engine-lock-and-expand-contract.md` for PostgreSQL/SQL Server/Sybase/MongoDB lock pitfalls and expand-contract phases.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

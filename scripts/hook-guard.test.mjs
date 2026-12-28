@@ -1164,4 +1164,47 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("emits non-blocking anti-bias reminder when implementation-plan or impact-map lacks epistemic tags", () => {
+    const fx = makeFixture();
+    try {
+      const planPath = join(fx.tempBaseDir, "orders-service", "20261228-120000-auth-implementation-plan.md");
+      mkdirSync(dirname(planPath), { recursive: true });
+      writeFileSync(planPath, "# Implementation Plan\n\nAssumes legacy proc returns null.\n", "utf8");
+
+      const warnRes = handlePostToolUse(
+        {
+          hook_event_name: "PostToolUse",
+          session_id: "plan-warn-1",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          tool_name: "write_file",
+          tool_input: { file_path: planPath },
+        },
+        { baseDir: fx.tempBaseDir, dialect: "claude" },
+      );
+      assert.match(warnRes.reason, /federated-anti-bias/);
+      assert.match(warnRes.reason, /Epistemic Status/);
+
+      writeFileSync(
+        planPath,
+        "# Implementation Plan\n\n| Claim | Epistemic Status |\n| Proc returns null | UNVERIFIED |\n",
+        "utf8",
+      );
+      const okRes = handlePostToolUse(
+        {
+          hook_event_name: "PostToolUse",
+          session_id: "plan-warn-1",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          tool_name: "write_file",
+          tool_input: { file_path: planPath },
+        },
+        { baseDir: fx.tempBaseDir, dialect: "claude" },
+      );
+      assert.equal(okRes.reason, undefined);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });

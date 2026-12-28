@@ -1,6 +1,6 @@
 ---
 name: performance-profiling-opt
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -41,3 +41,7 @@ Identify and fix concrete latency, throughput, and query bottlenecks (N+1 querie
 3. **Correctness & Regression Verification:**
    - Run `{{CMD_TEST}}` to confirm zero behavioral regressions and report observed results.
    - Load `references/nplusone-cache-gc-playbook.md` for N+1 batching, index verification, cache stampede, and measurement rules.
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.

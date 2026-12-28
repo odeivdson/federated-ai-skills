@@ -1,6 +1,6 @@
 ---
 name: security-threat-model
-version: 1.1.2
+version: 1.1.3
 status: stable
 layer: public-core
 compatible_with:
@@ -45,3 +45,7 @@ Perform lightweight, shift-left threat modeling before implementing new endpoint
    - Format using `templates/security-threat-model-template.md` (or `~/.agents/templates/security-threat-model-template.md`) before code is written.
    - Load `references/stride-trust-boundary-checklist.md` for STRIDE questions and mitigations across trust boundaries.
    - When writing a threat-model report file, resolve the output path via `node scripts/artifact-path.mjs security-threat-model.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).
+
+## Anti-Bias & Evidence Gate
+
+- Load `critical-evidence-gate` when claiming findings, root causes, risks, or *As-Is* behavior: cite `file:line` (`PROVEN`), label inferences (`OBSERVED_INFERENCE`), and mark uninspected assumptions or missing runtime/config data as `UNVERIFIED`.
