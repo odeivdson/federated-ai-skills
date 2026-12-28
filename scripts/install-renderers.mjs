@@ -104,7 +104,7 @@ export function buildAntigravityHooksConfig() {
             {
               type: "command",
               command: "node scripts/hook-guard.mjs --only report",
-              timeout: 10,
+              timeout: 30,
             },
           ],
         },
@@ -118,7 +118,7 @@ export function buildAntigravityHooksConfig() {
             {
               type: "command",
               command: "node scripts/hook-guard.mjs --only safety",
-              timeout: 10,
+              timeout: 30,
             },
           ],
         },
@@ -132,7 +132,7 @@ export function buildAntigravityHooksConfig() {
             {
               type: "command",
               command: "node scripts/hook-guard.mjs",
-              timeout: 15,
+              timeout: 30,
             },
           ],
         },
@@ -141,7 +141,7 @@ export function buildAntigravityHooksConfig() {
         {
           type: "command",
           command: "node scripts/hook-guard.mjs",
-          timeout: 15,
+          timeout: 30,
         },
       ],
     },
@@ -150,7 +150,7 @@ export function buildAntigravityHooksConfig() {
         {
           type: "command",
           command: "node scripts/hook-guard.mjs",
-          timeout: 10,
+          timeout: 30,
         },
       ],
     },
@@ -164,28 +164,28 @@ export function buildClaudeHooksConfig(hookScriptPath) {
     PreToolUse: [
       {
         matcher: "Write|Edit|Bash|Read",
-        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     PostToolUse: [
       {
         matcher: "Write|Edit|Bash",
-        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     Stop: [
       {
-        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     SessionStart: [
       {
-        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     PreCompact: [
       {
-        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
   };
@@ -198,23 +198,23 @@ export function buildCodexHooksConfig(hookScriptPath) {
     PreToolUse: [
       {
         matcher: "Bash",
-        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     PostToolUse: [
       {
         matcher: "Bash",
-        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     Stop: [
       {
-        hooks: [{ type: "command", command: cmd, timeout: 15 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
     SessionStart: [
       {
-        hooks: [{ type: "command", command: cmd, timeout: 10 }],
+        hooks: [{ type: "command", command: cmd, timeout: 30 }],
       },
     ],
   };
@@ -273,23 +273,23 @@ export function buildGeminiCliHooksConfig(hookScriptPath) {
     BeforeTool: [
       {
         matcher: "run_shell_command|write_file|replace|read_file",
-        hooks: [{ type: "command", name: "federated-safety-and-report-guard", command: cmd, timeout: 10000 }],
+        hooks: [{ type: "command", name: "federated-safety-and-report-guard", command: cmd, timeout: 30000 }],
       },
     ],
     AfterTool: [
       {
         matcher: "write_file|replace|run_shell_command",
-        hooks: [{ type: "command", name: "federated-evidence-and-hygiene-guard", command: cmd, timeout: 15000 }],
+        hooks: [{ type: "command", name: "federated-evidence-and-hygiene-guard", command: cmd, timeout: 30000 }],
       },
     ],
     AfterAgent: [
       {
-        hooks: [{ type: "command", name: "federated-evidence-gate-stop", command: cmd, timeout: 15000 }],
+        hooks: [{ type: "command", name: "federated-evidence-gate-stop", command: cmd, timeout: 30000 }],
       },
     ],
     SessionStart: [
       {
-        hooks: [{ type: "command", name: "federated-session-resume", command: cmd, timeout: 10000 }],
+        hooks: [{ type: "command", name: "federated-session-resume", command: cmd, timeout: 30000 }],
       },
     ],
   };

@@ -206,6 +206,18 @@ describe("checkIdeHooksHealth", () => {
         hasPwsh: true,
       });
       assert.equal(completeResult.ok, true);
+
+      // Leftover .disabled file produces a warning without failing ok
+      writeFile(fakeHome, ".copilot/hooks/federated-ai-skills.json.disabled", "{}");
+      const warnResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: true,
+      });
+      assert.equal(warnResult.ok, true);
+      assert.ok(warnResult.warnings.some((w) => w.includes("leftover disabled hook file")));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

@@ -142,24 +142,26 @@ function detectPwsh() {
 }
 
 function runHookSmokeTest(scriptPath, dialect) {
+  const start = Date.now();
   try {
     const res = spawnSync(process.execPath, [scriptPath, "--dialect", dialect, "--event", "PreToolUse"], {
       input: JSON.stringify({ toolName: "view", toolArgs: {} }),
       encoding: "utf8",
       timeout: 5000,
     });
-    if (res.error) return res.error.message;
+    const ms = Date.now() - start;
+    if (res.error) return { error: res.error.message, ms };
     if (res.status !== 0) {
       const detail = String(res.stderr || res.stdout || "").trim().split(/\r?\n/)[0];
-      return `exit ${res.status}${detail ? `: ${detail}` : ""}`;
+      return { error: `exit ${res.status}${detail ? `: ${detail}` : ""}`, ms };
     }
     const out = String(res.stdout || "").trim();
     if (out) {
       JSON.parse(out);
     }
-    return null;
+    return { error: null, ms };
   } catch (err) {
-    return err.message;
+    return { error: err.message, ms: Date.now() - start };
   }
 }
 
@@ -202,13 +204,23 @@ export function checkIdeHooksHealth({
   }
 
   const errors = [];
+  const warnings = [];
   const checked = [];
   const smokeCache = new Map();
   let pwshAvailable = hasPwsh;
+  const nodeUnderNvm = platform === "win32" && /[\\/]nvm[\\/]/i.test(process.execPath || "");
+  let hasNonCopilotHook = false;
+  let bashChecked = false;
+  let bashPresent = true;
 
   for (const t of targets) {
     if (!existsSync(t.file)) continue;
     checked.push(t.id);
+    for (const suffix of [".bak", ".disabled"]) {
+      if (existsSync(`${t.file}${suffix}`)) {
+        warnings.push(`${t.id}: leftover disabled hook file found (${t.file}${suffix}); remove once healthy.`);
+      }
+    }
     let parsed;
     try {
       parsed = JSON.parse(readFileSync(t.file, "utf8"));
@@ -228,12 +240,20 @@ export function checkIdeHooksHealth({
     }
 
     const dialect = dialectForHookTarget(t.id);
+    if (dialect !== "copilot") hasNonCopilotHook = true;
     if (platform === "win32" && dialect === "copilot" && hasPowershellHookEntries(parsed)) {
       if (pwshAvailable === undefined) pwshAvailable = detectPwsh();
       if (!pwshAvailable) {
         errors.push(
           `${t.id}: PowerShell 7+ (pwsh) not found in PATH — required on Windows for Copilot powershell hooks (${t.file}).`,
         );
+      }
+    }
+    if (platform === "win32" && !bashChecked) {
+      bashChecked = true;
+      bashPresent = Boolean(whichBin("bash", platform));
+      if (!bashPresent) {
+        warnings.push("Git Bash not found in PATH on Windows (optional for Copilot, recommended for Claude/Cursor hooks).");
       }
     }
 
@@ -252,9 +272,11 @@ export function checkIdeHooksHealth({
         if (!smokeCache.has(cacheKey)) {
           smokeCache.set(cacheKey, runHookSmokeTest(resolvedRef, dialect));
         }
-        const smokeError = smokeCache.get(cacheKey);
-        if (smokeError) {
-          errors.push(`${t.id}: hook script failed smoke test (${resolvedRef}): ${smokeError}`);
+        const smoke = smokeCache.get(cacheKey);
+        if (smoke.error) {
+          errors.push(`${t.id}: hook script failed smoke test (${resolvedRef}): ${smoke.error}`);
+        } else if (smoke.ms > 1000) {
+          warnings.push(`${t.id}: slow hook smoke test (${smoke.ms}ms); corporate EDR/antivirus may slow tool calls.`);
         }
       }
       const HOOK_GUARD_HELPERS = [
@@ -281,11 +303,16 @@ export function checkIdeHooksHealth({
     }
   }
 
+  if (nodeUnderNvm && hasNonCopilotHook) {
+    warnings.push("node is managed by nvm on Windows; add $env:NVM_SYMLINK to User PATH if non-Copilot GUI IDEs cannot find node.");
+  }
+
   return {
     ok: errors.length === 0,
     inspectedCount: checked.length,
     checked,
     errors,
+    warnings,
   };
 }
 
@@ -315,12 +342,22 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
   const ideHooks = checkIdeHooksHealth({ homeDir, localAppData, root });
   checks.push({
     name: "ide-hooks",
-    status: ideHooks.inspectedCount === 0 ? "UNVERIFIED" : ideHooks.ok ? "OK" : "FAIL",
-    detail: ideHooks.inspectedCount === 0
-      ? "No IDE hook configs detected yet (run: node scripts/install-global.mjs --all --no-mcps)"
-      : ideHooks.ok
-        ? `Valid hook configs (${ideHooks.checked.join(", ")})`
-        : ideHooks.errors.join("; "),
+    status:
+      ideHooks.inspectedCount === 0
+        ? "UNVERIFIED"
+        : !ideHooks.ok
+          ? "FAIL"
+          : ideHooks.warnings?.length > 0
+            ? "WARN"
+            : "OK",
+    detail:
+      ideHooks.inspectedCount === 0
+        ? "No IDE hook configs detected yet (run: node scripts/install-global.mjs --all --no-mcps)"
+        : !ideHooks.ok
+          ? ideHooks.errors.join("; ")
+          : ideHooks.warnings?.length > 0
+            ? `Valid hook configs (${ideHooks.checked.join(", ")}) — Warnings: ${ideHooks.warnings.join("; ")}`
+            : `Valid hook configs (${ideHooks.checked.join(", ")})`,
   });
 
   if (contextPath) {
@@ -638,10 +675,12 @@ export function formatDiagnoseHooks(report) {
       if (c.missingHelpers.length > 0) lines.push(`  MISSING_HELPERS: ${c.missingHelpers.join(", ")}`);
       if (c.powershell) lines.push(`  psCmd: ${c.powershell}`);
       if (c.directTest) {
-        lines.push(`  directTest: exit=${c.directTest.status} (${c.directTest.ms}ms) out=${c.directTest.stdout || "<empty>"}${c.directTest.stderr ? ` err=${c.directTest.stderr}` : ""}`);
+        const slowDirect = c.directTest.status === 0 && c.directTest.ms > 1000 ? " [WARN: slow]" : "";
+        lines.push(`  directTest: exit=${c.directTest.status} (${c.directTest.ms}ms)${slowDirect} out=${c.directTest.stdout || "<empty>"}${c.directTest.stderr ? ` err=${c.directTest.stderr}` : ""}`);
       }
       if (c.pwshTest) {
-        lines.push(`  pwshTest:   exit=${c.pwshTest.status} (${c.pwshTest.ms}ms) out=${c.pwshTest.stdout || "<empty>"}${c.pwshTest.stderr ? ` err=${c.pwshTest.stderr}` : ""}`);
+        const slowPwsh = c.pwshTest.status === 0 && c.pwshTest.ms > 4000 ? " [WARN: slow]" : "";
+        lines.push(`  pwshTest:   exit=${c.pwshTest.status} (${c.pwshTest.ms}ms)${slowPwsh} out=${c.pwshTest.stdout || "<empty>"}${c.pwshTest.stderr ? ` err=${c.pwshTest.stderr}` : ""}`);
       }
     } else if (c.error) {
       lines.push(`  error: ${c.error}`);

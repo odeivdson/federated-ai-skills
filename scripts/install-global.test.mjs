@@ -304,7 +304,7 @@ describe("install-global", () => {
       const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
       assert.equal(settings.theme, "dark");
       assert.equal(settings.hooks.BeforeTool.length, 2);
-      assert.equal(settings.hooks.BeforeTool[1].hooks[0].timeout, 10000);
+      assert.equal(settings.hooks.BeforeTool[1].hooks[0].timeout, 30000);
       assert.equal(settings.hooks.AfterTool.length, 1);
       assert.equal(settings.hooks.AfterAgent.length, 1);
       assert.equal(settings.hooks.SessionStart.length, 1);

@@ -37,3 +37,12 @@ If your squad uses **Orca** (`orca.dev`) to run multiple coding agents concurren
 - Without Orca, **VS Code**, **JetBrains/Rider**, and **Visual Studio** users can still use the intermediate `GIT_WORKTREE_ISOLATED` fallback (native `git worktree add`, only for 2+ independent write tasks—watch `.NET` `dotnet restore`/memory cost in Visual Studio), and `artifact-path.mjs` keeps reports grouped under the main repository name via `git rev-parse --git-common-dir`.
 - For single-task edits or when worktree isolation is unneeded, it falls back seamlessly to `SINGLE_WORKSPACE_FALLBACK` with zero extra setup required.
 
+## 4. Windows / Visual Studio / `nvm` Troubleshooting
+
+- Run the compact one-screen diagnostic (no copy/paste needed):
+  ```powershell
+  node .\scripts\doctor.mjs --diagnose-hooks
+  ```
+- **Missing `node` in GUI IDE `PATH` (`nvm-windows`):** `install-global.mjs` automatically embeds a resilient fallback inside Copilot/Visual Studio hooks (`Get-Command node` -> installer `node.exe` -> `{}`), and `engineering-orchestrator` resolves `node.exe` from `$env:NVM_SYMLINK`, `$env:LOCALAPPDATA\nvm\*`, or `$env:ProgramFiles\nodejs` before skipping helper scripts.
+- **Other IDEs (`claude`, `codex`, `cursor`, `gemini-cli`) on Windows with `nvm`:** Add `$env:NVM_SYMLINK` (e.g., `nvm4w\nodejs`) to User `PATH` and restart the IDE if GUI launches cannot find `node`.
+- **Temporary hook bypass & cleanup:** Rename `federated-ai-skills.json` to `.disabled` and open a new chat (or restart Visual Studio); remove leftover `.disabled`/`.bak` files once healthy (flagged by `doctor.mjs`).
