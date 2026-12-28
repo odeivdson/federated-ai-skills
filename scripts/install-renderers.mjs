@@ -25,7 +25,7 @@ export const VERSION_CHECK_PROTOCOL = [
   "## Version Check Protocol",
   "",
   "1. On load, check if a newer version of skills, agents, or MCPs is available in git:",
-  "   `node ~/.agents/federated-update.mjs --check-only --json` (skip silently if offline).",
+  "   `node ~/.agents/federated-update.mjs --check-only --json` (skip silently if offline; on Windows without `node` in `PATH`, fall back to `$env:NVM_SYMLINK\\node.exe`, newest `$env:LOCALAPPDATA\\nvm\\*\\node.exe`, or `$env:ProgramFiles\\nodejs\\node.exe`).",
   "2. If `hasUpdates` is `true`, list the updated items (`kind`, `name`, `from -> to`) and ask the user if they want to download and replace the installed files in `~` by running:",
   "   `node ~/.agents/federated-update.mjs --apply`",
 ].join("\n");

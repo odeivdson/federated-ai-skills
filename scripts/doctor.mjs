@@ -627,6 +627,9 @@ export function formatDiagnoseHooks(report) {
   const r = report.runtime;
   lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}`);
   lines.push(`PATH: node=${r.nodeInPath || "MISSING"} | pwsh=${r.pwshVersion ? `${r.pwshVersion} (${r.pwshPath})` : "MISSING"} | bash=${r.bashPath || "MISSING"}`);
+  if (r.platform === "win32" && /[\\/]nvm[\\/]/i.test(r.nodeExecPath || "")) {
+    lines.push("NOTE: node is managed by nvm; Copilot hooks include automatic node.exe fallback for GUI IDEs.");
+  }
   lines.push("--- Hook Configs ---");
   for (const c of report.configs) {
     lines.push(`[${c.id}] ${c.state} -> ${c.file}`);
