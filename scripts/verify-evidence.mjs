@@ -15,7 +15,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FILE_LINE_RE = /(?<![A-Za-z0-9_:/\\])([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?/g;
+const BACKTICK_FILE_LINE_RE = /`([^`\r\n]+?\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?`/g;
+const FILE_LINE_RE = /(?<![\p{L}\p{N}_:/\\])([\p{L}\p{N}._-]+(?:[\\/][\p{L}\p{N}._-]+)*\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?/gu;
 const SEVERE_LEVEL_RE = /^`?(?:CRITICAL|P0 Critical|HIGH)`?$/i;
 const PLACEHOLDER_PATHS = new Set(["path/to/file", "file/path"]);
 const TABLE_SEPARATOR_RE = /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/;
@@ -80,17 +81,32 @@ export function verifyReport(reportText, rootDir) {
     errors.push("Missing Context Isolation declaration (BLIND_SUBAGENT or SINGLE_SESSION_FALLBACK).");
   }
 
+  const citations = [];
+  const coveredSpans = [];
   let match;
-  let checkedCitations = 0;
+  BACKTICK_FILE_LINE_RE.lastIndex = 0;
+  while ((match = BACKTICK_FILE_LINE_RE.exec(reportText)) !== null) {
+    const raw = match[1].trim();
+    if (!raw || raw.includes("://") || raw.includes("`")) continue;
+    // Skip command invocations like `node scripts/foo.mjs:1` if there is a known CLI prefix
+    if (/^(?:node|python3?|pwsh|powershell|bash|sh|git)\s+/i.test(raw)) continue;
+    citations.push({ relPath: raw, startLine: Number(match[2]), endLine: match[3] ? Number(match[3]) : Number(match[2]) });
+    coveredSpans.push([match.index, match.index + match[0].length]);
+  }
+
   FILE_LINE_RE.lastIndex = 0;
   while ((match = FILE_LINE_RE.exec(reportText)) !== null) {
-    const relPath = match[1];
-    const startLine = Number(match[2]);
-    const endLine = match[3] ? Number(match[3]) : startLine;
+    const pos = match.index;
+    if (coveredSpans.some(([s, e]) => pos >= s && pos < e)) continue;
+    citations.push({ relPath: match[1], startLine: Number(match[2]), endLine: match[3] ? Number(match[3]) : Number(match[2]) });
+  }
+
+  let checkedCitations = 0;
+  for (const { relPath, startLine, endLine } of citations) {
     if (PLACEHOLDER_PATHS.has(relPath)) continue;
 
     checkedCitations++;
-    const segments = relPath.split("/");
+    const segments = relPath.split(/[\\/]/);
     if (segments.includes("..")) {
       errors.push(`Path traversal is not allowed in citation: ${relPath}:${startLine}`);
       continue;
@@ -126,7 +142,7 @@ export function verifyReport(reportText, rootDir) {
     }
     const maxLines = lineCountCache.get(realTarget);
     if (startLine < 1 || endLine < startLine || endLine > maxLines) {
-      errors.push(`Cited line out of bounds: ${relPath}:${startLine}${match[3] ? `-${endLine}` : ""} (file has ${maxLines} lines).`);
+      errors.push(`Cited line out of bounds: ${relPath}:${startLine}${endLine !== startLine ? `-${endLine}` : ""} (file has ${maxLines} lines).`);
     }
   }
 

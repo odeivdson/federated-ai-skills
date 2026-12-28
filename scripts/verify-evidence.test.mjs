@@ -95,3 +95,17 @@ Checked src/app.js:1.
     assert.deepEqual(result.errors, []);
   });
 });
+
+test("verifyReport resolves backticked citations with spaces and Unicode accents", () => {
+  const dir = mkdtempSync(join(tmpdir(), "verify-ev-unicode-"));
+  try {
+    const fileName = "PRNE - Desaverbação.bpmn";
+    writeFileSync(join(dir, fileName), "<definitions>\n  <process id=\"p1\" />\n</definitions>\n", "utf8");
+    const report = `# Camunda Audit\n\nContext Isolation: \`SINGLE_SESSION_FALLBACK\`\n\nSee \`${fileName}:2\`.\n`;
+    const result = verifyReport(report, dir);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.checkedCitations, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
