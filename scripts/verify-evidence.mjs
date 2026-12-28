@@ -11,10 +11,12 @@
  *   node scripts/verify-evidence.mjs <report-path> [--root <repo-root>]
  */
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
+const MAX_INDEXED_FILES = 15000;
 const BACKTICK_FILE_LINE_RE = /`([^`\r\n]+?\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?`/g;
 const FILE_LINE_RE = /(?<![\p{L}\p{N}_:/\\])([\p{L}\p{N}._-]+(?:[\\/][\p{L}\p{N}._-]+)*\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?/gu;
 const SEVERE_LEVEL_RE = /^`?(?:CRITICAL|P0 Critical|HIGH)`?$/i;
@@ -64,10 +66,41 @@ function isInsideRoot(realRoot, realTarget) {
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
+function buildBasenameIndex(realRoot) {
+  const index = new Map();
+  let count = 0;
+  const walk = (dir) => {
+    if (count >= MAX_INDEXED_FILES) return;
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (count >= MAX_INDEXED_FILES) break;
+      if (entry.isDirectory()) {
+        if (IGNORE_DIRS.has(entry.name)) continue;
+        walk(join(dir, entry.name));
+      } else if (entry.isFile()) {
+        count += 1;
+        const key = entry.name.toLowerCase();
+        const rel = relative(realRoot, join(dir, entry.name)).replaceAll("\\", "/");
+        const list = index.get(key);
+        if (list) list.push(rel);
+        else index.set(key, [rel]);
+      }
+    }
+  };
+  walk(realRoot);
+  return index;
+}
+
 export function verifyReport(reportText, rootDir) {
   const errors = [];
   const warnings = [];
   const lineCountCache = new Map();
+  let basenameIndex = null;
 
   let realRoot;
   try {
@@ -114,7 +147,16 @@ export function verifyReport(reportText, rootDir) {
 
     const fullPath = resolve(realRoot, relPath);
     if (!existsSync(fullPath)) {
-      errors.push(`Cited file not found: ${relPath}:${startLine}`);
+      if (!basenameIndex) basenameIndex = buildBasenameIndex(realRoot);
+      const matches = basenameIndex.get(basename(relPath).toLowerCase()) ?? [];
+      const lineSuffix = `${startLine}${endLine !== startLine ? `-${endLine}` : ""}`;
+      if (matches.length === 1) {
+        errors.push(`Cited file not found: ${relPath}:${lineSuffix} (did you mean \`${matches[0]}:${lineSuffix}\`?)`);
+      } else if (matches.length > 1 && matches.length <= 3) {
+        errors.push(`Cited file not found: ${relPath}:${lineSuffix} (candidates: ${matches.map((m) => `\`${m}\``).join(", ")})`);
+      } else {
+        errors.push(`Cited file not found: ${relPath}:${startLine}`);
+      }
       continue;
     }
 
@@ -253,7 +295,12 @@ function main() {
   console.log(`EVIDENCE VERIFIED: ${checkedCitations} file:line citation(s) checked, 0 gate violations.`);
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
 if (isMain) {
   main();
 }

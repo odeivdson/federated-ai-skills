@@ -246,7 +246,7 @@ export function buildCopilotHooksConfig(
     const bashCmd = `node "${normalizedScript}" --dialect copilot --event ${eventName}`;
     const psCmd =
       platform === "win32" && normalizedNode
-        ? `if (Get-Command node -ErrorAction SilentlyContinue) { node "${normalizedScript}" --dialect copilot --event ${eventName} } elseif (Test-Path "${normalizedNode}") { & "${normalizedNode}" "${normalizedScript}" --dialect copilot --event ${eventName} } else { '{}' }`
+        ? `if (Get-Command node -ErrorAction SilentlyContinue) { node "${normalizedScript}" --dialect copilot --event ${eventName} } elseif ($env:NVM_SYMLINK -and (Test-Path (Join-Path $env:NVM_SYMLINK node.exe))) { & (Join-Path $env:NVM_SYMLINK node.exe) "${normalizedScript}" --dialect copilot --event ${eventName} } elseif (Test-Path "${normalizedNode}") { & "${normalizedNode}" "${normalizedScript}" --dialect copilot --event ${eventName} } else { '{}' }`
         : bashCmd;
     return {
       type: "command",

@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.5.9
+version: 1.5.10
 status: stable
 layer: public-core
 compatible_with:
@@ -90,8 +90,9 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | Splitting mixed changes / preparing git commits | `atomic-commit-hygiene` | One responsibility per commit; verify `{{CMD_TEST}}` and zero secrets |
 | Create a new skill or agent | `skill-scaffolder` | Validate with `node scripts/validate-repo.mjs` |
 | Find or open the latest / recent generated reports | `artifact-path.mjs --latest` / `--list` | Prefer repo `scripts/artifact-path.mjs`, fallback to `~/.agents/scripts/artifact-path.mjs`; return exact saved path(s) |
-| Check IDE hooks, MCPs, or local environment health | `doctor.mjs` (plus `--context .ai/context.yaml` if present) | Prefer repo `scripts/doctor.mjs`, fallback to `~/.agents/scripts/doctor.mjs`; report only actionable items |
-| Review hook blocks / guardrail stats | `hook-guard.mjs --stats` | Prefer repo `scripts/hook-guard.mjs`, fallback to `~/.agents/scripts/hook-guard.mjs`; summarize counts concisely |
+| Check IDE hooks, MCPs, cross-IDE sync parity, or local environment health | `doctor.mjs` (plus `--context .ai/context.yaml`, `--diagnose-hooks`, or `--insights [--repo <name>]`) | Prefer repo `scripts/doctor.mjs`, fallback to `~/.agents/scripts/doctor.mjs`; report only actionable items |
+| Review hook blocks / guardrail stats | `hook-guard.mjs --stats` (optional `--repo <name>`) | Prefer repo `scripts/hook-guard.mjs`, fallback to `~/.agents/scripts/hook-guard.mjs`; summarize counts concisely |
+| Review local run history / pipeline verdicts | `run-log.mjs summary` (optional `--repo <name>`) | Prefer repo `scripts/run-log.mjs`, fallback to `~/.agents/scripts/run-log.mjs`; reads `.ai/runs.jsonl` if present, else out-of-repo `_runs.jsonl` |
 | Parallel write/implementation tasks in isolated Git worktrees (Orca or native Git) | `orca-worktree-orchestration` (optional) -> `pr-reviewer` + `security-auditor` | Prefer `ORCA_WORKTREE` when `orca`/`orca-ide` `status --json` succeeds; else `GIT_WORKTREE_ISOLATED` (`git worktree add`, 2+ independent write tasks) or `SINGLE_WORKSPACE_FALLBACK` |
 
 ## Execution Rules
@@ -119,6 +120,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
    - Companion management HTML report (dual `.md` + `.html` output) → use `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html`), offline-ready with Print/PDF auto-expanded details, in the developer's language
    - Saving generated reports/artifacts outside target repo & IDE storage (and management-ready BLUF + dual `.md`/`.html` standard) → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
+10. **Automatic Local Run Telemetry (Zero Repo Pollution):** `hook-guard.mjs` (`Stop`) deterministically records validated report completions into `<artifactsBaseDir>/_runs.jsonl` (or `<repo>/.ai/runs.jsonl` if already present). For non-report multi-step pipelines or aborted workflows, also record a concise entry via `node ~/.agents/scripts/run-log.mjs record --pipeline <slug> --risk <LOW|MEDIUM|HIGH> --verdict <APPROVE|COMMENT|REQUEST_CHANGES|PASS|FAIL|ABORTED> --rounds <n> [--human-catch true]` (never failing the user's task if logging fails, and never creating `.ai/` or dirtying `git status`).
 
 ## Anonymous Feedback Protocol (Opt-In Prompt Gate)
 

@@ -40,7 +40,8 @@ let detectRepoName = (cwd = process.cwd()) => basename(resolve(cwd)) || "repo";
 let resolveArtifactPath = (fileName, { repo = "repo", baseDir = tmpdir() } = {}) => join(baseDir, repo, fileName);
 let analyzeBpmnXml = () => ({ warnings: [], errors: [] });
 let scanBuffer = () => [];
-let summarizeRunLog = () => ({ totalRuns: 0, byPipeline: {} });
+let summarizeRunLog = () => ({ totalRuns: 0, byPipeline: {}, byRepo: {} });
+let appendRunEntry = null;
 let verifyReport = () => ({ errors: [], warnings: [] });
 
 async function ensureHelpersLoaded({ artifact = true, bpmn = true, hygiene = true, runLog = true, verify = true } = {}) {
@@ -56,6 +57,7 @@ async function ensureHelpersLoaded({ artifact = true, bpmn = true, hygiene = tru
   if (bpmnHelper?.analyzeBpmnXml) analyzeBpmnXml = bpmnHelper.analyzeBpmnXml;
   if (hygieneHelper?.scanBuffer) scanBuffer = hygieneHelper.scanBuffer;
   if (runLogHelper?.summarizeRunLog) summarizeRunLog = runLogHelper.summarizeRunLog;
+  if (runLogHelper?.appendRunEntry) appendRunEntry = runLogHelper.appendRunEntry;
   if (verifyHelper?.verifyReport) verifyReport = verifyHelper.verifyReport;
 }
 
@@ -427,10 +429,11 @@ function recordHookEvent(
 
 export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
 
-export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
+export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath(), { repo = null } = {}) {
   if (!telemetryPath || !existsSync(telemetryPath)) {
     return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {}, byDialect: {} };
   }
+  const repoFilter = repo ? String(repo).trim().toLowerCase() : null;
   const lines = readFileSync(telemetryPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
   const byGuard = {};
   const byDecision = {};
@@ -446,6 +449,9 @@ export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
       continue;
     }
     if (!row?.guard) continue;
+    if (repoFilter && String(row.repo ?? "").trim().toLowerCase() !== repoFilter) {
+      continue;
+    }
     totalInterventions++;
     byGuard[row.guard] = (byGuard[row.guard] ?? 0) + 1;
     if (row.decision) byDecision[row.decision] = (byDecision[row.decision] ?? 0) + 1;
@@ -562,7 +568,9 @@ function formatSessionNotice(dialect, message) {
 }
 
 function isReadTool(toolName) {
-  return /^(?:view_file|read_file|read|view)$/i.test(toolName);
+  return /^(?:view_file|view_file_outline|view_code_item|read_file|get_file|get_file_contents|read|view|list_dir|find_by_name|grep|grep_search|ripgrep|glob|file_search|text_search|semantic_search)$/i.test(
+    toolName,
+  );
 }
 
 function isSecretFilePath(targetPath) {
@@ -812,6 +820,10 @@ export function handlePostToolUse(
     return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
   }
 
+  if (isReadTool(input.toolName)) {
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+  }
+
   const rawTarget = getTargetFile(input.args);
   if (!rawTarget) return {};
 
@@ -924,6 +936,66 @@ export function handlePostToolUse(
   return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
 }
 
+function inferPipelineFromReportPath(reportPath) {
+  const slug = basename(String(reportPath ?? ""))
+    .toLowerCase()
+    .replace(/^\d{8}-\d{6}-/, "")
+    .replace(/\.[^.]+$/, "");
+  if (/(?:code-review|review-report|pr-review)/.test(slug)) return "pr-reviewer";
+  if (/(?:security-audit|threat-model)/.test(slug)) return "security-auditor";
+  if (/(?:app-audit|proactive-audit)/.test(slug)) return "proactive-app-audit";
+  if (/(?:impact-map|legacy-impact)/.test(slug)) return "legacy-impact-map";
+  if (/context-curator/.test(slug)) return "context-curator";
+  if (/implementation-plan/.test(slug)) return "spec-to-plan";
+  if (/postmortem/.test(slug)) return "postmortem-blameless-writer";
+  if (/release-briefing/.test(slug)) return "release-status-briefing";
+  if (/shift-handoff/.test(slug)) return "oncall-shift-handoff";
+  if (/frontend-audit/.test(slug)) return "frontend-a11y-perf-audit";
+  if (/concurrency-audit/.test(slug)) return "concurrency-race-audit";
+  return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(slug) ? slug : "custom";
+}
+
+function inferReportOutcome(content) {
+  const head = String(content ?? "").slice(0, 4000);
+  let verdict = "PASS";
+  if (/\bREQUEST_CHANGES\b/.test(head)) verdict = "REQUEST_CHANGES";
+  else if (/\bAPPROVE\b/.test(head)) verdict = "APPROVE";
+  else if (/\b(?:NO-GO|BLOCKED)\b/.test(head)) verdict = "FAIL";
+
+  let risk = "MEDIUM";
+  if (/\b(?:CRITICAL|P0\s+Critical|HIGH)\b/.test(head)) risk = "HIGH";
+  else if (/\bLOW\b/.test(head)) risk = "LOW";
+
+  return { verdict, risk };
+}
+
+function recordAutoStopRun({ reportPath, content, rootDir, rounds, telemetryPath, disableTelemetry }) {
+  if (disableTelemetry || typeof appendRunEntry !== "function") return;
+  try {
+    const repoRuns = join(rootDir, ".ai", "runs.jsonl");
+    const runsLogPath = existsSync(repoRuns)
+      ? repoRuns
+      : telemetryPath
+        ? join(dirname(telemetryPath), "_runs.jsonl")
+        : null;
+    if (!runsLogPath) return;
+    const { verdict, risk } = inferReportOutcome(content);
+    appendRunEntry(
+      {
+        pipeline: inferPipelineFromReportPath(reportPath),
+        risk,
+        verdict,
+        rounds: Math.max(1, Number(rounds) || 1),
+        repo: inferRepoName(rootDir),
+        note: "auto:stop-report",
+      },
+      runsLogPath,
+    );
+  } catch {
+    // Never block Stop hook on run-log I/O errors.
+  }
+}
+
 export function handleStop(
   payload,
   {
@@ -952,6 +1024,9 @@ export function handleStop(
     const verification = verifyReport(content, rootDir);
 
     if (verification.errors.length > 0) {
+      entry.reportRounds = Number(entry.reportRounds ?? 0) + 1;
+      state[input.conversationId] = entry;
+      writeHookState(statePath, state);
       recordHookEvent(
         {
           dialect: input.dialect,
@@ -969,8 +1044,17 @@ export function handleStop(
       );
     }
 
+    recordAutoStopRun({
+      reportPath: entry.lastReportPath,
+      content,
+      rootDir,
+      rounds: Number(entry.reportRounds ?? 0) + 1,
+      telemetryPath,
+      disableTelemetry,
+    });
     delete entry.lastReportPath;
     delete entry.errorCount;
+    delete entry.reportRounds;
   }
 
   if (entry.dirtyCode && !entry.testReminderSent) {
@@ -1052,17 +1136,24 @@ export function handlePreCompact(
   return { systemMessage: parts.join(" ") };
 }
 
-function hasPendingFeedbackSignals(runsFile, telemetryPath) {
-  const runSummary = existsSync(runsFile) ? summarizeRunLog(runsFile) : { totalRuns: 0, byPipeline: {} };
-  for (const stats of Object.values(runSummary.byPipeline ?? {})) {
-    const runs = Number(stats?.runs ?? 0);
-    if (Number(stats?.aborted ?? 0) >= 2) return true;
-    if (runs >= 2 && Number(stats?.avgRounds ?? 1) >= 3) return true;
-    if (Number(stats?.humanCatches ?? 0) >= 2) return true;
-    if (Number(stats?.requestChanges ?? 0) >= 3) return true;
+function hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo = null }) {
+  const runChecks = [
+    { file: repoRunsFile, filter: null },
+    { file: globalRunsFile, filter: repo },
+  ];
+  for (const { file, filter } of runChecks) {
+    if (!file || !existsSync(file)) continue;
+    const runSummary = filter ? summarizeRunLog(file, { repo: filter }) : summarizeRunLog(file);
+    for (const stats of Object.values(runSummary.byPipeline ?? {})) {
+      const runs = Number(stats?.runs ?? 0);
+      if (Number(stats?.aborted ?? 0) >= 2) return true;
+      if (runs >= 2 && Number(stats?.avgRounds ?? 1) >= 3) return true;
+      if (Number(stats?.humanCatches ?? 0) >= 2) return true;
+      if (Number(stats?.requestChanges ?? 0) >= 3) return true;
+    }
   }
   const hookSummary = telemetryPath && existsSync(telemetryPath)
-    ? summarizeHookEvents(telemetryPath)
+    ? summarizeHookEvents(telemetryPath, { repo })
     : { totalInterventions: 0, byGuard: {} };
   for (const [guard, count] of Object.entries(hookSummary.byGuard ?? {})) {
     if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) continue;
@@ -1081,6 +1172,7 @@ export function handleSessionStart(
 ) {
   const input = normalizeInput(payload, forcedDialect);
   const notices = [];
+  const repo = inferRepoName(input.workspaceRoot);
 
   const pipelineState = join(input.workspaceRoot, ".ai", "pipeline-state.md");
   if (existsSync(pipelineState)) {
@@ -1097,15 +1189,16 @@ export function handleSessionStart(
     notices.push("Detected `.ai/lessons.md` — check local pitfalls/conventions on demand.");
   }
 
-  const runsFile = join(input.workspaceRoot, ".ai", "runs.jsonl");
-  if (hasPendingFeedbackSignals(runsFile, telemetryPath)) {
+  const repoRunsFile = join(input.workspaceRoot, ".ai", "runs.jsonl");
+  const globalRunsFile = telemetryPath ? join(dirname(telemetryPath), "_runs.jsonl") : null;
+  if (hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo })) {
     if (feedbackEndpoint) {
       notices.push(
         "Detected recurring local signals — run `feedback-reporter.mjs preview --json` and ask the user before `send --fingerprint <id> --confirm`.",
       );
     } else {
       notices.push(
-        "Detected recurring local signals in `.ai/runs.jsonl` or hook telemetry — consider invoking `context-curator` to propose durable improvements.",
+        "Detected recurring local signals in run history or hook telemetry — consider invoking `context-curator` to propose durable improvements.",
       );
     }
   }
@@ -1145,6 +1238,7 @@ function parseCliOptions(argv = process.argv.slice(2)) {
     stats: argv.includes("--stats"),
     json: argv.includes("--json"),
     dir: getArg("--dir"),
+    repo: getArg("--repo"),
   };
 }
 
@@ -1160,12 +1254,13 @@ async function main() {
   const options = parseCliOptions();
   if (options.stats) {
     const baseDir = options.dir ? resolve(options.dir) : getDefaultArtifactsBaseDir();
-    const summary = summarizeHookEvents(getDefaultTelemetryPath(baseDir));
+    const summary = summarizeHookEvents(getDefaultTelemetryPath(baseDir), { repo: options.repo ?? null });
     if (options.json) {
       process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
       return;
     }
-    process.stdout.write(`=== Federated Hook Guard Summary (${summary.totalInterventions} intervention(s)) ===\n`);
+    const scopeLabel = options.repo ? ` [repo=${options.repo}]` : "";
+    process.stdout.write(`=== Federated Hook Guard Summary (${summary.totalInterventions} intervention(s))${scopeLabel} ===\n`);
     for (const [guard, count] of Object.entries(summary.byGuard).sort((a, b) => b[1] - a[1])) {
       process.stdout.write(`- ${guard}: ${count}\n`);
     }
@@ -1203,7 +1298,7 @@ async function main() {
         });
       }
     } else if (event === "Stop") {
-      await ensureHelpersLoaded({ artifact: true, bpmn: false, hygiene: false, runLog: false, verify: true });
+      await ensureHelpersLoaded({ artifact: true, bpmn: false, hygiene: false, runLog: true, verify: true });
     } else if (event === "SessionStart") {
       await ensureHelpersLoaded({ artifact: false, bpmn: false, hygiene: false, runLog: true, verify: false });
     }

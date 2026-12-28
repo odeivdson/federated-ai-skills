@@ -14,7 +14,7 @@
  *   - Requires HTTPS endpoint (HTTP allowed only for localhost/127.0.0.1 testing).
  *
  * Usage:
- *   node scripts/feedback-reporter.mjs preview [--json] [--runs-file .ai/runs.jsonl] [--telemetry-file <path>] [--ide <ide>]
+ *   node scripts/feedback-reporter.mjs preview [--json] [--runs-file <path>] [--telemetry-file <path>] [--ide <ide>]
  *   node scripts/feedback-reporter.mjs send --fingerprint <hex16> --confirm [--endpoint <url>] [--dry-run] [--json]
  */
 
@@ -23,7 +23,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDefaultTelemetryPath, NON_BLOCKING_TELEMETRY_GUARDS, summarizeHookEvents } from "./hook-guard.mjs";
-import { DEFAULT_LOG_REL, summarizeRunLog } from "./run-log.mjs";
+import { resolveDefaultRunLogPath, summarizeRunLog } from "./run-log.mjs";
 import { ROOT } from "./validate-repo.mjs";
 
 export const SCHEMA_VERSION = "1.0.0";
@@ -396,7 +396,7 @@ function getFlag(args, flag) {
 export async function main(argv = process.argv.slice(2)) {
   const cmd = argv[0] ?? "preview";
   const jsonMode = argv.includes("--json");
-  const runsFile = resolve(getFlag(argv, "--runs-file") ?? resolve(ROOT, DEFAULT_LOG_REL));
+  const runsFile = resolveDefaultRunLogPath({ fileArg: getFlag(argv, "--runs-file"), cwd: process.cwd() });
   const telemetryFile = getFlag(argv, "--telemetry-file") ?? getDefaultTelemetryPath();
   const ide = getFlag(argv, "--ide") ?? process.env.FEDERATED_IDE ?? "unknown";
   const catalogPath = getFlag(argv, "--catalog") ?? resolve(ROOT, "catalog.json");

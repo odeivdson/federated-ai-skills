@@ -4,7 +4,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { checkIdeHooksHealth, diagnoseHooks, formatDiagnoseHooks, runDoctor, validateMcpPolicy } from "./doctor.mjs";
+import {
+  checkIdeHooksHealth,
+  checkInstallParity,
+  collectInsights,
+  diagnoseHooks,
+  formatDiagnoseHooks,
+  formatInsights,
+  runDoctor,
+  validateMcpPolicy,
+} from "./doctor.mjs";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "doctor-test-"));
@@ -310,6 +319,83 @@ describe("diagnoseHooks", () => {
       assert.match(text, /=== Federated Hooks Diagnostic ===/);
       assert.match(text, /directTest: exit=0/);
       assert.match(text, /preToolUse hook failed/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("checkInstallParity and collectInsights", () => {
+  it("detects cross-IDE sync parity and flags hash or catalogVersion drift", () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    try {
+      writeFile(fakeHome, ".agents/scripts/hook-guard.mjs", "console.log('v1');\n");
+      writeFile(fakeHome, ".agents/federated-catalog.json", JSON.stringify({ catalogVersion: "1.9.0" }));
+      writeFile(fakeHome, ".copilot/scripts/hook-guard.mjs", "console.log('v1');\r\n");
+      writeFile(fakeHome, ".copilot/federated-catalog.json", JSON.stringify({ catalogVersion: "1.9.0" }));
+
+      const synced = checkInstallParity({ homeDir: fakeHome });
+      assert.equal(synced.ok, true);
+      assert.equal(synced.drifted, false);
+      assert.equal(synced.installations.length, 2);
+
+      // Drift in .gemini/config
+      writeFile(fakeHome, ".gemini/config/scripts/hook-guard.mjs", "console.log('old');\n");
+      writeFile(fakeHome, ".gemini/config/federated-catalog.json", JSON.stringify({ catalogVersion: "1.8.0" }));
+
+      const drifted = checkInstallParity({ homeDir: fakeHome });
+      assert.equal(drifted.ok, false);
+      assert.equal(drifted.drifted, true);
+      assert.equal(drifted.installations.length, 3);
+
+      const doctorRes = runDoctor({ root: tmp, homeDir: fakeHome, localAppData: path.join(fakeHome, "AppData", "Local") });
+      const parityCheck = doctorRes.checks.find((c) => c.name === "sync-parity");
+      assert.equal(parityCheck?.status, "WARN");
+      assert.match(parityCheck?.detail ?? "", /Cross-IDE drift detected/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("aggregates hooks, runs, recurring signals, and parity into a single --insights panel", () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    const artifactsDir = path.join(tmp, "artifacts");
+    try {
+      writeFile(tmp, "catalog.json", JSON.stringify({ catalogVersion: "2.0.0", skills: [{ name: "pr-reviewer" }], agents: [] }));
+      writeFile(fakeHome, ".agents/scripts/hook-guard.mjs", "// same\n");
+      writeFile(fakeHome, ".agents/federated-catalog.json", JSON.stringify({ catalogVersion: "2.0.0" }));
+      writeFile(
+        artifactsDir,
+        "_hook-events.jsonl",
+        [
+          ...Array.from({ length: 6 }, () => JSON.stringify({ dialect: "copilot", guard: "hygiene-check", decision: "warn", repo: "svc-a" })),
+          ...Array.from({ length: 8 }, () => JSON.stringify({ dialect: "copilot", guard: "strategic-compact", decision: "warn", repo: "svc-a" })),
+          JSON.stringify({ dialect: "copilot", guard: "evidence-gate", decision: "warn", repo: "svc-b" }),
+        ].join("\n") + "\n",
+      );
+      writeFile(
+        artifactsDir,
+        "_runs.jsonl",
+        `${JSON.stringify({ pipeline: "pr-reviewer", risk: "HIGH", verdict: "REQUEST_CHANGES", rounds: 2, repo: "svc-a" })}\n`,
+      );
+
+      const report = collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
+      assert.equal(report.scope, "svc-a");
+      assert.equal(report.catalogVersion, "2.0.0");
+      assert.equal(report.hooks.totalInterventions, 14);
+      assert.equal(report.hooks.actionableGuards["hygiene-check"], 6);
+      assert.equal(report.hooks.advisoryGuards["strategic-compact"], 8);
+      assert.equal(report.runs.totalRuns, 1);
+      assert.equal(report.feedbackCandidates.length, 1);
+      assert.equal(report.feedbackCandidates[0].component, "hygiene-check");
+
+      const text = formatInsights(report);
+      assert.match(text, /=== Federated AI Skills Insights \[scope=svc-a\]/);
+      assert.match(text, /\[actionable\] hygiene-check: 6/);
+      assert.match(text, /pr-reviewer: runs=1/);
+      assert.match(text, /\[OK\] 1 installation\(s\) in sync/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

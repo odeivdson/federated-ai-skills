@@ -215,3 +215,30 @@ test("buildGitHubIssueUrl builds a sanitized pre-filled GitHub issue link and re
   assert.match(url.searchParams.get("body"), new RegExp(`fingerprint:${BASE_VALID.fingerprint}`));
   assert.throws(() => buildGitHubIssueUrl({ ...BASE_VALID, note: "forbidden free text" }));
 });
+
+test("CLI preview reads out-of-repo _runs.jsonl when .ai/ is absent and strips repo names", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const scriptPath = fileURLToPath(new URL("./feedback-reporter.mjs", import.meta.url));
+  const repoDir = mkdtempSync(join(tmpdir(), "feedback-cli-repo-"));
+  const artifactsDir = mkdtempSync(join(tmpdir(), "feedback-cli-artifacts-"));
+  try {
+    writeFileSync(
+      join(artifactsDir, "_runs.jsonl"),
+      `${JSON.stringify({ pipeline: "pr-reviewer", risk: "HIGH", verdict: "ABORTED", rounds: 2, repo: "secret-internal-api" })}\n`.repeat(2),
+      "utf8",
+    );
+    const res = spawnSync(process.execPath, [scriptPath, "preview", "--json"], {
+      cwd: repoDir,
+      env: { ...process.env, FEDERATED_ARTIFACTS_DIR: artifactsDir },
+      encoding: "utf8",
+    });
+    assert.equal(res.status, 0, res.stderr);
+    const parsed = JSON.parse(res.stdout);
+    assert.ok(parsed.candidates.some((c) => c.signalType === "ABORTED_RUN" && c.component === "pr-reviewer"));
+    assert.equal(res.stdout.includes("secret-internal-api"), false);
+  } finally {
+    rmSync(repoDir, { recursive: true, force: true });
+    rmSync(artifactsDir, { recursive: true, force: true });
+  }
+});

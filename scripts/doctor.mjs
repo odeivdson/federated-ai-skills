@@ -10,11 +10,15 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, parseContextYaml } from "./check-context.mjs";
+import { buildFeedbackPayloads, loadCatalogMetadata } from "./feedback-reporter.mjs";
+import { getDefaultTelemetryPath, NON_BLOCKING_TELEMETRY_GUARDS, summarizeHookEvents } from "./hook-guard.mjs";
+import { getDefaultArtifactsBaseDir, resolveDefaultRunLogPath, summarizeRunLog } from "./run-log.mjs";
 import { ROOT } from "./validate-repo.mjs";
 
 const ENV_STATUS_GROUPS = [
@@ -316,14 +320,81 @@ export function checkIdeHooksHealth({
   };
 }
 
+function hashNormalizedFile(filePath) {
+  if (!existsSync(filePath)) return null;
+  try {
+    const normalized = readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+    return createHash("sha256").update(normalized).digest("hex").slice(0, 12);
+  } catch {
+    return null;
+  }
+}
+
+function readInstalledCatalogVersion(installDir) {
+  for (const name of ["federated-catalog.json", "catalog.json", ".federated-ai-skills-manifest.json"]) {
+    const candidate = join(installDir, name);
+    if (!existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(candidate, "utf8"));
+      if (typeof parsed?.catalogVersion === "string" && parsed.catalogVersion.trim()) {
+        return parsed.catalogVersion.trim();
+      }
+    } catch {
+      // Ignore malformed candidate and continue fallback chain.
+    }
+  }
+  return null;
+}
+
+export function checkInstallParity({ homeDir = homedir() } = {}) {
+  const surfaces = [
+    { id: "universal", dir: join(homeDir, ".agents") },
+    { id: "copilot", dir: join(homeDir, ".copilot") },
+    { id: "antigravity", dir: join(homeDir, ".gemini", "config") },
+    { id: "claude", dir: join(homeDir, ".claude") },
+    { id: "cursor", dir: join(homeDir, ".cursor") },
+    { id: "codex", dir: join(homeDir, ".codex") },
+  ];
+
+  const installations = [];
+  for (const s of surfaces) {
+    const hookGuardPath = join(s.dir, "scripts", "hook-guard.mjs");
+    const hookGuardHash = hashNormalizedFile(hookGuardPath);
+    const catalogVersion = readInstalledCatalogVersion(s.dir);
+    if (!hookGuardHash && !catalogVersion) continue;
+    installations.push({
+      id: s.id,
+      dir: s.dir,
+      catalogVersion,
+      hookGuardHash,
+    });
+  }
+
+  const distinctHashes = new Set(installations.map((i) => i.hookGuardHash).filter(Boolean));
+  const distinctVersions = new Set(installations.map((i) => i.catalogVersion).filter(Boolean));
+  const drifted = installations.length >= 2 && (distinctHashes.size > 1 || distinctVersions.size > 1);
+
+  return {
+    ok: !drifted,
+    drifted,
+    installations,
+    distinctHashes: [...distinctHashes],
+    distinctVersions: [...distinctVersions],
+  };
+}
+
 export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, env = process.env, homeDir = homedir(), localAppData } = {}) {
   const checks = [];
 
-  const catalogExists = existsSync(resolve(root, "catalog.json"));
+  const catalogFile = existsSync(resolve(root, "catalog.json"))
+    ? "catalog.json"
+    : existsSync(resolve(root, "federated-catalog.json"))
+      ? "federated-catalog.json"
+      : null;
   checks.push({
     name: "catalog",
-    status: catalogExists ? "OK" : "FAIL",
-    detail: catalogExists ? "catalog.json found" : "catalog.json missing",
+    status: catalogFile ? "OK" : "FAIL",
+    detail: catalogFile ? `${catalogFile} found` : "catalog.json missing",
   });
 
   checks.push({
@@ -358,6 +429,26 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
           : ideHooks.warnings?.length > 0
             ? `Valid hook configs (${ideHooks.checked.join(", ")}) — Warnings: ${ideHooks.warnings.join("; ")}`
             : `Valid hook configs (${ideHooks.checked.join(", ")})`,
+  });
+
+  const parity = checkInstallParity({ homeDir });
+  const paritySummary = parity.installations
+    .map((i) => `${i.id}(v${i.catalogVersion ?? "?"},${i.hookGuardHash ?? "no-hook"})`)
+    .join(", ");
+  checks.push({
+    name: "sync-parity",
+    status:
+      parity.installations.length === 0
+        ? "UNVERIFIED"
+        : parity.drifted
+          ? "WARN"
+          : "OK",
+    detail:
+      parity.installations.length === 0
+        ? "No global installations found to compare"
+        : parity.drifted
+          ? `Cross-IDE drift detected: ${paritySummary} — run \`node ~/.agents/federated-update.mjs\` or \`node scripts/install-global.mjs --all --no-mcps\``
+          : `${parity.installations.length} installation(s) in sync (${paritySummary})`,
   });
 
   if (contextPath) {
@@ -725,9 +816,113 @@ export function formatDiagnoseHooks(report) {
   return lines.join("\n");
 }
 
+export function collectInsights({
+  root = ROOT,
+  homeDir = homedir(),
+  repo = null,
+  baseDir = getDefaultArtifactsBaseDir(),
+  cwd = process.cwd(),
+} = {}) {
+  const { catalogVersion, knownComponents } = loadCatalogMetadata(resolve(root, "catalog.json"));
+  const telemetryPath = getDefaultTelemetryPath(baseDir);
+  const runsLogPath = resolveDefaultRunLogPath({ cwd, baseDir });
+  const hookSummary = summarizeHookEvents(telemetryPath, { repo });
+  const runSummary = summarizeRunLog(runsLogPath, { repo });
+  const parity = checkInstallParity({ homeDir });
+  const feedbackCandidates = buildFeedbackPayloads({
+    runSummary,
+    hookSummary,
+    catalogVersion,
+    knownComponents,
+  });
+
+  const actionableGuards = {};
+  const advisoryGuards = {};
+  for (const [guard, count] of Object.entries(hookSummary.byGuard ?? {})) {
+    if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) advisoryGuards[guard] = count;
+    else actionableGuards[guard] = count;
+  }
+
+  return {
+    scope: repo || "all",
+    catalogVersion,
+    sources: {
+      telemetryPath,
+      runsLogPath,
+    },
+    hooks: {
+      ...hookSummary,
+      actionableGuards,
+      advisoryGuards,
+    },
+    runs: runSummary,
+    feedbackCandidates,
+    parity,
+  };
+}
+
+export function formatInsights(report) {
+  const lines = [`=== Federated AI Skills Insights [scope=${report.scope}] (catalog v${report.catalogVersion}) ===`];
+  lines.push(`Sources: hooks=${report.sources.telemetryPath} | runs=${report.sources.runsLogPath}`);
+
+  lines.push(`--- Hook Interventions (${report.hooks.totalInterventions}) ---`);
+  const actionable = Object.entries(report.hooks.actionableGuards).sort((a, b) => b[1] - a[1]);
+  const advisory = Object.entries(report.hooks.advisoryGuards).sort((a, b) => b[1] - a[1]);
+  if (actionable.length === 0 && advisory.length === 0) {
+    lines.push("No hook interventions recorded.");
+  } else {
+    for (const [guard, count] of actionable) lines.push(`- [actionable] ${guard}: ${count}`);
+    for (const [guard, count] of advisory) lines.push(`- [advisory]   ${guard}: ${count}`);
+  }
+  const repoEntries = Object.entries(report.hooks.byRepo ?? {}).sort((a, b) => b[1] - a[1]);
+  if (repoEntries.length > 0) {
+    lines.push(`By repo: ${repoEntries.map(([r, c]) => `${r}=${c}`).join(", ")}`);
+  }
+
+  lines.push(`--- Pipeline Runs (${report.runs.totalRuns}) ---`);
+  const pipelines = Object.entries(report.runs.byPipeline ?? {}).sort((a, b) => b[1].runs - a[1].runs);
+  if (pipelines.length === 0) {
+    lines.push("No pipeline runs recorded yet.");
+  } else {
+    for (const [name, s] of pipelines) {
+      lines.push(
+        `- ${name}: runs=${s.runs}, avgRounds=${s.avgRounds}, requestChanges=${s.requestChanges}, aborted=${s.aborted}, humanCatches=${s.humanCatches}`,
+      );
+    }
+  }
+
+  lines.push(`--- Recurring Signals (${report.feedbackCandidates.length}) ---`);
+  if (report.feedbackCandidates.length === 0) {
+    lines.push("No recurring signals crossed threshold.");
+  } else {
+    for (const c of report.feedbackCandidates) {
+      lines.push(`- ${c.signalType} on ${c.component} (count=${c.metrics.count}, ide=${c.environment.ide})`);
+    }
+  }
+
+  lines.push("--- Cross-IDE Sync Parity ---");
+  if (report.parity.installations.length === 0) {
+    lines.push("No global installations detected.");
+  } else if (report.parity.drifted) {
+    lines.push(
+      `[WARN] Drift detected: ${report.parity.installations.map((i) => `${i.id}(v${i.catalogVersion ?? "?"},${i.hookGuardHash ?? "no-hook"})`).join(", ")}`,
+    );
+  } else {
+    lines.push(
+      `[OK] ${report.parity.installations.length} installation(s) in sync (${report.parity.installations.map((i) => i.id).join(", ")})`,
+    );
+  }
+
+  return lines.join("\n");
+}
+
 function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
+  const getFlagValue = (flag) => {
+    const idx = args.indexOf(flag);
+    return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
+  };
   if (args.includes("--diagnose-hooks")) {
     const report = diagnoseHooks({ root: ROOT });
     if (asJson) {
@@ -737,10 +932,21 @@ function main() {
     }
     return 0;
   }
-  const ctxIdx = args.indexOf("--context");
-  const contextPath = ctxIdx !== -1 && args[ctxIdx + 1] ? args[ctxIdx + 1] : null;
-  const polIdx = args.indexOf("--policy");
-  const policyPath = polIdx !== -1 && args[polIdx + 1] ? args[polIdx + 1] : null;
+  if (args.includes("--insights")) {
+    const report = collectInsights({
+      root: ROOT,
+      repo: getFlagValue("--repo"),
+      cwd: process.cwd(),
+    });
+    if (asJson) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatInsights(report));
+    }
+    return 0;
+  }
+  const contextPath = getFlagValue("--context");
+  const policyPath = getFlagValue("--policy");
 
   const result = runDoctor({ root: ROOT, contextPath, policyPath });
   if (asJson) {
@@ -758,6 +964,12 @@ function main() {
   return result.ok ? 0 : 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+if (isMain) {
   process.exit(main());
 }

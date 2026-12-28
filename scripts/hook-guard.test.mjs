@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -662,6 +662,19 @@ describe("hook-guard", () => {
       );
       const sessionMsg = sessionRes.injectSteps?.[0]?.systemMessage?.systemMessage ?? "";
       assert.doesNotMatch(sessionMsg, /feedback-reporter\.mjs preview --json/);
+
+      const globalRunsFile = join(fx.tempBaseDir, "_runs.jsonl");
+      writeFileSync(
+        globalRunsFile,
+        `${JSON.stringify({ pipeline: "pr-reviewer", verdict: "ABORTED", rounds: 1, repo: "orders-service" })}\n`.repeat(2),
+        "utf8",
+      );
+      const sessionWithGlobalRuns = handleHookPayload(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath: compactOnlyTelemetry, feedbackEndpoint: "" },
+      );
+      const globalRunsMsg = sessionWithGlobalRuns.injectSteps?.[0]?.systemMessage?.systemMessage ?? "";
+      assert.match(globalRunsMsg, /context-curator/);
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }
@@ -1218,6 +1231,176 @@ describe("hook-guard", () => {
         { baseDir: fx.tempBaseDir, dialect: "claude" },
       );
       assert.equal(okRes.reason, undefined);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores read-only tools in PostToolUse so view/get_file after tests never trigger false-positive test-after-edit-stop (P-01)", () => {
+    const fx = makeFixture();
+    try {
+      const csFile = join(fx.repoDir, "src", "Service.cs");
+      mkdirSync(dirname(csFile), { recursive: true });
+      writeFileSync(csFile, "public class Service { public void Log() { Console.WriteLine(\"debug\"); } }\n", "utf8");
+
+      // 1. Real edit sets dirtyCode
+      handlePostToolUse(
+        {
+          hookEventName: "postToolUse",
+          sessionId: "p01-session",
+          cwd: fx.repoDir,
+          toolName: "replace_string_in_file",
+          toolArgs: JSON.stringify({ path: csFile }),
+        },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+
+      // 2. Passing dotnet test clears dirtyCode
+      handlePostToolUse(
+        {
+          hookEventName: "postToolUse",
+          sessionId: "p01-session",
+          cwd: fx.repoDir,
+          toolName: "powershell",
+          toolArgs: JSON.stringify({ command: "dotnet test" }),
+          exitCode: 0,
+        },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+
+      // 3. Read-only view / get_file on .cs must NOT set dirtyCode or emit hygiene warnings
+      for (const readTool of ["view", "get_file", "read_file", "view_file"]) {
+        const readRes = handlePostToolUse(
+          {
+            hookEventName: "postToolUse",
+            sessionId: "p01-session",
+            cwd: fx.repoDir,
+            toolName: readTool,
+            toolArgs: JSON.stringify({ path: csFile }),
+          },
+          { baseDir: fx.tempBaseDir, dialect: "copilot" },
+        );
+        assert.deepEqual(readRes, {});
+      }
+
+      // 4. Stop must remain clean (zero false positives)
+      const stopRes = handleStop(
+        {
+          hookEventName: "agentStop",
+          sessionId: "p01-session",
+          cwd: fx.repoDir,
+        },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+      assert.deepEqual(stopRes, {});
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("scopes summarizeHookEvents, --stats --repo, and SessionStart telemetry checks to the active repo (P-05)", () => {
+    const fx = makeFixture();
+    try {
+      const telemetryPath = getDefaultTelemetryPath(fx.tempBaseDir);
+      mkdirSync(dirname(telemetryPath), { recursive: true });
+      const rows = [
+        ...Array.from({ length: 10 }, () => ({
+          dialect: "copilot",
+          event: "PostToolUse",
+          guard: "evidence-gate",
+          decision: "warn",
+          repo: "other-repo",
+        })),
+        {
+          dialect: "copilot",
+          event: "PostToolUse",
+          guard: "hygiene-check",
+          decision: "warn",
+          repo: "orders-service",
+        },
+      ];
+      writeFileSync(telemetryPath, `${rows.map((r) => JSON.stringify(r)).join("\n")}\n`, "utf8");
+
+      const scoped = summarizeHookEvents(telemetryPath, { repo: "ORDERS-SERVICE" });
+      assert.equal(scoped.totalInterventions, 1);
+      assert.equal(scoped.byGuard["hygiene-check"], 1);
+      assert.equal(scoped.byGuard["evidence-gate"], undefined);
+
+      const cliScoped = spawnSync(
+        process.execPath,
+        [HOOK_SCRIPT, "--stats", "--json", "--dir", fx.tempBaseDir, "--repo", "orders-service"],
+        { encoding: "utf8" },
+      );
+      assert.equal(cliScoped.status, 0, cliScoped.stderr);
+      const parsed = JSON.parse(cliScoped.stdout);
+      assert.equal(parsed.totalInterventions, 1);
+      assert.equal(parsed.byGuard["hygiene-check"], 1);
+
+      // SessionStart in orders-service must NOT trigger from other-repo's 10 evidence-gate blocks
+      const sessionClean = handleHookPayload(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath, feedbackEndpoint: "" },
+      );
+      assert.deepEqual(sessionClean, {});
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("auto-records validated report completion into out-of-repo _runs.jsonl on Stop with accurate round count and no duplicates", () => {
+    const fx = makeFixture();
+    try {
+      const reportPath = join(fx.tempBaseDir, "orders-service", "20261228-230000-code-review-report.md");
+      mkdirSync(dirname(reportPath), { recursive: true });
+      const srcFile = join(fx.repoDir, "src", "app.js");
+      mkdirSync(dirname(srcFile), { recursive: true });
+      writeFileSync(srcFile, "const a = 1;\nconst b = 2;\n", "utf8");
+
+      // 1. Initial invalid report (missing Context Isolation) -> Stop blocks and increments round counter
+      writeFileSync(reportPath, "# Code Review Report\n\nVerdict: REQUEST_CHANGES\n\nSee src/app.js:1.\n", "utf8");
+      handlePostToolUse(
+        {
+          hookEventName: "postToolUse",
+          sessionId: "auto-run-1",
+          cwd: fx.repoDir,
+          toolName: "create_file",
+          toolArgs: JSON.stringify({ path: reportPath }),
+        },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+      const stopFail = handleStop(
+        { hookEventName: "agentStop", sessionId: "auto-run-1", cwd: fx.repoDir },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+      assert.equal(stopFail.decision, "block");
+
+      // 2. Fix report -> Stop passes and auto-records into _runs.jsonl with rounds=2
+      writeFileSync(
+        reportPath,
+        "# Code Review Report\n\nContext Isolation: BLIND_SUBAGENT\nRisk: HIGH\nVerdict: REQUEST_CHANGES\n\nSee `src/app.js:1`.\n",
+        "utf8",
+      );
+      const stopOk = handleStop(
+        { hookEventName: "agentStop", sessionId: "auto-run-1", cwd: fx.repoDir },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+      assert.deepEqual(stopOk, {});
+
+      // 3. Second Stop must NOT duplicate the run entry
+      handleStop(
+        { hookEventName: "agentStop", sessionId: "auto-run-1", cwd: fx.repoDir },
+        { baseDir: fx.tempBaseDir, dialect: "copilot" },
+      );
+
+      const globalRuns = join(fx.tempBaseDir, "_runs.jsonl");
+      assert.equal(existsSync(globalRuns), true);
+      const rows = readFileSync(globalRuns, "utf8").trim().split(/\r?\n/).map((l) => JSON.parse(l));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].pipeline, "pr-reviewer");
+      assert.equal(rows[0].risk, "HIGH");
+      assert.equal(rows[0].verdict, "REQUEST_CHANGES");
+      assert.equal(rows[0].rounds, 2);
+      assert.equal(rows[0].repo, "orders-service");
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

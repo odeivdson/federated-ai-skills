@@ -167,8 +167,11 @@ describe("install-global", () => {
       });
       assert.equal(winCfg.hooks.preToolUse[0].timeoutSec, 30);
       assert.match(winCfg.hooks.preToolUse[0].powershell, /Get-Command node/);
-      assert.ok(winCfg.hooks.preToolUse[0].powershell.includes(`Test-Path "${normalizedFakeNode}"`));
-      assert.match(winCfg.hooks.preToolUse[0].powershell, /else \{ '\{\}' \}/);
+      const psCmd = winCfg.hooks.preToolUse[0].powershell;
+      assert.ok(psCmd.includes("Join-Path $env:NVM_SYMLINK node.exe"));
+      assert.ok(psCmd.includes(`Test-Path "${normalizedFakeNode}"`));
+      assert.ok(psCmd.indexOf("NVM_SYMLINK") < psCmd.indexOf(normalizedFakeNode));
+      assert.match(psCmd, /else \{ '\{\}' \}/);
 
       // Preserve user-created hook files while removing only federated-ai-skills.json on uninstall
       const customVsHook = join(vsCopilotDir, "hooks", "custom-user-hook.json");

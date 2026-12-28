@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 116 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 126 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -168,9 +168,10 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with full multi-call counts/lines, non-temp DDL detection, ANSI fallback, and sibling variant (`_alfa`/`_v2`) discovery |
 | `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
-| `check-repo-hygiene.mjs` | Scans target repos for UTF-8 BOM, secret patterns, coverage suppressions, theater tests, `DateTime.Now`, and `debug-leftover` warnings (JS/TS, C#, Python, Java, Go) |
+| `check-repo-hygiene.mjs` | Scans target repos (full or `--diff [--base <ref>]`) for UTF-8 BOM, invalid UTF-8 (`U+FFFD` with line numbers), secret patterns, context-aware coverage suppressions (exempting `.NET` boilerplate/tests unless `--strict-coverage`), theater tests, `DateTime.Now`, and `debug-leftover` warnings (JS/TS, C#/VB, Python, Java, Go) |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler with resilient lazy-loaded helpers, CLI fast-path, report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, non-blocking `plan-evidence-reminder`, one-time `test-after-edit` Stop reminder, `strategic-compact` & `PreCompact` notices, `.ai/pipeline-state.md` auto-resume, `.ai/lessons.md` & feedback-signal notices, and `--stats` telemetry |
+| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler with resilient lazy-loaded helpers, CLI fast-path, read-tool skip on `PostToolUse`, report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, non-blocking `plan-evidence-reminder`, one-time `test-after-edit` Stop reminder, deterministic Stop auto-recording into `_runs.jsonl`, `strategic-compact` & `PreCompact` notices, repo-scoped `SessionStart` signals, and `--stats [--repo <name>]` telemetry |
+| `run-log.mjs` | Records and summarizes local pipeline verdicts/rounds (`record` / `summary`, optional `--repo <name>`); uses `<cwd>/.ai/runs.jsonl` if present, otherwise defaults out-of-repo to `<artifactsBaseDir>/_runs.jsonl` so target repos stay clean |
 | `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats` for relay endpoints (`FEDERATED_FEEDBACK_ENDPOINT`); requires explicit `--confirm` after user prompt consent |
 
 ### Opt-In Anonymous Feedback (Relay or GitHub Login)
@@ -183,7 +184,7 @@ To receive privacy-safe improvement signals without exposing tokens or internal 
 
 ### Deterministic Lifecycle Hooks Matrix
 
-`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, with `--diagnose-hooks` for one-screen Windows/`pwsh`/log troubleshooting):
+`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, `sync-parity`, `--diagnose-hooks` for one-screen Windows/`pwsh`/log troubleshooting, and `--insights [--repo <name>]` for consolidated telemetry & adoption):
 
 | Harness / Surface | Global Config | Repo Export (`--include-hooks`) | Notes |
 | :--- | :--- | :--- | :--- |
@@ -192,7 +193,7 @@ To receive privacy-safe improvement signals without exposing tokens or internal 
 | **Claude Code** | `~/.claude/settings.json` | `.claude/settings.json` | `PreToolUse` (`Write\|Edit\|Bash\|Read`), `PostToolUse`, `Stop`, `SessionStart`, `PreCompact` (`30s` timeout) |
 | **OpenAI Codex** | `~/.codex/hooks.json` | `.codex/hooks.json` | Strict root schema (`hooks` only); maps HITL `ask` → `deny` (`30s` timeout) |
 | **Cursor** | `~/.cursor/hooks.json` | `.cursor/hooks.json` | Schema `version: 1` (`beforeShellExecution`, `afterFileEdit`) |
-| **GitHub Copilot** (VS Code, VS 2026, **JetBrains Rider**, CLI, Cloud Agent) | `~/.copilot/hooks/federated-ai-skills.json` (+ VS 2026 `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli\hooks\`) | `.github/hooks/federated-ai-skills.json` | `version: 1` with `bash` + `powershell` (`30s` timeout, `nvm`-safe `node.exe` fallback on global Windows install, portable repo export) |
+| **GitHub Copilot** (VS Code, VS 2026, **JetBrains Rider**, CLI, Cloud Agent) | `~/.copilot/hooks/federated-ai-skills.json` (+ VS 2026 `%LOCALAPPDATA%\Microsoft\VisualStudio\CopilotCli\hooks\`) | `.github/hooks/federated-ai-skills.json` | `version: 1` with `bash` + `powershell` (`30s` timeout, dynamic `$env:NVM_SYMLINK` + `node.exe` fallback on global Windows install, portable repo export) |
 | **Visual Studio 2022 & CI Merge Gates** | — | [`templates/pre-commit-hygiene.template`](templates/pre-commit-hygiene.template) | Non-bypassable PR gates: [`GitHub Actions`](templates/ci-hygiene-gate-github.yml.template) & [`Azure DevOps`](templates/ci-hygiene-gate-azure-devops.yml.template) |
 
 ---
@@ -209,6 +210,7 @@ node scripts/sync-catalog.mjs --check          # or --write --bump to auto-bump 
 node scripts/verify-evidence.mjs <report-path>
 node scripts/doctor.mjs --context .ai/context.yaml
 node scripts/doctor.mjs --diagnose-hooks       # one-screen hook/pwsh/nvm/log diagnostic
+node scripts/doctor.mjs --insights             # consolidated hooks, runs, signals & cross-IDE sync parity
 node scripts/run-log.mjs summary
 node scripts/hook-guard.mjs --stats
 ```

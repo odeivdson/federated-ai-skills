@@ -1,6 +1,6 @@
 ---
 name: context-curator
-version: 1.0.2
+version: 1.0.3
 status: stable
 layer: public-core
 compatible_with:
@@ -50,20 +50,19 @@ If none of these apply (e.g., trivial refactor or formatting fix), report `"No c
 
 ## Execution Steps
 
-1. Inspect the session summary, `git diff`, and (if present) `.ai/lessons.md` for `{{PROJECT_NAME}}`.
+1. Inspect the session summary, `git diff`, and (if present) `.ai/lessons.md` for `{{PROJECT_NAME}}`. Note that `.ai/` is **optional** — never fail or create `.ai/` without explicit human approval.
 2. Check existing rules in `{{CTX_INSTRUCTIONS_FILE}}` and `{{CTX_ADR_DIR}}` to prevent duplication.
 3. Draft minimal, actionable diffs respecting `{{POL_PR_CHECKLIST}}`.
 
 ## Telemetry-Driven Learning Loop (Human-Gated)
 
-When invoked after repeated failures, high round counts, or periodic curation:
+When invoked after repeated failures, high round counts, or periodic curation (even when the target repository has **no `.ai/` folder**):
 
-1. Inspect local aggregated signals (read-only):
-   - `node ~/.agents/scripts/run-log.mjs summary --json` (or repo `scripts/run-log.mjs`)
-   - `node ~/.agents/scripts/hook-guard.mjs --stats --json`
-   - `node ~/.agents/scripts/feedback-reporter.mjs preview --json`
+1. Inspect local aggregated signals (read-only; automatically reads out-of-repo global logs `_runs.jsonl` and `_hook-events.jsonl` under `FEDERATED_ARTIFACTS_DIR` / `<SystemDrive>\temp\federated-ai-skills` or `/tmp/federated-ai-skills`, falling back to `.ai/runs.jsonl` when present):
+   - Single-command consolidated view: `node ~/.agents/scripts/doctor.mjs --insights --repo <repo-name> --json` (hooks, runs, recurring signals, and cross-IDE sync parity in one call)
+   - Or individually: `run-log.mjs summary --repo <repo-name> --json`, `hook-guard.mjs --stats --repo <repo-name> --json`, and `feedback-reporter.mjs preview --json`
 2. Propose only the smallest durable fix matching the observed signal:
-   - **Local pitfall/workaround** (not ADR-worthy) → propose a concise row in `.ai/lessons.md` (using `templates/lessons-template.md`, keeping it under 80 lines; prune obsolete entries).
+   - **Local pitfall/workaround** (not ADR-worthy) → propose a concise row in `.ai/lessons.md` (using `templates/lessons-template.md`, keeping it under 80 lines; prune obsolete entries; if `.ai/` does not exist yet, remind the developer to ensure `.ai/` is ignored in `.gitignore` or `.git/info/exclude`).
    - **Cross-session rule or repeated `hook-guard` block** → propose a surgical edit to `{{CTX_INSTRUCTIONS_FILE}}` or the relevant skill.
    - **Repeated multi-step workflow** → propose a **draft skill** outside the stable catalog (next section).
 3. **Never** write changes or send feedback silently; present the proposed diff/payload and require explicit human approval.

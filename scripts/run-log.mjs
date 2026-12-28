@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
  * Local, opt-in feedback loop for orchestrator/skill runs (Node.js stdlib only).
- * Stores privacy-safe JSONL entries locally in .ai/runs.jsonl (gitignored).
+ * Uses <cwd>/.ai/runs.jsonl when present; otherwise defaults to out-of-repo
+ * <artifactsBaseDir>/_runs.jsonl (alongside _hook-events.jsonl) so target Git
+ * working trees stay clean without requiring .ai/ or .gitignore edits.
  *
  * Usage:
- *   node scripts/run-log.mjs record --pipeline pr-reviewer --risk HIGH --verdict REQUEST_CHANGES --rounds 2 --human-catch true
- *   node scripts/run-log.mjs summary [--json] [--file .ai/runs.jsonl]
+ *   node scripts/run-log.mjs record --pipeline pr-reviewer --risk HIGH --verdict REQUEST_CHANGES --rounds 2 --human-catch true [--repo <name>] [--file <path>]
+ *   node scripts/run-log.mjs summary [--json] [--repo <name>] [--file <path>]
  */
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VALID_RISKS = new Set(["LOW", "MEDIUM", "HIGH"]);
 const VALID_VERDICTS = new Set(["APPROVE", "COMMENT", "REQUEST_CHANGES", "PASS", "FAIL", "ABORTED"]);
 export const DEFAULT_LOG_REL = ".ai/runs.jsonl";
@@ -22,9 +23,32 @@ function getFlag(args, flag) {
   return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
 }
 
-function resolveLogPath(fileArg, root = ROOT) {
-  const target = fileArg || DEFAULT_LOG_REL;
-  return isAbsolute(target) ? target : resolve(root, target);
+export function getDefaultArtifactsBaseDir() {
+  return (
+    process.env.FEDERATED_ARTIFACTS_DIR?.trim() ||
+    (process.platform === "win32"
+      ? join(`${process.env.SystemDrive || "C:"}\\`, "temp", "federated-ai-skills")
+      : "/tmp/federated-ai-skills")
+  );
+}
+
+export function getDefaultGlobalRunsPath(baseDir = getDefaultArtifactsBaseDir()) {
+  return join(baseDir, "_runs.jsonl");
+}
+
+export function resolveDefaultRunLogPath({
+  fileArg = null,
+  cwd = process.cwd(),
+  baseDir = getDefaultArtifactsBaseDir(),
+} = {}) {
+  if (fileArg) {
+    return isAbsolute(fileArg) ? fileArg : resolve(cwd, fileArg);
+  }
+  const repoLocalPath = resolve(cwd, DEFAULT_LOG_REL);
+  if (existsSync(repoLocalPath)) {
+    return repoLocalPath;
+  }
+  return getDefaultGlobalRunsPath(baseDir);
 }
 
 export function appendRunEntry(entry, logPath) {
@@ -45,6 +69,7 @@ export function appendRunEntry(entry, logPath) {
     throw new Error(`Invalid rounds '${entry.rounds}' (expected positive integer).`);
   }
   const humanCatch = entry.humanCatch === true || String(entry.humanCatch).toLowerCase() === "true";
+  const repo = typeof entry.repo === "string" ? entry.repo.trim().slice(0, 64) : "";
 
   const record = {
     ts: entry.ts ?? new Date().toISOString(),
@@ -53,6 +78,7 @@ export function appendRunEntry(entry, logPath) {
     verdict,
     rounds,
     humanCatch,
+    ...(repo ? { repo } : {}),
     note: (entry.note ?? "").slice(0, 160),
   };
 
@@ -61,13 +87,15 @@ export function appendRunEntry(entry, logPath) {
   return record;
 }
 
-export function summarizeRunLog(logPath) {
-  if (!existsSync(logPath)) {
-    return { totalRuns: 0, byPipeline: {} };
+export function summarizeRunLog(logPath, { repo = null } = {}) {
+  if (!logPath || !existsSync(logPath)) {
+    return { totalRuns: 0, byPipeline: {}, byRepo: {} };
   }
 
+  const repoFilter = repo ? String(repo).trim().toLowerCase() : null;
   const lines = readFileSync(logPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
   const byPipeline = {};
+  const byRepo = {};
   let totalRuns = 0;
 
   for (const line of lines) {
@@ -78,6 +106,9 @@ export function summarizeRunLog(logPath) {
       continue;
     }
     if (!row?.pipeline) continue;
+    if (repoFilter && String(row.repo ?? "").trim().toLowerCase() !== repoFilter) {
+      continue;
+    }
     totalRuns++;
     const key = row.pipeline;
     if (!byPipeline[key]) {
@@ -95,6 +126,7 @@ export function summarizeRunLog(logPath) {
     if (row.verdict === "REQUEST_CHANGES") stat.requestChanges++;
     if (row.verdict === "ABORTED") stat.aborted++;
     if (row.humanCatch) stat.humanCatches++;
+    if (row.repo) byRepo[row.repo] = (byRepo[row.repo] ?? 0) + 1;
   }
 
   for (const stat of Object.values(byPipeline)) {
@@ -102,15 +134,17 @@ export function summarizeRunLog(logPath) {
     delete stat.totalRounds;
   }
 
-  return { totalRuns, byPipeline };
+  return { totalRuns, byPipeline, byRepo };
 }
 
 function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "summary";
-  const logPath = resolveLogPath(getFlag(args, "--file"));
+  const cwd = process.cwd();
+  const logPath = resolveDefaultRunLogPath({ fileArg: getFlag(args, "--file"), cwd });
 
   if (cmd === "record") {
+    const repoName = getFlag(args, "--repo") ?? (basename(cwd) || "");
     const rec = appendRunEntry(
       {
         pipeline: getFlag(args, "--pipeline"),
@@ -118,6 +152,7 @@ function main() {
         verdict: getFlag(args, "--verdict") ?? "PASS",
         rounds: getFlag(args, "--rounds") ?? "1",
         humanCatch: getFlag(args, "--human-catch") ?? "false",
+        repo: repoName,
         note: getFlag(args, "--note") ?? "",
       },
       logPath,
@@ -127,12 +162,15 @@ function main() {
   }
 
   if (cmd === "summary") {
-    const summary = summarizeRunLog(logPath);
+    const repoFilter = getFlag(args, "--repo");
+    const summary = summarizeRunLog(logPath, { repo: repoFilter });
     if (args.includes("--json")) {
-      console.log(JSON.stringify(summary, null, 2));
+      console.log(JSON.stringify({ logPath, ...summary }, null, 2));
       return 0;
     }
-    console.log(`=== Local Run Feedback Summary (${summary.totalRuns} run(s)) ===`);
+    const scopeLabel = repoFilter ? ` [repo=${repoFilter}]` : "";
+    console.log(`=== Local Run Feedback Summary (${summary.totalRuns} run(s))${scopeLabel} ===`);
+    console.log(`Source: ${logPath}`);
     const entries = Object.entries(summary.byPipeline).sort((a, b) => b[1].runs - a[1].runs);
     if (entries.length === 0) {
       console.log("No local runs recorded yet.");
@@ -150,6 +188,12 @@ function main() {
   return 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+if (isMain) {
   process.exit(main());
 }

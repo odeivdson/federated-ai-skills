@@ -1,6 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { scanBuffer } from "./check-repo-hygiene.mjs";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { isCoverageExemptPath, scanBuffer, scanRepository } from "./check-repo-hygiene.mjs";
 
 describe("check-repo-hygiene", () => {
   it("flags UTF-8 BOM, secrets, suppressions, theater tests, and non-UTC DateTime.Now", () => {
@@ -51,5 +55,54 @@ describe("check-repo-hygiene", () => {
     assert.deepEqual(scanBuffer(Buffer.from("// console.log('comment');\n"), "src/app.ts"), []);
     assert.deepEqual(scanBuffer(Buffer.from("console.log('ok');\n"), "scripts/cli.mjs"), []);
     assert.deepEqual(scanBuffer(Buffer.from("console.log('ok');\n"), "src/app.test.ts"), []);
+  });
+
+  it("exempts [ExcludeFromCodeCoverage] on .NET boilerplate/tests by default while flagging business logic and reporting exact U+FFFD lines", () => {
+    const attrBuf = Buffer.from("[ExcludeFromCodeCoverage]\npublic class Sample {}\n");
+    assert.equal(isCoverageExemptPath("Api/Program.cs"), true);
+    assert.equal(isCoverageExemptPath("Core/Domain/DTOs/OrderDto.cs"), true);
+    assert.equal(isCoverageExemptPath("Tests/OrderServiceTests.cs"), true);
+    assert.equal(isCoverageExemptPath("Core/Application/Services/OrderService.cs"), false);
+
+    assert.deepEqual(scanBuffer(attrBuf, "Api/Program.cs"), []);
+    assert.deepEqual(scanBuffer(attrBuf, "Core/Domain/DTOs/OrderDto.cs"), []);
+    assert.deepEqual(scanBuffer(attrBuf, "Tests/OrderServiceTests.cs"), []);
+    assert.equal(scanBuffer(attrBuf, "Core/Application/Services/OrderService.cs").length, 1);
+    assert.equal(scanBuffer(attrBuf, "Api/Program.cs", { strictCoverage: true }).length, 1);
+
+    const badUtf8 = Buffer.concat([Buffer.from("line1\nline2\n"), Buffer.from([0x80, 0xff]), Buffer.from("\n")]);
+    const encFindings = scanBuffer(badUtf8, "Tests/BrokenTest.cs");
+    assert.equal(encFindings.length, 1);
+    assert.equal(encFindings[0].line, 3);
+    assert.match(encFindings[0].message, /U\+FFFD.*1 line/);
+  });
+
+  it("scans only changed/untracked files in --diff mode", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hygiene-diff-"));
+    try {
+      const git = (args) => execFileSync("git", args, { cwd: tmp, stdio: "ignore" });
+      git(["init"]);
+      git(["config", "user.email", "test@example.com"]);
+      git(["config", "user.name", "Test"]);
+      fs.mkdirSync(path.join(tmp, "src"), { recursive: true });
+      fs.writeFileSync(path.join(tmp, "src", "Legacy.cs"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("class Legacy {}\n")]));
+      git(["add", "."]);
+      git(["commit", "-m", "initial"]);
+
+      // Modify only a new file; legacy BOM file should NOT be scanned in diff mode
+      fs.writeFileSync(path.join(tmp, "src", "NewService.cs"), "public class NewService { void X() { Console.WriteLine(1); } }\n", "utf8");
+      const diffReport = scanRepository(tmp, { diff: true });
+      assert.equal(diffReport.mode, "diff");
+      assert.equal(diffReport.filesScanned, 1);
+      assert.equal(diffReport.findings.length, 1);
+      assert.equal(diffReport.findings[0].file, "src/NewService.cs");
+
+      const fullReport = scanRepository(tmp);
+      assert.equal(fullReport.mode, "full");
+      assert.equal(fullReport.filesScanned, 2);
+      assert.equal(fullReport.findings.length, 2);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

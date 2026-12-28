@@ -109,3 +109,23 @@ test("verifyReport resolves backticked citations with spaces and Unicode accents
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("verifyReport suggests exact repo-relative path when a short basename citation is not found at root", () => {
+  const dir = mkdtempSync(join(tmpdir(), "verify-ev-hint-"));
+  try {
+    mkdirSync(join(dir, "Core", "Domain", "Utils"), { recursive: true });
+    mkdirSync(join(dir, "ModA"), { recursive: true });
+    mkdirSync(join(dir, "ModB"), { recursive: true });
+    writeFileSync(join(dir, "Core", "Domain", "Utils", "ConversorPdf.cs"), "line1\nline2\n", "utf8");
+    writeFileSync(join(dir, "ModA", "Helper.cs"), "line1\n", "utf8");
+    writeFileSync(join(dir, "ModB", "Helper.cs"), "line1\n", "utf8");
+
+    const report = `# Audit\n\nContext Isolation: BLIND_SUBAGENT\n\nSee \`ConversorPdf.cs:2\` and \`Helper.cs:1\`.\n`;
+    const result = verifyReport(report, dir);
+    assert.equal(result.errors.length, 2);
+    assert.match(result.errors[0], /did you mean `Core\/Domain\/Utils\/ConversorPdf\.cs:2`/);
+    assert.match(result.errors[1], /candidates:.*`ModA\/Helper\.cs`.*`ModB\/Helper\.cs`/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
