@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { discoverInstalledTools, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
-import { buildYamlFrontmatter } from "./install-renderers.mjs";
+import { buildCopilotHooksConfig, buildYamlFrontmatter } from "./install-renderers.mjs";
 
 describe("install-global", () => {
   it("discovers installed AI tools in home directory and includes universal", () => {
@@ -154,8 +154,21 @@ describe("install-global", () => {
 
       const hookCfg = JSON.parse(readFileSync(vsHookPath, "utf8"));
       assert.equal(hookCfg.version, 1);
+      assert.equal(hookCfg.hooks.preToolUse[0].timeoutSec, 30);
       assert.match(hookCfg.hooks.preToolUse[0].powershell, /--dialect copilot --event PreToolUse/);
       assert.match(hookCfg.hooks.preToolUse[0].bash, /--dialect copilot --event PreToolUse/);
+
+      const fakeScript = join(fakeHome, ".copilot", "scripts", "hook-guard.mjs");
+      const fakeNode = join(fakeHome, "nvm", "node.exe");
+      const normalizedFakeNode = fakeNode.replaceAll("\\", "/");
+      const winCfg = buildCopilotHooksConfig(fakeScript, {
+        platform: "win32",
+        nodeExecPath: fakeNode,
+      });
+      assert.equal(winCfg.hooks.preToolUse[0].timeoutSec, 30);
+      assert.match(winCfg.hooks.preToolUse[0].powershell, /Get-Command node/);
+      assert.ok(winCfg.hooks.preToolUse[0].powershell.includes(`Test-Path "${normalizedFakeNode}"`));
+      assert.match(winCfg.hooks.preToolUse[0].powershell, /else \{ '\{\}' \}/);
 
       // Preserve user-created hook files while removing only federated-ai-skills.json on uninstall
       const customVsHook = join(vsCopilotDir, "hooks", "custom-user-hook.json");

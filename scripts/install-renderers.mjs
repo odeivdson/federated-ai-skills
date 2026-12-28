@@ -236,24 +236,32 @@ export function buildCursorHooksConfig(hookScriptPath) {
   };
 }
 
-export function buildCopilotHooksConfig(hookScriptPath) {
+export function buildCopilotHooksConfig(
+  hookScriptPath,
+  { platform = process.platform, nodeExecPath = process.execPath } = {},
+) {
   const normalizedScript = String(hookScriptPath).replaceAll("\\", "/");
+  const normalizedNode = String(nodeExecPath || "").replaceAll("\\", "/");
   const entry = (eventName, timeoutSec) => {
-    const cmd = `node "${normalizedScript}" --dialect copilot --event ${eventName}`;
+    const bashCmd = `node "${normalizedScript}" --dialect copilot --event ${eventName}`;
+    const psCmd =
+      platform === "win32" && normalizedNode
+        ? `if (Get-Command node -ErrorAction SilentlyContinue) { node "${normalizedScript}" --dialect copilot --event ${eventName} } elseif (Test-Path "${normalizedNode}") { & "${normalizedNode}" "${normalizedScript}" --dialect copilot --event ${eventName} } else { '{}' }`
+        : bashCmd;
     return {
       type: "command",
-      bash: cmd,
-      powershell: cmd,
+      bash: bashCmd,
+      powershell: psCmd,
       timeoutSec,
     };
   };
   return {
     version: 1,
     hooks: {
-      sessionStart: [entry("SessionStart", 10)],
-      preToolUse: [entry("PreToolUse", 10)],
-      postToolUse: [entry("PostToolUse", 15)],
-      agentStop: [entry("Stop", 15)],
+      sessionStart: [entry("SessionStart", 30)],
+      preToolUse: [entry("PreToolUse", 30)],
+      postToolUse: [entry("PostToolUse", 30)],
+      agentStop: [entry("Stop", 30)],
     },
   };
 }

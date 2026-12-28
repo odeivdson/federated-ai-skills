@@ -12,7 +12,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, parseContextYaml } from "./check-context.mjs";
 import { ROOT } from "./validate-repo.mjs";
@@ -449,33 +449,58 @@ function scanCopilotLogs(dirs) {
       continue;
     }
     const logsDir = join(baseDir, "logs");
-    if (!existsSync(logsDir)) {
-      let entries = [];
+    const hasTopLogs = existsSync(logsDir);
+    const searchDirs = hasTopLogs ? [logsDir] : [];
+    let fallbackEntries = [];
+    if (!hasTopLogs) {
       try {
-        entries = readdirSync(baseDir).slice(0, 12);
+        const subdirs = readdirSync(baseDir, { withFileTypes: true });
+        fallbackEntries = subdirs.map((d) => d.name).slice(0, 8);
+        const nested = subdirs
+          .filter((d) => d.isDirectory())
+          .map((d) => {
+            const full = join(baseDir, d.name);
+            try {
+              return { full, mtimeMs: statSync(full).mtimeMs };
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.mtimeMs - a.mtimeMs)
+          .slice(0, 3);
+        for (const sub of nested) {
+          searchDirs.push(sub.full);
+          const subLogs = join(sub.full, "logs");
+          if (existsSync(subLogs)) searchDirs.push(subLogs);
+        }
       } catch {
-        entries = [];
+        // Ignore unreadable directories.
       }
-      findings.push({ dir: baseDir, exists: true, logsDirExists: false, entries, matches: [] });
-      continue;
     }
-    let files = [];
-    try {
-      files = readdirSync(logsDir)
-        .map((name) => {
-          const full = join(logsDir, name);
+    const candidates = [];
+    for (const dir of searchDirs) {
+      try {
+        for (const name of readdirSync(dir)) {
+          if (!hasTopLogs && !/\.(?:log|txt|jsonl)$/i.test(name)) continue;
+          const full = join(dir, name);
           try {
             const st = statSync(full);
-            return st.isFile() ? { name, full, mtimeMs: st.mtimeMs } : null;
+            if (st.isFile()) {
+              candidates.push({ name: hasTopLogs ? name : relative(baseDir, full), full, mtimeMs: st.mtimeMs });
+            }
           } catch {
-            return null;
+            // Skip unreadable entry.
           }
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.mtimeMs - a.mtimeMs)
-        .slice(0, 2);
-    } catch {
-      files = [];
+        }
+      } catch {
+        // Skip unreadable directory.
+      }
+    }
+    const files = candidates.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 2);
+    if (!hasTopLogs && files.length === 0) {
+      findings.push({ dir: baseDir, exists: true, logsDirExists: false, entries: fallbackEntries, matches: [] });
+      continue;
     }
     const matches = [];
     for (const f of files) {
@@ -489,7 +514,13 @@ function scanCopilotLogs(dirs) {
         // Ignore unreadable/locked log files.
       }
     }
-    findings.push({ dir: logsDir, exists: true, logsDirExists: true, entries: files.map((f) => f.name), matches });
+    findings.push({
+      dir: hasTopLogs ? logsDir : baseDir,
+      exists: true,
+      logsDirExists: true,
+      entries: files.map((f) => f.name),
+      matches,
+    });
   }
   return findings;
 }

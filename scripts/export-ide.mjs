@@ -270,7 +270,7 @@ export function exportHooks(target, outDir, root = ROOT) {
       written.push(dest);
     }
     const dest = resolve(hooksDir, "federated-ai-skills.json");
-    const cfg = buildCopilotHooksConfig(".github/hooks/scripts/hook-guard.mjs");
+    const cfg = buildCopilotHooksConfig(".github/hooks/scripts/hook-guard.mjs", { nodeExecPath: null });
     writeFileSync(dest, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
     written.push(dest);
     return written;

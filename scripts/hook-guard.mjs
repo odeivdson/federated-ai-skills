@@ -21,6 +21,13 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+
 async function loadOptionalHelper(specifier) {
   try {
     return await import(specifier);
@@ -29,20 +36,32 @@ async function loadOptionalHelper(specifier) {
   }
 }
 
-const artifactHelper = await loadOptionalHelper("./artifact-path.mjs");
-const bpmnHelper = await loadOptionalHelper("./check-bpmn.mjs");
-const hygieneHelper = await loadOptionalHelper("./check-repo-hygiene.mjs");
-const runLogHelper = await loadOptionalHelper("./run-log.mjs");
-const verifyHelper = await loadOptionalHelper("./verify-evidence.mjs");
+let detectRepoName = (cwd = process.cwd()) => basename(resolve(cwd)) || "repo";
+let resolveArtifactPath = (fileName, { repo = "repo", baseDir = tmpdir() } = {}) => join(baseDir, repo, fileName);
+let analyzeBpmnXml = () => ({ warnings: [], errors: [] });
+let scanBuffer = () => [];
+let summarizeRunLog = () => ({ totalRuns: 0, byPipeline: {} });
+let verifyReport = () => ({ errors: [], warnings: [] });
 
-const detectRepoName = artifactHelper?.detectRepoName ?? ((cwd = process.cwd()) => basename(resolve(cwd)) || "repo");
-const resolveArtifactPath =
-  artifactHelper?.resolveArtifactPath ??
-  ((fileName, { repo = "repo", baseDir = tmpdir() } = {}) => join(baseDir, repo, fileName));
-const analyzeBpmnXml = bpmnHelper?.analyzeBpmnXml ?? (() => ({ warnings: [], errors: [] }));
-const scanBuffer = hygieneHelper?.scanBuffer ?? (() => []);
-const summarizeRunLog = runLogHelper?.summarizeRunLog ?? (() => ({ totalRuns: 0, byPipeline: {} }));
-const verifyReport = verifyHelper?.verifyReport ?? (() => ({ errors: [], warnings: [] }));
+async function ensureHelpersLoaded({ artifact = true, bpmn = true, hygiene = true, runLog = true, verify = true } = {}) {
+  const [artifactHelper, bpmnHelper, hygieneHelper, runLogHelper, verifyHelper] = await Promise.all([
+    artifact ? loadOptionalHelper("./artifact-path.mjs") : null,
+    bpmn ? loadOptionalHelper("./check-bpmn.mjs") : null,
+    hygiene ? loadOptionalHelper("./check-repo-hygiene.mjs") : null,
+    runLog ? loadOptionalHelper("./run-log.mjs") : null,
+    verify ? loadOptionalHelper("./verify-evidence.mjs") : null,
+  ]);
+  if (artifactHelper?.detectRepoName) detectRepoName = artifactHelper.detectRepoName;
+  if (artifactHelper?.resolveArtifactPath) resolveArtifactPath = artifactHelper.resolveArtifactPath;
+  if (bpmnHelper?.analyzeBpmnXml) analyzeBpmnXml = bpmnHelper.analyzeBpmnXml;
+  if (hygieneHelper?.scanBuffer) scanBuffer = hygieneHelper.scanBuffer;
+  if (runLogHelper?.summarizeRunLog) summarizeRunLog = runLogHelper.summarizeRunLog;
+  if (verifyHelper?.verifyReport) verifyReport = verifyHelper.verifyReport;
+}
+
+if (!isMain) {
+  await ensureHelpersLoaded();
+}
 
 const REPORT_FILENAME_RE =
   /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|implementation-plan|postmortem|release-briefing|shift-handoff|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;
@@ -1139,6 +1158,34 @@ async function main() {
       return;
     }
     const payload = JSON.parse(raw);
+    const rawEvent = String(options.event ?? payload?.hookEventName ?? payload?.hook_event_name ?? "");
+    const event = normalizeEventName(rawEvent, payload);
+    const input = normalizeInput(payload, options.dialect);
+    if (event === "PreToolUse") {
+      if (isCommandTool(input.toolName) || isReadTool(input.toolName) || !getTargetFile(input.args)) {
+        // Fast path: zero sibling module imports needed for shell, read, or non-file calls.
+      } else {
+        await ensureHelpersLoaded({ artifact: true, bpmn: false, hygiene: true, runLog: false, verify: false });
+      }
+    } else if (event === "PostToolUse") {
+      if (isCommandTool(input.toolName) || isReadTool(input.toolName)) {
+        // Fast path: shell/read PostToolUse only updates hook state (test-after-edit / compact counter).
+      } else {
+        const target = getTargetFile(input.args) || "";
+        const lowerTarget = target.toLowerCase();
+        await ensureHelpersLoaded({
+          artifact: lowerTarget.endsWith(".md"),
+          bpmn: lowerTarget.endsWith(".bpmn") || lowerTarget.endsWith(".dmn"),
+          hygiene: Boolean(target),
+          runLog: false,
+          verify: lowerTarget.endsWith(".md"),
+        });
+      }
+    } else if (event === "Stop") {
+      await ensureHelpersLoaded({ artifact: true, bpmn: false, hygiene: false, runLog: false, verify: true });
+    } else if (event === "SessionStart") {
+      await ensureHelpersLoaded({ artifact: false, bpmn: false, hygiene: false, runLog: true, verify: false });
+    }
     const result = handleHookPayload(payload, {
       only: options.only,
       dialect: options.dialect,
@@ -1150,7 +1197,6 @@ async function main() {
   }
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main();
 }
