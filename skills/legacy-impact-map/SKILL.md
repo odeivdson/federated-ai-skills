@@ -1,6 +1,6 @@
 ---
 name: legacy-impact-map
-version: 1.1.3
+version: 1.1.4
 status: stable
 layer: public-core
 compatible_with:
@@ -51,4 +51,5 @@ Map dependencies, couplings, side effects, and regression risks before modifying
    - Classify impacted components by blast radius (`HIGH` / `MEDIUM` / `LOW`).
    - Highlight missing test coverage and recommend safe incremental seams (e.g., Strangler Fig, feature flags, or additive contract changes) before editing code.
    - For legacy stored procedures/packages (Sybase ASE, SQL Server/T-SQL, PostgreSQL/PL-pgSQL, Oracle/PL-SQL), DB-to-API migrations, or rich offline HTML *As-Is*/*To-Be* reports, run `node scripts/analyze-sql-proc.mjs <file.sql>` (or `~/.agents/scripts/analyze-sql-proc.mjs`) recursively on every discovered `calledProcs` **before** drafting prose, and load `references/stored-proc-and-html-report.md` (+ `templates/interactive-report-template.html` for HTML output).
+   - For **VB6** (`.vbp`, `.vbg`, `.frm`, `.bas`, `.cls`, `.ctl`, `.dsr`) or **VB.NET** (`.vbproj`, `.vb`) codebases coupled to stored procedures, also load `references/vb6-vbnet-legacy.md` (preserve `Windows-1252`/ANSI encoding in VB6; never blindly convert to UTF-8).
    - When writing a report file (`.md` or `.html`), resolve the output path via `node scripts/artifact-path.mjs legacy-impact-map.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).

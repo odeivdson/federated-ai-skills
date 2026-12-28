@@ -30,4 +30,24 @@ describe("repo-snapshot", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("detects VB6 and VB.NET manifests and hotspots case-insensitively", () => {
+    const dir = mkdtempSync(join(tmpdir(), "repo-snap-vb-"));
+    try {
+      mkdirSync(join(dir, "legacy"), { recursive: true });
+      writeFileSync(join(dir, "legacy", "App.VBP"), "Type=Exe\n", "utf8");
+      writeFileSync(join(dir, "legacy", "Service.vbproj"), "<Project />\n", "utf8");
+      writeFileSync(join(dir, "legacy", "Main.FRM"), new Array(510).fill("' comment").join("\n"), "utf8");
+      writeFileSync(join(dir, "legacy", "Worker.vb"), new Array(505).fill("' vbnet").join("\n"), "utf8");
+
+      const snap = buildRepoSnapshot(dir, { hotspotLines: 500, top: 5 });
+      assert.deepEqual(snap.manifests, ["legacy/App.VBP", "legacy/Service.vbproj"]);
+      assert.deepEqual(
+        snap.hotspots.map((h) => h.file),
+        ["legacy/Main.FRM", "legacy/Worker.vb"],
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

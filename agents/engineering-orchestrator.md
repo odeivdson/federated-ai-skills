@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.5.6
+version: 1.5.7
 status: stable
 layer: public-core
 compatible_with:
@@ -50,7 +50,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 | PR trade-off audit (`pr-tradeoff-audit`) | `critical-evidence-gate` + `pr-reviewer` + `design-pattern-guide` (if abstraction added) | Reject unmotivated over-engineering or unverified complexity |
 | Postmortem to guardrail (`postmortem-to-guardrail`) | `postmortem-blameless-writer` -> `overload-resilience-check` / `immutable-data-compliance` (as needed) -> `context-curator` | Convert confirmed root cause into a regression test or documented guardrail |
 | Refactoring or modifying legacy code | `critical-evidence-gate` + `legacy-impact-map` -> `spec-to-plan` -> `contract-driven-implementation` -> `test-edge-cases` | Tag `As-Is` claims with `Epistemic Status` (`file:line`); pause for approval after `legacy-impact-map` on `HIGH` blast radius |
-| Stored procedure analysis (Sybase/T-SQL/PL-SQL/PL-pgSQL), DB-to-API migration, or *As-Is*/*To-Be* HTML report | `critical-evidence-gate` + `legacy-impact-map` (`analyze-sql-proc.mjs` + `references/stored-proc-and-html-report.md`) -> `spec-to-plan` (when proposing API/changes) | Run `analyze-sql-proc.mjs` recursively on `calledProcs` first; separate `PROVEN` (`file:line`), `OBSERVED_INFERENCE`, and `UNVERIFIED` before proposing `To-Be`; render offline HTML via `templates/interactive-report-template.html` and save via `artifact-path.mjs` |
+| Stored procedure analysis (Sybase/T-SQL/PL-SQL/PL-pgSQL), VB6/VB.NET legacy coupling, DB-to-API migration, or *As-Is*/*To-Be* HTML report | `critical-evidence-gate` + `legacy-impact-map` (`analyze-sql-proc.mjs` + `references/stored-proc-and-html-report.md` + `references/vb6-vbnet-legacy.md` for VB6/VB.NET) -> `spec-to-plan` (when proposing API/changes) | Run `analyze-sql-proc.mjs` recursively on `calledProcs` first; preserve VB6 `Windows-1252` encoding; separate `PROVEN` (`file:line`), `OBSERVED_INFERENCE`, and `UNVERIFIED` before proposing `To-Be`; render offline HTML via `templates/interactive-report-template.html` and save via `artifact-path.mjs` |
 | Camunda BPMN / DMN audit, migration, or XML editing (C7 vs. C8/Zeebe) | `critical-evidence-gate` + `camunda-bpmn-authority` (`check-bpmn.mjs` + `diff-bpmn-summary.mjs`) | Confirm engine version (C7 vs. C8/Zeebe); separate execution diffs from `BPMNDI` visual diffs; format report via `templates/camunda-bpmn-audit-report-template.md` and save via `artifact-path.mjs` |
 | Decomposing God Classes (1k–2k+ lines) / patchwork services | `legacy-impact-map` -> `god-class-decomposition` -> `test-edge-cases` -> `pr-reviewer` | Require characterization tests green before extraction and `{{CMD_TEST}}` after each step |
 | Harden tests / bug reproduction | `test-edge-cases` | Run `{{CMD_TEST}}` and report observed pass/fail |

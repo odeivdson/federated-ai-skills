@@ -151,7 +151,10 @@ function main(argv = process.argv.slice(2)) {
     console.error(`SQL file not found: ${abs}`);
     process.exit(1);
   }
-  const report = analyzeSqlProc(readFileSync(abs, "utf8"), target);
+  const rawBuf = readFileSync(abs);
+  const utf8Text = rawBuf.toString("utf8");
+  const sqlText = utf8Text.includes("\uFFFD") ? rawBuf.toString("latin1") : utf8Text;
+  const report = analyzeSqlProc(sqlText, target);
   if (jsonMode || true) {
     console.log(JSON.stringify(report, null, 2));
   }

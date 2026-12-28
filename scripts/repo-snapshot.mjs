@@ -13,7 +13,7 @@ import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__"]);
-const SOURCE_EXTS = new Set([".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
+const SOURCE_EXTS = new Set([".cs", ".vb", ".frm", ".bas", ".cls", ".ctl", ".dsr", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
 const MANIFEST_NAMES = new Set(["package.json", "pom.xml", "build.gradle", "go.mod", "pyproject.toml", "Cargo.toml", "Dockerfile", "Chart.yaml"]);
 
 function walk(dir, { hotspotLines, files, manifests, hotspots }) {
@@ -26,10 +26,18 @@ function walk(dir, { hotspotLines, files, manifests, hotspots }) {
     }
     if (!entry.isFile()) continue;
     files.push(full);
-    if (MANIFEST_NAMES.has(entry.name) || entry.name.endsWith(".csproj") || entry.name.endsWith(".sln")) {
+    const lowerName = entry.name.toLowerCase();
+    if (
+      MANIFEST_NAMES.has(entry.name) ||
+      lowerName.endsWith(".csproj") ||
+      lowerName.endsWith(".vbproj") ||
+      lowerName.endsWith(".sln") ||
+      lowerName.endsWith(".vbp") ||
+      lowerName.endsWith(".vbg")
+    ) {
       manifests.push(full);
     }
-    if (SOURCE_EXTS.has(extname(entry.name))) {
+    if (SOURCE_EXTS.has(extname(entry.name).toLowerCase())) {
       const lineCount = readFileSync(full, "utf8").split(/\r?\n/).length;
       if (lineCount >= hotspotLines) {
         hotspots.push({ file: full, lines: lineCount });
