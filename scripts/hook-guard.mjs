@@ -21,11 +21,28 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectRepoName, resolveArtifactPath } from "./artifact-path.mjs";
-import { analyzeBpmnXml } from "./check-bpmn.mjs";
-import { scanBuffer } from "./check-repo-hygiene.mjs";
-import { summarizeRunLog } from "./run-log.mjs";
-import { verifyReport } from "./verify-evidence.mjs";
+async function loadOptionalHelper(specifier) {
+  try {
+    return await import(specifier);
+  } catch {
+    return null;
+  }
+}
+
+const artifactHelper = await loadOptionalHelper("./artifact-path.mjs");
+const bpmnHelper = await loadOptionalHelper("./check-bpmn.mjs");
+const hygieneHelper = await loadOptionalHelper("./check-repo-hygiene.mjs");
+const runLogHelper = await loadOptionalHelper("./run-log.mjs");
+const verifyHelper = await loadOptionalHelper("./verify-evidence.mjs");
+
+const detectRepoName = artifactHelper?.detectRepoName ?? ((cwd = process.cwd()) => basename(resolve(cwd)) || "repo");
+const resolveArtifactPath =
+  artifactHelper?.resolveArtifactPath ??
+  ((fileName, { repo = "repo", baseDir = tmpdir() } = {}) => join(baseDir, repo, fileName));
+const analyzeBpmnXml = bpmnHelper?.analyzeBpmnXml ?? (() => ({ warnings: [], errors: [] }));
+const scanBuffer = hygieneHelper?.scanBuffer ?? (() => []);
+const summarizeRunLog = runLogHelper?.summarizeRunLog ?? (() => ({ totalRuns: 0, byPipeline: {} }));
+const verifyReport = verifyHelper?.verifyReport ?? (() => ({ errors: [], warnings: [] }));
 
 const REPORT_FILENAME_RE =
   /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|implementation-plan|postmortem|release-briefing|shift-handoff|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;

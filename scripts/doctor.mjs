@@ -9,7 +9,7 @@
  * - Bundled MCP build artifacts & declarative environment policy (never prints secret values)
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -113,12 +113,69 @@ function extractHookGuardPaths(obj, out = new Set()) {
   return out;
 }
 
-export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = ROOT } = {}) {
+function dialectForHookTarget(targetId) {
+  if (targetId === "copilot" || targetId === "repo-copilot" || targetId === "visual-studio-copilot") return "copilot";
+  if (targetId === "gemini-cli" || targetId === "repo-gemini-cli") return "gemini-cli";
+  if (targetId === "codex") return "codex";
+  if (targetId === "cursor") return "cursor";
+  if (targetId === "claude") return "claude";
+  return "antigravity";
+}
+
+function hasPowershellHookEntries(obj) {
+  if (!obj || typeof obj !== "object") return false;
+  if (Array.isArray(obj)) return obj.some(hasPowershellHookEntries);
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === "powershell" && typeof v === "string" && v.trim()) return true;
+    if (hasPowershellHookEntries(v)) return true;
+  }
+  return false;
+}
+
+function detectPwsh() {
+  try {
+    const res = spawnSync("pwsh", ["--version"], { stdio: "ignore", timeout: 3000 });
+    return !res.error && res.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function runHookSmokeTest(scriptPath, dialect) {
+  try {
+    const res = spawnSync(process.execPath, [scriptPath, "--dialect", dialect, "--event", "PreToolUse"], {
+      input: JSON.stringify({ toolName: "view", toolArgs: {} }),
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    if (res.error) return res.error.message;
+    if (res.status !== 0) {
+      const detail = String(res.stderr || res.stdout || "").trim().split(/\r?\n/)[0];
+      return `exit ${res.status}${detail ? `: ${detail}` : ""}`;
+    }
+    const out = String(res.stdout || "").trim();
+    if (out) {
+      JSON.parse(out);
+    }
+    return null;
+  } catch (err) {
+    return err.message;
+  }
+}
+
+export function checkIdeHooksHealth({
+  homeDir = homedir(),
+  localAppData,
+  root = ROOT,
+  platform = process.platform,
+  hasPwsh = undefined,
+  smokeTest = true,
+} = {}) {
   const vsDirCandidates = [];
   if (typeof localAppData === "string" && localAppData.trim()) {
     vsDirCandidates.push(join(localAppData.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
   } else {
-    if (process.platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
+    if (platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
       vsDirCandidates.push(join(process.env.LOCALAPPDATA.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
     }
     vsDirCandidates.push(join(homeDir, "AppData", "Local", "Microsoft", "VisualStudio", "CopilotCli"));
@@ -146,6 +203,8 @@ export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = 
 
   const errors = [];
   const checked = [];
+  const smokeCache = new Map();
+  let pwshAvailable = hasPwsh;
 
   for (const t of targets) {
     if (!existsSync(t.file)) continue;
@@ -168,6 +227,16 @@ export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = 
       errors.push(`${t.id}: expected version=${t.requireVersion} in ${t.file}.`);
     }
 
+    const dialect = dialectForHookTarget(t.id);
+    if (platform === "win32" && dialect === "copilot" && hasPowershellHookEntries(parsed)) {
+      if (pwshAvailable === undefined) pwshAvailable = detectPwsh();
+      if (!pwshAvailable) {
+        errors.push(
+          `${t.id}: PowerShell 7+ (pwsh) not found in PATH — required on Windows for Copilot powershell hooks (${t.file}).`,
+        );
+      }
+    }
+
     const guardPaths = extractHookGuardPaths(parsed);
     for (const ref of guardPaths) {
       const normalizedRef = ref.replaceAll("\\", "/");
@@ -176,6 +245,17 @@ export function checkIdeHooksHealth({ homeDir = homedir(), localAppData, root = 
         : resolve(t.baseDir ?? dirname(t.file), ref);
       if (!existsSync(resolvedRef)) {
         errors.push(`${t.id}: missing hook script referenced by ${t.file}: ${ref}`);
+        continue;
+      }
+      if (smokeTest) {
+        const cacheKey = `${resolvedRef}::${dialect}`;
+        if (!smokeCache.has(cacheKey)) {
+          smokeCache.set(cacheKey, runHookSmokeTest(resolvedRef, dialect));
+        }
+        const smokeError = smokeCache.get(cacheKey);
+        if (smokeError) {
+          errors.push(`${t.id}: hook script failed smoke test (${resolvedRef}): ${smokeError}`);
+        }
       }
     }
   }

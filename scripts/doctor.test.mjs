@@ -121,6 +121,67 @@ describe("checkIdeHooksHealth", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("fails smoke test when hook script crashes or emits invalid JSON and flags missing pwsh on win32", () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    try {
+      const crashingScript = path.join(fakeHome, ".copilot", "scripts", "hook-guard.mjs");
+      writeFile(fakeHome, ".copilot/scripts/hook-guard.mjs", 'import "./missing.mjs";\n');
+      writeFile(
+        fakeHome,
+        ".copilot/hooks/federated-ai-skills.json",
+        JSON.stringify({
+          version: 1,
+          hooks: {
+            preToolUse: [
+              {
+                type: "command",
+                bash: `node "${crashingScript}" --dialect copilot --event PreToolUse`,
+                powershell: `node "${crashingScript}" --dialect copilot --event PreToolUse`,
+              },
+            ],
+          },
+        }),
+      );
+
+      const failResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: false,
+      });
+      assert.equal(failResult.ok, false);
+      assert.ok(failResult.errors.some((e) => e.includes("failed smoke test")));
+      assert.ok(failResult.errors.some((e) => e.includes("pwsh")));
+
+      // Bad JSON output also fails smoke test
+      writeFile(fakeHome, ".copilot/scripts/hook-guard.mjs", 'process.stdout.write("not-json\\n");\n');
+      const badJsonResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: true,
+      });
+      assert.equal(badJsonResult.ok, false);
+      assert.ok(badJsonResult.errors.some((e) => e.includes("failed smoke test")));
+
+      // Valid JSON output with pwsh available passes
+      writeFile(fakeHome, ".copilot/scripts/hook-guard.mjs", 'process.stdout.write("{}\\n");\n');
+      const okResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: true,
+      });
+      assert.equal(okResult.ok, true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("runDoctor", () => {

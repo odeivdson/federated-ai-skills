@@ -11,8 +11,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ROOT } from "./validate-repo.mjs";
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VALID_RISKS = new Set(["LOW", "MEDIUM", "HIGH"]);
 const VALID_VERDICTS = new Set(["APPROVE", "COMMENT", "REQUEST_CHANGES", "PASS", "FAIL", "ABORTED"]);
 export const DEFAULT_LOG_REL = ".ai/runs.jsonl";
