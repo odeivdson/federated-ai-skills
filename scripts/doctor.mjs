@@ -10,7 +10,7 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -398,9 +398,253 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
   return { ok: !hasFail, checks };
 }
 
+function whichBin(name, platform = process.platform) {
+  try {
+    const cmd = platform === "win32" ? "where.exe" : "which";
+    const res = spawnSync(cmd, [name], { encoding: "utf8", timeout: 3000 });
+    if (res.error || res.status !== 0) return null;
+    return String(res.stdout || "").trim().split(/\r?\n/)[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function getToolVersion(bin, args = ["--version"]) {
+  try {
+    const res = spawnSync(bin, args, { encoding: "utf8", timeout: 3000 });
+    if (res.error || res.status !== 0) return null;
+    return String(res.stdout || res.stderr || "").trim().split(/\r?\n/)[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function runShellSmokeTest(shellBin, shellArgs, inputJson) {
+  const start = Date.now();
+  try {
+    const res = spawnSync(shellBin, shellArgs, {
+      input: inputJson,
+      encoding: "utf8",
+      timeout: 7000,
+    });
+    const ms = Date.now() - start;
+    return {
+      status: res.error ? `ERR:${res.error.code || res.error.message}` : res.status,
+      ms,
+      stdout: String(res.stdout || "").trim().slice(0, 120),
+      stderr: String(res.stderr || "").trim().split(/\r?\n/).slice(0, 3).join(" | ").slice(0, 180),
+    };
+  } catch (err) {
+    return { status: "ERR", ms: Date.now() - start, stdout: "", stderr: String(err.message).slice(0, 180) };
+  }
+}
+
+const HOOK_LOG_PATTERN = /preToolUse|hook|federated|ParserError|ERR_|not recognized|fail-closed/i;
+
+function scanCopilotLogs(dirs) {
+  const findings = [];
+  for (const baseDir of dirs) {
+    if (!existsSync(baseDir)) {
+      findings.push({ dir: baseDir, exists: false, entries: [], matches: [] });
+      continue;
+    }
+    const logsDir = join(baseDir, "logs");
+    if (!existsSync(logsDir)) {
+      let entries = [];
+      try {
+        entries = readdirSync(baseDir).slice(0, 12);
+      } catch {
+        entries = [];
+      }
+      findings.push({ dir: baseDir, exists: true, logsDirExists: false, entries, matches: [] });
+      continue;
+    }
+    let files = [];
+    try {
+      files = readdirSync(logsDir)
+        .map((name) => {
+          const full = join(logsDir, name);
+          try {
+            const st = statSync(full);
+            return st.isFile() ? { name, full, mtimeMs: st.mtimeMs } : null;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.mtimeMs - a.mtimeMs)
+        .slice(0, 2);
+    } catch {
+      files = [];
+    }
+    const matches = [];
+    for (const f of files) {
+      try {
+        const lines = readFileSync(f.full, "utf8").split(/\r?\n/);
+        const matched = lines.filter((l) => HOOK_LOG_PATTERN.test(l)).slice(-6);
+        for (const line of matched) {
+          matches.push({ file: f.name, line: line.trim().slice(0, 140) });
+        }
+      } catch {
+        // Ignore unreadable/locked log files.
+      }
+    }
+    findings.push({ dir: logsDir, exists: true, logsDirExists: true, entries: files.map((f) => f.name), matches });
+  }
+  return findings;
+}
+
+export function diagnoseHooks({
+  homeDir = homedir(),
+  localAppData,
+  root = ROOT,
+  platform = process.platform,
+  scanLogs = true,
+} = {}) {
+  const vsDirCandidates = [];
+  if (typeof localAppData === "string" && localAppData.trim()) {
+    vsDirCandidates.push(join(localAppData.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+  } else {
+    if (platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
+      vsDirCandidates.push(join(process.env.LOCALAPPDATA.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+    }
+    vsDirCandidates.push(join(homeDir, "AppData", "Local", "Microsoft", "VisualStudio", "CopilotCli"));
+  }
+  const vsCopilotDir = vsDirCandidates.find((d) => existsSync(d)) ?? vsDirCandidates[0];
+
+  const runtime = {
+    platform,
+    nodeVersion: process.version,
+    nodeExecPath: process.execPath,
+    nodeInPath: whichBin("node", platform),
+    pwshPath: whichBin("pwsh", platform),
+    pwshVersion: getToolVersion("pwsh", ["--version"]),
+    bashPath: whichBin("bash", platform),
+  };
+
+  const targets = [
+    { id: "copilot", file: join(homeDir, ".copilot", "hooks", "federated-ai-skills.json") },
+    { id: "visual-studio-copilot", file: join(vsCopilotDir, "hooks", "federated-ai-skills.json") },
+    { id: "repo-copilot", file: join(root, ".github", "hooks", "federated-ai-skills.json") },
+  ];
+
+  const payload = JSON.stringify({ toolName: "view", toolArgs: {} });
+  const configs = [];
+
+  for (const t of targets) {
+    const disabledVariants = [`${t.file}.bak`, `${t.file}.disabled`].filter((p) => existsSync(p));
+    if (!existsSync(t.file)) {
+      configs.push({ id: t.id, file: t.file, state: disabledVariants.length > 0 ? "DISABLED" : "MISSING", disabledVariants });
+      continue;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(t.file, "utf8"));
+    } catch (err) {
+      configs.push({ id: t.id, file: t.file, state: "INVALID_JSON", error: err.message });
+      continue;
+    }
+
+    const pre = Array.isArray(parsed?.hooks?.preToolUse) ? parsed.hooks.preToolUse[0] : null;
+    const psCmd = typeof pre?.powershell === "string" ? pre.powershell : null;
+    const bashCmd = typeof pre?.bash === "string" ? pre.bash : null;
+    const scriptPaths = [...extractHookGuardPaths(parsed)];
+    const scriptPath = scriptPaths[0] ?? null;
+
+    const entry = {
+      id: t.id,
+      file: t.file,
+      state: "ACTIVE",
+      version: parsed?.version ?? null,
+      powershell: psCmd,
+      bash: bashCmd,
+      scriptPath,
+      scriptExists: scriptPath ? existsSync(scriptPath) : false,
+      missingHelpers: [],
+      directTest: null,
+      pwshTest: null,
+    };
+
+    if (scriptPath && entry.scriptExists) {
+      const helpers = [
+        "artifact-path.mjs",
+        "check-bpmn.mjs",
+        "check-repo-hygiene.mjs",
+        "run-log.mjs",
+        "verify-evidence.mjs",
+      ];
+      entry.missingHelpers = helpers.filter((h) => !existsSync(join(dirname(scriptPath), h)));
+      entry.directTest = runShellSmokeTest(
+        process.execPath,
+        [scriptPath, "--dialect", "copilot", "--event", "PreToolUse"],
+        payload,
+      );
+    }
+    if (psCmd && runtime.pwshPath) {
+      entry.pwshTest = runShellSmokeTest(runtime.pwshPath, ["-NoProfile", "-Command", psCmd], payload);
+    }
+
+    configs.push(entry);
+  }
+
+  const logs = scanLogs ? scanCopilotLogs([vsCopilotDir, join(homeDir, ".copilot")]) : [];
+  return { runtime, configs, logs };
+}
+
+export function formatDiagnoseHooks(report) {
+  const lines = ["=== Federated Hooks Diagnostic ==="];
+  const r = report.runtime;
+  lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}`);
+  lines.push(`PATH: node=${r.nodeInPath || "MISSING"} | pwsh=${r.pwshVersion ? `${r.pwshVersion} (${r.pwshPath})` : "MISSING"} | bash=${r.bashPath || "MISSING"}`);
+  lines.push("--- Hook Configs ---");
+  for (const c of report.configs) {
+    lines.push(`[${c.id}] ${c.state} -> ${c.file}`);
+    if (c.state === "ACTIVE") {
+      lines.push(`  ver=${c.version} | script=${c.scriptPath || "NONE"} (exists=${c.scriptExists})`);
+      if (c.missingHelpers.length > 0) lines.push(`  MISSING_HELPERS: ${c.missingHelpers.join(", ")}`);
+      if (c.powershell) lines.push(`  psCmd: ${c.powershell}`);
+      if (c.directTest) {
+        lines.push(`  directTest: exit=${c.directTest.status} (${c.directTest.ms}ms) out=${c.directTest.stdout || "<empty>"}${c.directTest.stderr ? ` err=${c.directTest.stderr}` : ""}`);
+      }
+      if (c.pwshTest) {
+        lines.push(`  pwshTest:   exit=${c.pwshTest.status} (${c.pwshTest.ms}ms) out=${c.pwshTest.stdout || "<empty>"}${c.pwshTest.stderr ? ` err=${c.pwshTest.stderr}` : ""}`);
+      }
+    } else if (c.error) {
+      lines.push(`  error: ${c.error}`);
+    }
+  }
+  if (report.logs.length > 0) {
+    lines.push("--- Logs ---");
+    for (const l of report.logs) {
+      if (!l.exists) {
+        lines.push(`LOG_DIR: MISSING ${l.dir}`);
+      } else if (!l.logsDirExists) {
+        lines.push(`LOG_DIR: no logs/ in ${l.dir} (items: ${l.entries.join(", ") || "empty"})`);
+      } else if (l.matches.length === 0) {
+        lines.push(`LOG_DIR: ${l.dir} (files: ${l.entries.join(", ") || "none"}, 0 hook matches)`);
+      } else {
+        lines.push(`LOG_DIR: ${l.dir}`);
+        for (const m of l.matches.slice(-6)) {
+          lines.push(`  [${m.file}] ${m.line}`);
+        }
+      }
+    }
+  }
+  return lines.join("\n");
+}
+
 function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
+  if (args.includes("--diagnose-hooks")) {
+    const report = diagnoseHooks({ root: ROOT });
+    if (asJson) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatDiagnoseHooks(report));
+    }
+    return 0;
+  }
   const ctxIdx = args.indexOf("--context");
   const contextPath = ctxIdx !== -1 && args[ctxIdx + 1] ? args[ctxIdx + 1] : null;
   const polIdx = args.indexOf("--policy");
@@ -414,6 +658,9 @@ function main() {
     for (const c of result.checks) {
       const tag = `[${c.status}]`.padEnd(12);
       console.log(`${tag} ${c.name}: ${c.detail}`);
+    }
+    if (!result.ok && result.checks.some((c) => c.name === "ide-hooks" && c.status === "FAIL")) {
+      console.log("\nTip: run `node ~/.agents/scripts/doctor.mjs --diagnose-hooks` for full hook debug output.");
     }
   }
   return result.ok ? 0 : 1;
