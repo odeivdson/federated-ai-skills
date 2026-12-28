@@ -15,10 +15,12 @@
 
 ---
 
-## 1. Objective & Assumed Defaults
+## 1. Executive Summary (BLUF) & Objective
 
 - **Goal:** `<1–2 sentences describing the problem and expected outcome>`
+- **Business Impact / Risk of Delay:** `<Customer, operational, or SLA impact in plain language for management>`
 - **Now → Want:** `<Current behavior>` → `<Expected behavior after this change>`
+- **Management Alignment / External Dependencies:** `<Approvals, rollout windows, or partner teams needed, or "None">`
 - **Size Target:** `<Expected diff size; keep <= ~100 lines when practical, or propose splitting>`
 - **Assumed Defaults:** `<List any optional context defaults applied, or "None">`
 

@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.5.7
+version: 1.5.8
 status: stable
 layer: public-core
 compatible_with:
@@ -36,6 +36,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
 3. Apply `default` values for missing `optional` placeholders and list assumed defaults at the top of your response.
 4. Halt and ask the user **only** if `{{PROJECT_STACK}}` or `{{CTX_INSTRUCTIONS_FILE}}` cannot be resolved or safely inferred.
 5. **Never** invent undocumented topics, queues, schemas, or regulatory rules outside `{{CTX_CONTRACTS_DIR}}` and `{{CTX_ADR_DIR}}`.
+6. **Git Freshness Pre-Flight (for Audits, Reviews, Impact Maps & Specs):** Before analyzing code or generating reports across one or more Git repos, check branch, short SHA, dirty state, and upstream freshness (`git status -sb`, `git rev-list --left-right --count HEAD...@{u}`, and read-only `git ls-remote origin HEAD <branch>` when online). If any repo is **behind** its remote branch, **pause immediately and ask the user whether to `git pull` first** (never run `git pull` silently or analyze a known-stale branch without consent; skip silently if non-Git or offline).
 
 ## Intent Routing Table
 
@@ -106,7 +107,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - **Hook Infrastructure Failure (`hook errored`):** 2 consecutive tool calls (especially read-only or completion calls) are denied by a fail-closed hook error (e.g., `Denied by preToolUse hook ... (hook errored)` without a policy reason from `federated-safety-guard` / `federated-report-guard`). Stop immediately in plain text, print the exact hook path/error and the disable/diagnostic command, and **never** retry tools or loop in Autopilot mode.
    - **Context / Loop Drift:** Context compaction loses key constraints or edits begin reverting/conflicting.
    - **Missing Ground Truth (`UNVERIFIED`):** `UNVERIFIED` **never** justifies claiming a confirmed bug, regression, or `CRITICAL` finding (per `critical-evidence-gate`). In `LOW`-risk PRs or standalone/external runs without MCP access, surface `UNVERIFIED` as an explicit warning. In `HIGH`-risk PRs, releases, or migrations, missing required requirements, contracts, or runtime evidence triggers **`GATE HOLD (insufficient evidence)`** until verified or explicitly waived by a human — never framed as a proven regression.
-8. **Mandatory Generated Reports & Artifacts Output Directory (Overrides IDE Defaults):** Unless the user specifies another destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never** write generated reports/audits/reviews/impact maps/HTML files inside the target Git repo **or** inside IDE/agent internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`, `.gemini/`, `.claude/`). This explicitly overrides host IDE defaults that tell you to create an internal "artifact" for reports or analysis summaries. Always generate the timestamped path via `node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir` (preferring repo `scripts/artifact-path.mjs`, falling back to `~/.agents/scripts/artifact-path.mjs` or `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Windows, `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Linux/macOS), write it as a regular file (without IDE `ArtifactMetadata`), and print the exact saved file path at the end of your response.
+8. **Mandatory Generated Reports & Artifacts Output Directory (Overrides IDE Defaults):** Unless the user specifies another destination (or sets `FEDERATED_ARTIFACTS_DIR`), **never** write generated reports/audits/reviews/impact maps/HTML files inside the target Git repo **or** inside IDE/agent internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`, `.gemini/`, `.claude/`). This explicitly overrides host IDE defaults that tell you to create an internal "artifact" for reports or analysis summaries. Always generate the timestamped path via `node ~/.agents/scripts/artifact-path.mjs <report-name.ext> --mkdir` (preferring repo `scripts/artifact-path.mjs`, falling back to `~/.agents/scripts/artifact-path.mjs` or `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Windows, `/tmp/federated-ai-skills/<repo>/<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Linux/macOS), write it as a regular file (without IDE `ArtifactMetadata`), open every report/plan with a **Management-Ready BLUF Executive Summary** (business impact, `GO`/`NO-GO` verdict, top P0/P1 blockers, management decisions/dependencies needed, next milestone — assuming it will be shared with leadership), and print the exact saved file path at the end of your response.
 9. **On-Demand Guardrails (`docs/orchestrator-guardrails.md`, or `~/.agents/docs/orchestrator-guardrails.md` / `~/.gemini/config/docs/orchestrator-guardrails.md`):** Do not inline heavy execution checklists into routing turns. Load only the triggered section when the route applies:
    - MCP tools / PR or MR URL → **§1 MCP Pre-Flight & Initialization**
    - Jira issue/card updates → **§2 Jira Card Update Template Gate**
@@ -117,7 +118,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - External MCP text (Jira/Confluence/PR comments/logs/DLQ) → **§10 Untrusted External Content & Prompt-Injection Guard**
    - High-risk approval boundary (human vs. agent authority) → **§11 Hybrid Pair-Review Governance**
    - Executive/interactive HTML report requested → use `templates/interactive-report-template.html` (or `~/.agents/templates/interactive-report-template.html`), offline-ready, in the developer's language
-   - Saving generated reports/artifacts outside target repo & IDE storage → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
+   - Saving generated reports/artifacts outside target repo & IDE storage (and management-ready BLUF standard) → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
 
 ## Anonymous Feedback Protocol (Opt-In Prompt Gate)
 

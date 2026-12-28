@@ -17,9 +17,14 @@
 
 ---
 
-## 1. Business Intent *(mandatory when model is happy-path / immature; up to 5 bullets)*
+## 1. Executive Summary (BLUF for Management) & Business Intent
 
-- `<Core business outcome and key steps>`
+- **Business / Operational Impact:** `<What business process is affected and what breaks in production if unaddressed>`
+- **Recommendation / Verdict:** `<Matches Verdict above — 1-line summary for leadership>`
+- **Top P0/P1 Risks:** `<Up to 3 highest-impact runtime or compliance blockers>`
+- **Management Decisions / Dependencies:** `<Engine upgrade approval, external team contract check, or "None">`
+- **Business Intent *(up to 5 bullets when model is happy-path / immature)*:**
+  - `<Core business outcome and key steps>`
 
 ## 2. Findings by Element / ID
 

@@ -117,8 +117,13 @@
         <div class="card"><div class="meta">Unverified Items</div><div class="kpi">{{UNVERIFIED_COUNT}}</div></div>
       </div>
       <div class="card" style="margin-bottom: 1rem;">
-        <h2>BLUF (Bottom Line Up Front)</h2>
+        <h2>BLUF (Bottom Line Up Front — Management View)</h2>
         <p>{{BLUF_SUMMARY}}</p>
+        <ul>
+          <li><strong>Business / Operational Impact:</strong> {{BUSINESS_IMPACT}}</li>
+          <li><strong>Recommendation:</strong> {{MANAGEMENT_RECOMMENDATION}}</li>
+          <li><strong>Decisions &amp; External Dependencies Needed:</strong> {{MANAGEMENT_DECISIONS}}</li>
+        </ul>
       </div>
       <div class="grid">
         <div class="card"><h3>S — Situation</h3><p>{{STAR_SITUATION}}</p></div>
@@ -194,9 +199,12 @@
     </section>
 
     <section id="rollout" class="panel">
-      <details open><summary>Phase 1 — Compatibility Seam &amp; Verification</summary><p>{{PHASE_1}}</p></details>
-      <details><summary>Phase 2 — Controlled Cutover &amp; Monitoring</summary><p>{{PHASE_2}}</p></details>
-      <details><summary>Rollback Plan</summary><p>{{ROLLBACK_PLAN}}</p></details>
+      <details open><summary>External API / Swagger Integrity</summary><p>{{API_INTEGRITY}}</p></details>
+      <details><summary>Complete Ring-Fence Caller Inventory</summary><p>{{RING_FENCE_INVENTORY}}</p></details>
+      <details><summary>Unmapped Blind Spots &amp; Next Investigations</summary><p>{{BLIND_SPOTS}}</p></details>
+      <details><summary>Safe Deployment Sequence</summary><p>{{DEPLOYMENT_SEQUENCE}}</p></details>
+      <details><summary>1-Step Rollback Plan</summary><p>{{ROLLBACK_PLAN}}</p></details>
+      <details><summary>Pre-Go-Live UNVERIFIED Sign-Off Checklist</summary><p>{{PRE_GOLIVE_UNVERIFIED}}</p></details>
     </section>
   </main>
 
@@ -249,6 +257,17 @@
         activeFilter = chip.dataset.filter;
         applyFilters();
       });
+    });
+
+    // Ensure all collapsible details blocks expand automatically when exporting Print / PDF for management.
+    let closedBeforePrint = [];
+    window.addEventListener("beforeprint", () => {
+      closedBeforePrint = [...document.querySelectorAll("details:not([open])")];
+      closedBeforePrint.forEach((d) => { d.open = true; });
+    });
+    window.addEventListener("afterprint", () => {
+      closedBeforePrint.forEach((d) => { d.open = false; });
+      closedBeforePrint = [];
     });
   </script>
 </body>

@@ -12,8 +12,8 @@
  *   node scripts/analyze-sql-proc.mjs <file.sql> [--json]
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SQL_EXEC_IGNORE = new Set(["sp_executesql", "exec", "execute", "immediate", "format", "into", "from"]);
@@ -51,7 +51,61 @@ function collectUnique(lines, re, groupIdx = 1, transform = (s) => s) {
   return [...map.entries()].map(([name, firstLine]) => ({ name, firstLine }));
 }
 
-export function analyzeSqlProc(sql, filePath = "<memory>") {
+function collectOccurrences(lines, re, groupIdx = 1, transform = (s) => s) {
+  const map = new Map();
+  for (let i = 0; i < lines.length; i += 1) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(lines[i])) !== null) {
+      const raw = m[groupIdx];
+      if (!raw) continue;
+      const val = transform(raw.trim());
+      if (!val) continue;
+      const key = val.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { name: val, firstLine: i + 1, count: 1, lines: [i + 1] });
+      } else {
+        const entry = map.get(key);
+        entry.count += 1;
+        if (entry.lines.length < 30) entry.lines.push(i + 1);
+      }
+    }
+  }
+  return [...map.values()];
+}
+
+export function findSiblingVariants(filePath) {
+  if (!filePath || filePath === "<memory>") return [];
+  const abs = resolve(filePath);
+  const dir = dirname(abs);
+  if (!existsSync(dir)) return [];
+  const ext = extname(abs);
+  const base = basename(abs);
+  const stem = ext ? base.slice(0, -ext.length) : base;
+  const stemLower = stem.toLowerCase();
+  const baseStemLower = stemLower.replace(/(?:[_-](?:alfa|alpha|beta|v\d+|new|novo|old|bkp|bak|copy|tmp))$/i, "");
+  if (!baseStemLower || baseStemLower.length < 3) return [];
+
+  try {
+    return readdirSync(dir)
+      .filter((name) => {
+        if (name.toLowerCase() === base.toLowerCase()) return false;
+        if (!/\.sql$/i.test(name)) return false;
+        const otherStem = name.slice(0, -extname(name).length).toLowerCase();
+        return (
+          otherStem === baseStemLower ||
+          otherStem.startsWith(`${baseStemLower}_`) ||
+          otherStem.startsWith(`${baseStemLower}-`) ||
+          otherStem.startsWith(`${baseStemLower}.`)
+        );
+      })
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+export function analyzeSqlProc(sql, filePath = "<memory>", { siblingVariants = undefined } = {}) {
   const raw = String(sql ?? "");
   const clean = stripComments(raw);
   const lines = clean.split(/\r?\n/);
@@ -62,7 +116,7 @@ export function analyzeSqlProc(sql, filePath = "<memory>") {
     /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:PROC(?:EDURE)?|FUNCTION|PACKAGE(?:\s+BODY)?)\s+([a-zA-Z0-9_."[\]]+)/gi,
   );
 
-  const calledProcs = collectUnique(
+  const calledProcs = collectOccurrences(
     lines,
     /\b(?:EXEC(?:UTE)?|CALL|PERFORM)\s+(?:@[a-zA-Z0-9_]+\s*=\s*)?([a-zA-Z0-9_."[\]]+)/gi,
   ).filter((c) => !SQL_EXEC_IGNORE.has(c.name.toLowerCase()));
@@ -86,6 +140,7 @@ export function analyzeSqlProc(sql, filePath = "<memory>") {
   const cursorLines = [];
   const dynamicSqlLines = [];
   const errorFlagLines = [];
+  const destructiveDdlLines = [];
 
   for (let i = 0; i < lines.length; i += 1) {
     const l = lines[i];
@@ -101,7 +156,12 @@ export function analyzeSqlProc(sql, filePath = "<memory>") {
     if (/@@(?:ERROR|ROWCOUNT|TRANCOUNT)\b|\b(?:SQLERRM|SQLSTATE|EXCEPTION\s+WHEN|RAISE\s+EXCEPTION)\b/i.test(l)) {
       errorFlagLines.push(i + 1);
     }
+    if (/\b(?:DROP|TRUNCATE)\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?!#)[a-zA-Z0-9_."[\]]+/i.test(l)) {
+      destructiveDdlLines.push(i + 1);
+    }
   }
+
+  const variants = siblingVariants ?? findSiblingVariants(filePath);
 
   const warnings = [];
   if (transactionLines.length > 0 && externalCalls.length > 0) {
@@ -119,6 +179,21 @@ export function analyzeSqlProc(sql, filePath = "<memory>") {
   if (cursorLines.length > 0) {
     warnings.push(`Cursor usage detected (${cursorLines.length} line(s)) — assess lock duration and row-by-row latency risk.`);
   }
+  if (destructiveDdlLines.length > 0) {
+    warnings.push(`Destructive non-temp DDL (DROP/TRUNCATE TABLE) on line(s) ${destructiveDdlLines.slice(0, 8).join(", ")} — verify queue/table persistence safety.`);
+  }
+  for (const cp of calledProcs) {
+    if (cp.count >= 2) {
+      warnings.push(
+        `Child procedure '${cp.name}' called ${cp.count} times (lines ${cp.lines.slice(0, 12).join(", ")}${cp.count > 12 ? ", ..." : ""}) — verify ALL call sites are covered when redirecting or replacing it.`,
+      );
+    }
+  }
+  if (variants.length > 0) {
+    warnings.push(
+      `Sibling variant SQL file(s) found (${variants.slice(0, 6).join(", ")}) — audit for contract, parameter, or idempotency drift.`,
+    );
+  }
 
   return {
     file: filePath,
@@ -129,11 +204,13 @@ export function analyzeSqlProc(sql, filePath = "<memory>") {
     tempTables,
     externalCalls,
     outputParams,
+    siblingVariants: variants,
     counts: {
       transactions: transactionLines.length,
       cursors: cursorLines.length,
       dynamicSql: dynamicSqlLines.length,
       errorHandlers: errorFlagLines.length,
+      destructiveDdl: destructiveDdlLines.length,
     },
     warnings,
   };
@@ -154,11 +231,16 @@ function main(argv = process.argv.slice(2)) {
   const rawBuf = readFileSync(abs);
   const utf8Text = rawBuf.toString("utf8");
   const sqlText = utf8Text.includes("\uFFFD") ? rawBuf.toString("latin1") : utf8Text;
-  const report = analyzeSqlProc(sqlText, target);
+  const report = analyzeSqlProc(sqlText, abs);
   if (jsonMode || true) {
     console.log(JSON.stringify(report, null, 2));
   }
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
 if (isMain) main();
