@@ -20,9 +20,9 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getDefaultTelemetryPath, summarizeHookEvents } from "./hook-guard.mjs";
+import { getDefaultTelemetryPath, NON_BLOCKING_TELEMETRY_GUARDS, summarizeHookEvents } from "./hook-guard.mjs";
 import { DEFAULT_LOG_REL, summarizeRunLog } from "./run-log.mjs";
 import { ROOT } from "./validate-repo.mjs";
 
@@ -92,23 +92,35 @@ export function normalizeIde(rawIde) {
 }
 
 export function loadCatalogMetadata(catalogPath = resolve(ROOT, "catalog.json")) {
-  if (!existsSync(catalogPath)) {
+  const dir = dirname(catalogPath);
+  const candidates = [
+    catalogPath,
+    resolve(dir, "federated-catalog.json"),
+    resolve(dir, ".federated-ai-skills-manifest.json"),
+  ];
+  const resolved = candidates.find((p) => existsSync(p));
+  if (!resolved) {
     return { catalogVersion: "0.0.0", knownComponents: new Set(["custom"]) };
   }
-  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const data = JSON.parse(readFileSync(resolved, "utf8"));
   const knownComponents = new Set(["custom"]);
-  for (const item of catalog.skills ?? []) {
+  for (const item of data.skills ?? []) {
     if (typeof item?.name === "string" && COMPONENT_RE.test(item.name)) {
       knownComponents.add(item.name);
     }
   }
-  for (const item of catalog.agents ?? []) {
+  for (const item of data.agents ?? []) {
     if (typeof item?.name === "string" && COMPONENT_RE.test(item.name)) {
       knownComponents.add(item.name);
     }
   }
-  const version = typeof catalog.catalogVersion === "string" && SEMVER_RE.test(catalog.catalogVersion)
-    ? catalog.catalogVersion
+  for (const section of ["skills", "agents"]) {
+    for (const name of Object.keys(data.versions?.[section] ?? {})) {
+      if (COMPONENT_RE.test(name)) knownComponents.add(name);
+    }
+  }
+  const version = typeof data.catalogVersion === "string" && SEMVER_RE.test(data.catalogVersion)
+    ? data.catalogVersion
     : "0.0.0";
   return { catalogVersion: version, knownComponents };
 }
@@ -223,7 +235,13 @@ export function buildFeedbackPayloads({
 } = {}) {
   const t = { ...DEFAULT_THRESHOLDS, ...thresholds };
   const safeOs = VALID_OS.has(os) ? os : "other";
-  const safeIde = normalizeIde(ide);
+  let safeIde = normalizeIde(ide);
+  if (safeIde === "unknown" && hookSummary?.byDialect) {
+    const dominant = Object.entries(hookSummary.byDialect)
+      .filter(([dialect]) => VALID_IDES.has(String(dialect).toLowerCase()) && dialect !== "unknown")
+      .sort((a, b) => Number(b[1]) - Number(a[1]))[0];
+    if (dominant) safeIde = normalizeIde(dominant[0]);
+  }
   const candidates = [];
 
   const pushCandidate = (signalType, component, metrics) => {
@@ -266,6 +284,7 @@ export function buildFeedbackPayloads({
   }
 
   for (const [guard, countRaw] of Object.entries(hookSummary?.byGuard ?? {})) {
+    if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) continue;
     const count = Number(countRaw ?? 0);
     if (count >= t.minHookBlocks) {
       const component = sanitizeComponentName(guard, knownComponents, true);
@@ -450,7 +469,13 @@ export async function main(argv = process.argv.slice(2)) {
   return 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+if (isMain) {
   const code = await main();
   process.exit(code);
 }

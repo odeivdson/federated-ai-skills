@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   assertSafeRelayEndpoint,
   buildFeedbackPayloads,
   buildGitHubIssueUrl,
   computeFingerprint,
+  loadCatalogMetadata,
   sendFeedbackPayload,
   validateFeedbackPayload,
 } from "./feedback-reporter.mjs";
@@ -82,6 +86,86 @@ test("buildFeedbackPayloads emits signals above threshold and maps unknown names
   assert.ok(payloads.some((p) => p.signalType === "REPEATED_HOOK_BLOCK" && p.component === "secret-guard"));
   assert.ok(!payloads.some((p) => JSON.stringify(p).includes("internal-secret-squad-flow")));
   assert.ok(!payloads.some((p) => p.component === "minor-guard"));
+});
+
+test("buildFeedbackPayloads excludes non-blocking compact telemetry guards and infers dominant IDE from byDialect", () => {
+  const payloads = buildFeedbackPayloads({
+    hookSummary: {
+      totalInterventions: 60,
+      byGuard: {
+        "strategic-compact": 40,
+        "pre-compact": 10,
+        "evidence-gate": 10,
+      },
+      byDialect: {
+        cursor: 2,
+        copilot: 58,
+      },
+    },
+    catalogVersion: "1.9.0",
+    knownComponents: new Set(["custom"]),
+    os: "windows",
+    ide: "unknown",
+    now: "2026-12-28T23:00:00.000Z",
+  });
+
+  assert.equal(payloads.length, 1);
+  assert.equal(payloads[0].component, "evidence-gate");
+  assert.equal(payloads[0].signalType, "REPEATED_HOOK_BLOCK");
+  assert.equal(payloads[0].environment.ide, "copilot");
+
+  const explicit = buildFeedbackPayloads({
+    hookSummary: {
+      totalInterventions: 10,
+      byGuard: { "evidence-gate": 10 },
+      byDialect: { copilot: 10 },
+    },
+    catalogVersion: "1.9.0",
+    knownComponents: new Set(["custom"]),
+    os: "windows",
+    ide: "claude",
+    now: "2026-12-28T23:00:00.000Z",
+  });
+  assert.equal(explicit[0].environment.ide, "claude");
+});
+
+test("loadCatalogMetadata falls back to federated-catalog.json and manifest when catalog.json is absent", () => {
+  const dirA = mkdtempSync(join(tmpdir(), "feedback-meta-catalog-"));
+  const dirB = mkdtempSync(join(tmpdir(), "feedback-meta-manifest-"));
+  try {
+    writeFileSync(
+      join(dirA, "federated-catalog.json"),
+      JSON.stringify({
+        catalogVersion: "2.3.4",
+        skills: [{ name: "legacy-impact-map" }],
+        agents: [{ name: "engineering-orchestrator" }],
+      }),
+      "utf8",
+    );
+    const metaA = loadCatalogMetadata(join(dirA, "catalog.json"));
+    assert.equal(metaA.catalogVersion, "2.3.4");
+    assert.equal(metaA.knownComponents.has("legacy-impact-map"), true);
+    assert.equal(metaA.knownComponents.has("engineering-orchestrator"), true);
+
+    writeFileSync(
+      join(dirB, ".federated-ai-skills-manifest.json"),
+      JSON.stringify({
+        catalogVersion: "2.4.0",
+        versions: {
+          skills: { "pr-reviewer": "1.2.0" },
+          agents: { "context-curator": "1.0.0" },
+        },
+      }),
+      "utf8",
+    );
+    const metaB = loadCatalogMetadata(join(dirB, "catalog.json"));
+    assert.equal(metaB.catalogVersion, "2.4.0");
+    assert.equal(metaB.knownComponents.has("pr-reviewer"), true);
+    assert.equal(metaB.knownComponents.has("context-curator"), true);
+  } finally {
+    rmSync(dirA, { recursive: true, force: true });
+    rmSync(dirB, { recursive: true, force: true });
+  }
 });
 
 test("assertSafeRelayEndpoint requires HTTPS except localhost", () => {

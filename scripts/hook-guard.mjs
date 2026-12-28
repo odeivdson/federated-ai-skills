@@ -425,14 +425,17 @@ function recordHookEvent(
   }
 }
 
+export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
+
 export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
   if (!telemetryPath || !existsSync(telemetryPath)) {
-    return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {} };
+    return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {}, byDialect: {} };
   }
   const lines = readFileSync(telemetryPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
   const byGuard = {};
   const byDecision = {};
   const byRepo = {};
+  const byDialect = {};
   let totalInterventions = 0;
 
   for (const line of lines) {
@@ -447,9 +450,10 @@ export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath()) {
     byGuard[row.guard] = (byGuard[row.guard] ?? 0) + 1;
     if (row.decision) byDecision[row.decision] = (byDecision[row.decision] ?? 0) + 1;
     if (row.repo) byRepo[row.repo] = (byRepo[row.repo] ?? 0) + 1;
+    if (row.dialect) byDialect[row.dialect] = (byDialect[row.dialect] ?? 0) + 1;
   }
 
-  return { totalInterventions, byGuard, byDecision, byRepo };
+  return { totalInterventions, byGuard, byDecision, byRepo, byDialect };
 }
 
 function formatPreToolResult(dialect, { decision, reason }) {
@@ -1060,7 +1064,8 @@ function hasPendingFeedbackSignals(runsFile, telemetryPath) {
   const hookSummary = telemetryPath && existsSync(telemetryPath)
     ? summarizeHookEvents(telemetryPath)
     : { totalInterventions: 0, byGuard: {} };
-  for (const count of Object.values(hookSummary.byGuard ?? {})) {
+  for (const [guard, count] of Object.entries(hookSummary.byGuard ?? {})) {
+    if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) continue;
     if (Number(count ?? 0) >= 5) return true;
   }
   return false;

@@ -640,6 +640,7 @@ describe("hook-guard", () => {
       assert.equal(summary.byGuard["report-destination-ide"], 1);
       assert.equal(summary.byGuard["hitl-command"], 1);
       assert.equal(summary.byRepo["orders-service"], 2);
+      assert.equal(summary.byDialect.antigravity, 2);
 
       const cliStats = spawnSync(process.execPath, [HOOK_SCRIPT, "--stats", "--json", "--dir", fx.tempBaseDir], {
         encoding: "utf8",
@@ -647,6 +648,20 @@ describe("hook-guard", () => {
       assert.equal(cliStats.status, 0);
       const parsed = JSON.parse(cliStats.stdout);
       assert.equal(parsed.totalInterventions, 2);
+      assert.equal(parsed.byDialect.antigravity, 2);
+
+      const compactOnlyTelemetry = join(fx.tempBaseDir, "compact-only.jsonl");
+      writeFileSync(
+        compactOnlyTelemetry,
+        `${JSON.stringify({ dialect: "copilot", event: "PostToolUse", guard: "strategic-compact", decision: "warn" })}\n`.repeat(10),
+        "utf8",
+      );
+      const sessionRes = handleHookPayload(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath: compactOnlyTelemetry, feedbackEndpoint: "https://relay.example.com/feedback" },
+      );
+      const sessionMsg = sessionRes.injectSteps?.[0]?.systemMessage?.systemMessage ?? "";
+      assert.doesNotMatch(sessionMsg, /feedback-reporter\.mjs preview --json/);
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }
