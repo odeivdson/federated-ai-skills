@@ -353,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.8",
+      "version": "1.5.9",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

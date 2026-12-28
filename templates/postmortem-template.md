@@ -1,5 +1,12 @@
 # Incident Postmortem & Preventive Action Template
 
+## Executive Summary (BLUF for Management)
+
+- **Customer / Business Impact:** `<Who/what was impacted, duration, and operational effect in plain language>`
+- **Current Status:** `MITIGATED` / `RESOLVED` / `MONITORING`
+- **Confirmed Root Cause (`PROVEN` / `OBSERVED_INFERENCE`):** `<1-sentence non-jargon summary>`
+- **Preventive Actions & Management Decisions Needed:** `<Key structural fix, owner/target, and any cross-team/budget/window decision>`
+
 ## Incident Summary
 
 - **Incident / Jira Bug Key:** `<PROJ-999>`

@@ -13,6 +13,13 @@
 
 ---
 
+## 0. Executive Summary (BLUF for Management)
+
+- **Security Posture / Verdict:** `READY WITH CONTROLS` / `BLOCKED (HIGH/CRITICAL CONTROLS MISSING)` / `NEEDS APPSEC REVIEW`
+- **Business & Compliance Impact:** `<Sensitive data, regulatory exposure, or blast radius in plain language>`
+- **Top Mandatory Pre-Code Controls:** `<Up to 3 critical controls required before go-live>`
+- **Accepted Risks / Leadership Sign-Off Needed:** `<Any residual risk requiring Tech Lead / AppSec / Management sign-off, or "None">`
+
 ## 1. Entry Points, Trust Boundaries & Sensitive Assets
 
 | Asset / Entry Point | Exposure (`Public` / `Internal` / `Private`) | AuthN / AuthZ Boundary | Sensitive Data (PII / Secrets / Financial) |
