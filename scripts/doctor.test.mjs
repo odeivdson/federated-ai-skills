@@ -178,6 +178,34 @@ describe("checkIdeHooksHealth", () => {
         hasPwsh: true,
       });
       assert.equal(okResult.ok, true);
+
+      // Federated hook-guard with loadOptionalHelper flags missing sibling helpers
+      writeFile(
+        fakeHome,
+        ".copilot/scripts/hook-guard.mjs",
+        '// loadOptionalHelper\nprocess.stdout.write("{}\\n");\n',
+      );
+      const degradedResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: true,
+      });
+      assert.equal(degradedResult.ok, false);
+      assert.ok(degradedResult.errors.some((e) => e.includes("hook-guard helper(s) missing") && e.includes("check-repo-hygiene.mjs")));
+
+      for (const h of ["artifact-path.mjs", "check-bpmn.mjs", "check-repo-hygiene.mjs", "run-log.mjs", "verify-evidence.mjs"]) {
+        writeFile(fakeHome, `.copilot/scripts/${h}`, "// ok\n");
+      }
+      const completeResult = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: true,
+      });
+      assert.equal(completeResult.ok, true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

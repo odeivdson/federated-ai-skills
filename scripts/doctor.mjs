@@ -257,6 +257,27 @@ export function checkIdeHooksHealth({
           errors.push(`${t.id}: hook script failed smoke test (${resolvedRef}): ${smokeError}`);
         }
       }
+      const HOOK_GUARD_HELPERS = [
+        "artifact-path.mjs",
+        "check-bpmn.mjs",
+        "check-repo-hygiene.mjs",
+        "run-log.mjs",
+        "verify-evidence.mjs",
+      ];
+      try {
+        const scriptSrc = readFileSync(resolvedRef, "utf8");
+        if (scriptSrc.includes("loadOptionalHelper")) {
+          const scriptDir = dirname(resolvedRef);
+          const missingHelpers = HOOK_GUARD_HELPERS.filter((h) => !existsSync(join(scriptDir, h)));
+          if (missingHelpers.length > 0) {
+            errors.push(
+              `${t.id}: hook-guard helper(s) missing beside ${resolvedRef}: ${missingHelpers.join(", ")} (guards degrade silently without them).`,
+            );
+          }
+        }
+      } catch {
+        // Unreadable script is already caught by smoke test above.
+      }
     }
   }
 

@@ -253,7 +253,6 @@ const HOOK_SUPPORT_SCRIPTS = [
   "check-repo-hygiene.mjs",
   "hook-guard.mjs",
   "run-log.mjs",
-  "validate-repo.mjs",
   "verify-evidence.mjs",
 ];
 
