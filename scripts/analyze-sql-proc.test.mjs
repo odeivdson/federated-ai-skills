@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyzeSqlProc } from "./analyze-sql-proc.mjs";
+import { analyzeSqlProc, findReverseCallers, traceProcTree } from "./analyze-sql-proc.mjs";
 
 describe("analyze-sql-proc", () => {
   it("extracts Sybase/T-SQL child procs, temp tables, transactions, and external calls", () => {
@@ -99,5 +99,102 @@ describe("analyze-sql-proc", () => {
     assert.equal(r.dialect, "oracle-plsql");
     assert.ok(r.externalCalls.some((e) => e.name.toLowerCase().includes("utl_http")));
     assert.ok(r.warnings.some((w) => w.includes("External/HTTP call")));
+  });
+
+  it("traces 7-level deep child procs, detects reverse cycle back to an ancestor, shared #temp tables, tables read/written, and unresolved procs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sql-proc-trace-"));
+    try {
+      mkdirSync(join(dir, "procs", "sub"), { recursive: true });
+      writeFileSync(
+        join(dir, "procs", "sp_step1.sql"),
+        "CREATE PROC dbo.sp_step1 AS BEGIN CREATE TABLE #shared_ctx (id int) SELECT id FROM dbo.orders EXEC dbo.sp_step2 END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sp_step2.sql"),
+        "CREATE PROC dbo.sp_step2 AS BEGIN INSERT INTO dbo.audit_log VALUES (1) EXEC dbo.sp_step3 END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sub", "sp_step3.sql"),
+        "CREATE PROC dbo.sp_step3 AS BEGIN EXEC dbo.sp_step4 END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sub", "sp_step4.sql"),
+        "CREATE PROC dbo.sp_step4 AS BEGIN EXEC dbo.sp_step5 END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sub", "sp_step5.sql"),
+        "CREATE PROC dbo.sp_step5 AS BEGIN EXEC dbo.sp_step6 END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sub", "sp_step6.sql"),
+        "CREATE PROC dbo.sp_step6 AS BEGIN SELECT id FROM #shared_ctx EXEC dbo.sp_step7 EXEC dbo.sp_external_missing END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(dir, "procs", "sub", "sp_step7.sql"),
+        "CREATE PROC dbo.sp_step7 AS BEGIN UPDATE dbo.orders SET status = 'DONE' EXEC dbo.sp_step2 END\n",
+        "utf8",
+      );
+
+      const report = traceProcTree(join(dir, "procs", "sp_step1.sql"), dir);
+      assert.equal(report.depthReached, 6);
+      assert.equal(report.truncatedByDepth, false);
+      assert.equal(report.cycles.length, 1);
+      assert.deepEqual(
+        report.cycles[0].path.map((n) => n.toLowerCase()),
+        ["dbo.sp_step2", "dbo.sp_step3", "dbo.sp_step4", "dbo.sp_step5", "dbo.sp_step6", "dbo.sp_step7", "dbo.sp_step2"],
+      );
+      assert.ok(report.unresolvedProcs.includes("dbo.sp_external_missing"));
+      assert.deepEqual(report.sharedTempTables, [{ name: "#shared_ctx", procs: ["sp_step1", "sp_step6"] }]);
+      assert.ok(report.allTablesRead.includes("dbo.orders"));
+      assert.ok(report.allTablesWritten.includes("dbo.audit_log"));
+      assert.ok(report.allTablesWritten.includes("dbo.orders"));
+      assert.ok(report.warnings.some((w) => w.includes("CYCLE DETECTED")));
+
+      const shallow = traceProcTree(join(dir, "procs", "sp_step1.sql"), dir, { maxDepth: 3 });
+      assert.equal(shallow.truncatedByDepth, true);
+      assert.ok(shallow.warnings.some((w) => w.includes("--max-depth=3")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds reverse callers across SQL (direct, dynamic, commented), cross-dir variants, and VB6/C# app files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sql-proc-callers-"));
+    try {
+      mkdirSync(join(dir, "sql", "billing"), { recursive: true });
+      mkdirSync(join(dir, "sql", "legacy"), { recursive: true });
+      mkdirSync(join(dir, "vb6"), { recursive: true });
+      mkdirSync(join(dir, "api"), { recursive: true });
+
+      writeFileSync(join(dir, "sql", "billing", "sp_calc_fee.sql"), "CREATE PROC dbo.sp_calc_fee AS SELECT 1\n", "utf8");
+      writeFileSync(join(dir, "sql", "legacy", "sp_calc_fee_alpha.sql"), "CREATE PROC dbo.sp_calc_fee_alpha AS SELECT 2\n", "utf8");
+      writeFileSync(join(dir, "sql", "billing", "sp_direct_caller.sql"), "CREATE PROC dbo.sp_direct_caller AS BEGIN EXEC dbo.sp_calc_fee END\n", "utf8");
+      writeFileSync(join(dir, "sql", "legacy", "sp_dynamic_caller.sql"), "CREATE PROC dbo.sp_dynamic_caller AS BEGIN EXEC('EXEC sp_calc_fee') END\n", "utf8");
+      writeFileSync(join(dir, "sql", "legacy", "sp_comment_caller.sql"), "CREATE PROC dbo.sp_comment_caller AS BEGIN -- EXEC sp_calc_fee\nSELECT 1 END\n", "utf8");
+      writeFileSync(join(dir, "vb6", "frmOrder.frm"), 'cmd.CommandText = "dbo.sp_calc_fee"\n', "utf8");
+      writeFileSync(join(dir, "api", "OrderRepo.cs"), 'const string proc = "sp_calc_fee";\n', "utf8");
+
+      const exact = findReverseCallers("sp_calc_fee", dir);
+      assert.equal(exact.mode, "exact");
+      assert.deepEqual(
+        exact.sqlCallers.map((c) => `${c.file}:${c.kind}`),
+        ["sql/billing/sp_direct_caller.sql:direct-exec", "sql/legacy/sp_dynamic_caller.sql:dynamic-sql"],
+      );
+      assert.deepEqual(exact.appCallers.map((c) => c.file), ["api/OrderRepo.cs", "vb6/frmOrder.frm"]);
+      assert.deepEqual(exact.commentedCallers.map((c) => c.file), ["sql/legacy/sp_comment_caller.sql"]);
+      assert.deepEqual(exact.matchingVariants, ["sql/legacy/sp_calc_fee_alpha.sql"]);
+
+      const byPrefix = findReverseCallers("sp_calc_", dir, { prefix: true });
+      assert.equal(byPrefix.mode, "prefix");
+      assert.deepEqual(byPrefix.matchingVariants, ["sql/billing/sp_calc_fee.sql", "sql/legacy/sp_calc_fee_alpha.sql"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

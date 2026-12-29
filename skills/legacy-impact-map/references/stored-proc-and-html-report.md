@@ -6,14 +6,14 @@ Load this reference when analyzing **legacy stored procedures, packages, or SQL 
 - **Before** reading procedures or drafting any report, verify the exact branch, short commit SHA, and remote sync state of **every** repository in scope (legacy DB/VB6 repo + consumer/worker/API repos) via `git status -sb` and `git rev-list --left-right --count HEAD...@{u}` (plus a read-only `git ls-remote origin HEAD <branch>` when online).
 - If any local branch is **behind** its remote upstream (or stale vs. `origin/main` / `origin/master`), **halt immediately and ask the user whether to pull/update first** instead of burning tokens on an outdated branch. Record exact repo names, branches, and short SHAs in the report header (or mark `UNVERIFIED (remote sync not checked)` when offline).
 
-## 1. Automated First Pass, Call-Site Completeness & Variant Drift
-- Run `node scripts/analyze-sql-proc.mjs <file.sql>` (or `~/.agents/scripts/analyze-sql-proc.mjs` outside this repo) **before** reading a 1k–5k+ line procedure end-to-end.
-- Run it recursively on every discovered child procedure (`calledProcs`) until the dependency tree is mapped (mark missing/inaccessible child procs as `UNVERIFIED (source not inspected)`).
+## 1. Automated First Pass, Deep Child Trace, Cycles & Reverse-Caller Discovery
+- Run `node scripts/analyze-sql-proc.mjs <file.sql> --repo <dir> --trace` (or `~/.agents/scripts/analyze-sql-proc.mjs`) **before** reading a 1k–5k+ line procedure end-to-end.
+- `--trace` (default `--max-depth 12`) walks the entire `parent -> child -> grandchild -> ...` tree deterministically, flagging **ancestor cycles / reverse calls** (`cycles`), shared `#temp` contracts (`sharedTempTables`), aggregated `allTablesRead` / `allTablesWritten`, depth truncation (`truncatedByDepth`), and missing child procs (`unresolvedProcs` → mark `UNVERIFIED (source not inspected)`).
 - **100% Call-Site Completeness (Never Stop at the First Match):**
   - Inspect **every** occurrence listed in `calledProcs[].lines` (`count` calls) across all conditional branches inside the procedure. When a feature branch redirects or replaces a legacy child procedure, report an explicit coverage ratio (e.g., `2/9 call sites redirected, 7/9 still hitting legacy`) with exact line numbers.
-  - **Prefix/Family Ring-Fence Inventory (Bypass Prevention):** Grep across the **entire repository and sibling repos** by **prefix/family** (e.g., `<replaced_proc_prefix>*`, not only the exact name) across **both SQL procedures AND UI/app callers** (VB6 `.frm`/`.bas`/`.cls`, VB.NET, C#, jobs) and report an explicit Ring-Fence Inventory count (e.g., `16 procedures + 2 VB6 screens`) so no alternate path silently bypasses the modernized flow.
+  - **Prefix/Family Ring-Fence & Unknown Caller Sweep (Bypass Prevention):** Run `node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix> --repo <dir> [--prefix]` across **both SQL procedures AND UI/app callers** (VB6 `.frm`/`.bas`/`.cls`, VB.NET, C#, jobs) to catch direct `EXEC`, dynamic SQL references, commented-out legacy callers, and cross-directory sibling variants, reporting an explicit Ring-Fence Inventory count (e.g., `16 procedures + 2 VB6 screens`) so no alternate path silently bypasses the modernized flow.
 - **Sibling / Variant / Clone Procedure Audit:**
-  - Always inspect `siblingVariants` (and grep for `<proc-stem>*`, e.g., `*_alpha`, `*_v2`, `*_bkp`, `*_new`) and compare parameters, status transitions, and idempotency keys (`idempotencyKey`, correlation IDs) for silent drift.
+  - Always inspect `siblingVariants` and `matchingVariants` (and grep for `<proc-stem>*`, e.g., `*_alpha`, `*_v2`, `*_bkp`, `*_new`) and compare parameters, status transitions, and idempotency keys (`idempotencyKey`, correlation IDs) for silent drift.
 
 ## 2. Database-Specific Pitfalls to Audit
 | Engine / Dialect | Critical Pitfalls to Check |
