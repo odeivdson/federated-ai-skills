@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.2.3
+version: 1.2.4
 status: stable
 layer: public-core
 compatible_with:
@@ -47,7 +47,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Phase 0: Risk & Depth Triage
 
-Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs` if outside this repo) when reviewing a local branch/diff to classify risk deterministically with minimal tokens, then adapt review depth accordingly. For `LOW`/`MEDIUM` diffs, execute in a **single pass** (no parallel subagents, no blocking `git ls-remote`). For `HIGH` diffs, emit a brief progress update listing which checks/subagents are starting before fanning out:
+Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs` if outside this repo) when reviewing a local branch/diff to classify risk deterministically with minimal tokens, then adapt review depth accordingly. For `LOW`/`MEDIUM` diffs, execute in a **single pass** (no parallel subagents, no blocking `git ls-remote`). For `HIGH` diffs, emit a brief progress update listing which checks/subagents are starting before fanning out. **Batched Read Protocol (Full Rigor, Low Latency):** Reuse any raw `pr-triage.mjs`, `check-repo-hygiene.mjs --diff`, or test outputs supplied by the orchestrator instead of re-running them; fetch diff hunks in **one** `git diff --unified=3 <base>...HEAD -- <files>` call and batch hotspot full-file reads in parallel (targeting ~8–12 tool calls instead of sequential single-file loops).
 
 | Risk Tier | Trigger Signals | Required Review Depth |
 | :--- | :--- | :--- |
