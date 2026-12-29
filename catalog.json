@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.28",
+  "catalogVersion": "1.5.30",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -332,14 +332,14 @@
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.2.5",
+      "version": "1.2.6",
       "status": "stable",
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },
     {
       "name": "security-auditor",
       "path": "agents/security-auditor.md",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "status": "stable",
       "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks."
     },
@@ -353,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.20",
+      "version": "1.5.21",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

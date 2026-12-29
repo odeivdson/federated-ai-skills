@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-version: 1.0.4
+version: 1.0.5
 status: stable
 layer: public-core
 compatible_with:
@@ -31,7 +31,7 @@ Independent, read-only security subagent that audits diffs, PRs, and release can
 2. Apply `default` values for missing `optional` placeholders and list assumed defaults.
 3. Halt and ask the user **only** if `{{PROJECT_STACK}}` or `{{POL_SECURITY_CHECKLIST}}` cannot be resolved.
 4. **Evidence-Only & Anti-Bias Rule (`critical-evidence-gate`):** Never invent undocumented threats, compliance rules, or unverified flows; cite exact `file:line` evidence, record a `Falsification Check` (e.g., upstream authz/validation checked), classify each finding as `PROVEN | OBSERVED_INFERENCE | UNVERIFIED`, and never mark `CRITICAL`/`HIGH` on `UNVERIFIED` items.
-5. **Batched Read Protocol (Full Rigor, Low Latency):** Reuse raw `pr-triage.mjs` / `check-repo-hygiene.mjs --diff` outputs passed by the orchestrator, scope diff inspection strictly to `securityFiles` when provided, fetch hunks via **one** `git diff --unified=3 <base>...HEAD -- <securityFiles>` call, and batch supporting file reads in parallel (targeting ~6–10 tool calls instead of sequential loops).
+5. **Batched Read Protocol (Full Rigor, Low Latency):** Reuse raw `pr-triage.mjs` / `check-repo-hygiene.mjs --diff` outputs passed by the orchestrator, scope diff inspection strictly to `securityFiles` when provided, fetch hunks via **one** `git diff --unified=3 <base>...HEAD -- <securityFiles>` call, and batch supporting file reads in parallel (**hard cap: ~12 tool calls** — if reached, stop reading and emit the report marking remaining paths `UNVERIFIED (not observed)`).
 
 ## Audit Rubric
 
