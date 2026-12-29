@@ -126,4 +126,24 @@ describe("check-repo-hygiene", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("warns on slow-test bottlenecks in test files while ignoring comments and production files", () => {
+    const csTest = Buffer.from([
+      "// Thread.Sleep(500);",
+      "Thread.Sleep(500);",
+      "await Task.Delay(100);",
+      "[CollectionDefinition(\"Serial\", DisableParallelization = true)]",
+      "[NonParallelizable]",
+    ].join("\n"));
+    const csFindings = scanBuffer(csTest, "tests/OrderServiceTests.cs");
+    assert.equal(csFindings.filter((f) => f.category === "slow-test" && f.severity === "WARN").length, 4);
+
+    const jsTest = Buffer.from("// setTimeout(done, 10);\nsetTimeout(done, 50);\n");
+    const jsFindings = scanBuffer(jsTest, "src/order.test.ts");
+    assert.equal(jsFindings.filter((f) => f.category === "slow-test" && f.severity === "WARN").length, 1);
+
+    // Production file should not emit slow-test findings
+    const prodFindings = scanBuffer(Buffer.from("await Task.Delay(100);\n"), "src/OrderWorker.cs");
+    assert.equal(prodFindings.filter((f) => f.category === "slow-test").length, 0);
+  });
 });

@@ -22,3 +22,11 @@ Load this reference when writing, auditing, or hardening automated tests under `
 - **Idempotency:** Duplicate key + identical payload (no duplicate side effect) vs. duplicate key + differing payload (conflict rejection).
 - **Serialization & Query Contracts:** JSON casing, `enum` string vs. int mapping, nullable fields, and real ORM/SQL query execution against representative fixtures.
 - **Concurrency & Failures:** Parallel duplicate calls, partial batch failures, out-of-order messages, transient timeout (retryable) vs. poison pill (non-retryable/DLQ).
+
+## 4. Slow-Test Bottlenecks (Auto-Optimize in Touched Files)
+| Bottleneck | Why It Slows Suites Down | Fix |
+| :--- | :--- | :--- |
+| `Thread.Sleep` / `Task.Delay` / `setTimeout` | Adds real wall-clock wait time per test case. | Inject `TimeProvider` / `FakeTimeProvider` (or stack fake timers). |
+| Per-test `WebApplicationFactory`, DB host, or container | Re-bootstraps DI/host/container on every method. | Share via `IClassFixture` / `ICollectionFixture` / `OneTimeSetUp`. |
+| `DisableParallelization = true` / `[NonParallelizable]` | Forces serial execution across the whole collection/suite. | Isolate mutable state and narrow or remove the attribute. |
+| Integration tests mixed with unit tests | Forces heavy I/O in every local iteration. | Tag with `[Trait("Category", "Integration")]` and use Two-Stage `--filter` runs. |

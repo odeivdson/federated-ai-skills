@@ -41,6 +41,14 @@ const THEATER_PATTERNS = [
   { name: "Tautological expect(true).toBe(true)", re: /\bexpect\(\s*true\s*\)\.toBe\(\s*true\s*\)/ },
 ];
 
+const SLOW_TEST_PATTERNS = [
+  { name: "Thread.Sleep()", re: /\bThread\.Sleep\s*\(/, matchExt: (ext) => ext === ".cs" || ext === ".vb" },
+  { name: "Task.Delay()", re: /\bTask\.Delay\s*\(/, matchExt: (ext) => ext === ".cs" || ext === ".vb" },
+  { name: "DisableParallelization = true", re: /\bDisableParallelization\s*=\s*true\b/, matchExt: (ext) => ext === ".cs" || ext === ".vb" },
+  { name: "[NonParallelizable]", re: /\[\s*NonParallelizable\s*\]/, matchExt: (ext) => ext === ".cs" || ext === ".vb" },
+  { name: "setTimeout()", re: /\bsetTimeout\s*\(/, matchExt: (ext) => JS_EXTS.has(ext) },
+];
+
 const PORTABILITY_PATTERNS = [
   { name: "Local DateTime.Now", re: /\bDateTime\.Now\b/ },
 ];
@@ -216,6 +224,20 @@ export function scanBuffer(buf, relPath, { strictCoverage = false } = {}) {
       for (const p of THEATER_PATTERNS) {
         if (p.re.test(line)) {
           findings.push({ severity: "ERROR", category: "theater-test", file: normalizedRel, line: lineNo, message: `Theater test pattern detected: ${p.name}` });
+        }
+      }
+      const isCommentLine = ext === ".py" ? /^\s*#/.test(line) : ext === ".vb" ? /^\s*'/.test(line) : /^\s*\/\//.test(line);
+      if (!isCommentLine) {
+        for (const p of SLOW_TEST_PATTERNS) {
+          if (p.matchExt(ext) && p.re.test(line)) {
+            findings.push({
+              severity: "WARN",
+              category: "slow-test",
+              file: normalizedRel,
+              line: lineNo,
+              message: `Potential slow-test bottleneck: ${p.name} (prefer TimeProvider/fake clock, shared fixtures, or parallel-safe tests)`,
+            });
+          }
         }
       }
     } else {

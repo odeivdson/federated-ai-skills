@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.2.2
+version: 1.2.3
 status: stable
 layer: public-core
 compatible_with:
@@ -93,7 +93,7 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 7. **Verification & Documentation (`{{CMD_BUILD}}`, `{{CMD_TEST}}`, `{{CMD_LINT}}`, `{{POL_PR_CHECKLIST}}`):**
    - Confirm edge-case and regression test coverage exists for modified logic, targeting **>= 90% real coverage** on business/application code.
    - Flag any introduced or touched `[ExcludeFromCodeCoverage]`, `istanbul`/`c8 ignore`, `pragma: no cover`, `NOSONAR`, or skipped/assertionless tests hiding business logic from SonarQube/coverage gates.
-   - Flag **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions like `Assert.True(true)`, testing-the-mock without real logic, or anemic DTO/getter padding) and **flaky test patterns** (fixed ports, unisolated temp files, or real-clock/timezone assumptions without abstraction), requiring real deterministic tests.
+   - Flag **useless / theater tests** (assertionless, `try/catch` swallowing, tautological assertions like `Assert.True(true)`, testing-the-mock without real logic, or anemic DTO/getter padding), **flaky test patterns** (fixed ports, unisolated temp files, or real-clock/timezone assumptions without abstraction), and **slow-test bottlenecks** (`Thread.Sleep`/`Task.Delay` without `TimeProvider`/fake clock, per-test `WebApplicationFactory`/containers, or unnecessary `DisableParallelization = true`), requiring real deterministic, fast tests.
    - Flag serialization/ORM/query blind spots when SQL/DB mappings or JSON/`enum` contracts are only exercised via in-memory mocks without serialization or integration contract checks.
    - Verify `README.md` is updated whenever the PR adds or changes user/developer-facing capabilities, commands, or setup.
 
