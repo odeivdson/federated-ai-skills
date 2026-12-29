@@ -1,6 +1,6 @@
 ---
 name: critical-evidence-gate
-version: 1.0.4
+version: 1.0.5
 status: stable
 layer: public-core
 compatible_with:
@@ -59,6 +59,7 @@ Apply depth-first forward and reverse tracing proportional to the stack — **ne
 
 - **SQL / Stored Procedures (Sybase, T-SQL, PL-SQL, PL-pgSQL):** Run `analyze-sql-proc.mjs <file.sql> --repo <dir>... --trace --summary` (default `--max-depth 12`, detects ancestor back-edge cycles, multi-proc files, shared `#temp` contracts, tables read/written, and unresolved child procs) **and** `--find-callers <proc-or-prefix> --repo <dir>... [--prefix] --summary` (catches direct, dynamic-SQL, commented-out, cross-directory variant, and VB6/VB.NET/C# callers across sibling repos without inflating context).
 - **Multi-Repo Workspaces:** Scope traces and sweeps explicitly to the relevant repositories; mark uninspected sibling repos `UNVERIFIED (not in scope)` instead of reading unrelated repos into context.
+- **Externalized Config & Secret Stores:** Never assume local `appsettings*.json` / `.env.example` matches production when a separate config/GitOps repo or secret manager (AWS Secrets Manager, SSM, Key Vault, Vault, ExternalSecret) is used; include the config repo when available, never read real `.env` secrets, and mark secret-backed runtime values `UNVERIFIED (external secret store)`.
 - **Application Code (`C#`, `VB.NET`/`VB6`, `TS`/`JS`, `Java`, `Python`, `Go`):** Run `trace-service-flow.mjs --repo <dir>... [--entry <bff>] --summary` first for multi-service `NestJS`/`.NET 8`/`10`/HTTP/worker repos, then trace forward call chains to side effects (DB/HTTP/queue) checking for recursion/cycles and sweep backward by symbol/prefix across sibling services, jobs, tests, DI bindings, reflection, and config/string references.
 - **Camunda BPMN/DMN:** Trace `callActivity`, embedded subprocesses, message/signal correlations, and delegates alongside `check-bpmn.mjs` / `diff-bpmn-summary.mjs`.
 - **Events / Queues / APIs:** Run `trace-service-flow.mjs --repo <dir>... --summary` to catch cross-service HTTP edges, Kafka topics, RabbitMQ exchanges/queues, orphan producers/consumers, batch/cron jobs, and ping-pong cycles; then trace `producer -> topic/queue/endpoint -> consumer -> DLQ / retry / idempotency`.

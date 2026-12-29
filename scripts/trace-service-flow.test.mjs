@@ -385,4 +385,110 @@ describe("trace-service-flow", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("extracts non-secret URLs from Helm values and .env.example, ignores real .env, and flags external secret stores", () => {
+    const root = mkdtempSync(join(tmpdir(), "svc-flow-extcfg-"));
+    try {
+      const bff = join(root, "gateway-bff");
+      const api = join(root, "accounts-api");
+
+      writeFile(bff, "package.json", JSON.stringify({ dependencies: { "@nestjs/core": "^11.0.0" } }));
+      writeFile(
+        bff,
+        ".env.example",
+        [
+          "ACCOUNTS_BASE_URL=https://accounts-api.example",
+          "ACCOUNTS_API_TOKEN=https://should-be-ignored.example",
+        ].join("\n"),
+      );
+      writeFile(
+        bff,
+        ".env",
+        "REAL_SECRET_URL=https://real-env-must-not-be-read.example\n",
+      );
+      writeFile(
+        bff,
+        "src/gateway.controller.ts",
+        `
+        @Controller('me')
+        export class GatewayController {
+          @Get()
+          async getMe() {
+            await this.httpService.get('/api/accounts/profile');
+          }
+        }
+        `,
+      );
+
+      writeFile(
+        api,
+        "AccountsApi.csproj",
+        `<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="AWSSDK.SecretsManager" Version="3.7.400" /></ItemGroup></Project>`,
+      );
+      writeFile(
+        api,
+        "deploy/values.prod.yaml",
+        [
+          "env:",
+          "  GatewayUrl: https://gateway-bff.example",
+          "  ApiKeyUrl: https://secret-key-ignored.example",
+        ].join("\n"),
+      );
+      writeFile(api, "Program.cs", `app.MapGet("/api/accounts/profile", () => Results.Ok());`);
+
+      const report = traceServiceFlow([bff, api]);
+      const bffSvc = report.services.find((s) => s.name === "gateway-bff");
+      const apiSvc = report.services.find((s) => s.name === "accounts-api");
+
+      // .env.example URL extracted; sensitive key and real .env ignored
+      assert.ok(bffSvc.configUrls.some((u) => u.key.includes("ACCOUNTS_BASE_URL")));
+      assert.ok(!bffSvc.configUrls.some((u) => u.key.includes("ACCOUNTS_API_TOKEN")));
+      assert.ok(!bffSvc.configUrls.some((u) => u.origin.includes("real-env-must-not-be-read")));
+
+      // Helm values URL extracted; sensitive key ignored
+      assert.ok(apiSvc.configUrls.some((u) => u.key.includes("GatewayUrl")));
+      assert.ok(!apiSvc.configUrls.some((u) => u.key.includes("ApiKeyUrl")));
+
+      // Edge resolved via .env.example config URL
+      assert.ok(report.edges.some((e) => e.from === "gateway-bff" && e.to === "accounts-api" && e.detail.includes("config:.env.example:ACCOUNTS_BASE_URL")));
+
+      // External secret store detected & surfaced in capabilities + opportunities
+      assert.equal(apiSvc.signals.externalSecrets, true);
+      assert.ok(apiSvc.capabilities.includes("ExternalSecrets"));
+      assert.ok(report.opportunities.some((o) => o.includes("External secret store detected in accounts-api") && o.includes("UNVERIFIED (external secret store)")));
+
+      // Generic custom config wrapper pattern (org-agnostic)
+      const wrapperApi = join(root, "wrapper-api");
+      writeFile(
+        wrapperApi,
+        "WrapperApi.csproj",
+        `<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="Acme.Platform.ConfigLoader" Version="1.0.0" /></ItemGroup></Project>`,
+      );
+      const withoutPattern = traceServiceFlow([wrapperApi]);
+      assert.equal(withoutPattern.services[0].signals.externalSecrets, false);
+      const withPattern = traceServiceFlow([wrapperApi], { externalConfigPattern: "Acme\\.Platform\\.ConfigLoader" });
+      assert.equal(withPattern.services[0].signals.externalSecrets, true);
+      assert.ok(withPattern.services[0].capabilities.includes("ExternalSecrets"));
+
+      // Automatic stubbed/empty endpoint config heuristic (zero dev setup required)
+      writeFile(
+        wrapperApi,
+        "appsettings.json",
+        JSON.stringify({
+          Services: {
+            Billing: { BaseUrl: "REPLACE_ME", ApiToken: "" },
+            Ledger: { Endpoint: "" },
+          },
+        }),
+      );
+      const stubReport = traceServiceFlow([wrapperApi]);
+      assert.deepEqual(stubReport.services[0].stubConfigKeys, [
+        "Services:Billing:BaseUrl",
+        "Services:Ledger:Endpoint",
+      ]);
+      assert.ok(stubReport.opportunities.some((o) => o.includes("Stubbed/empty endpoint config keys detected in wrapper-api")));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

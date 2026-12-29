@@ -39,6 +39,22 @@ const RESILIENCE_RE = /\b(?:AddStandardResilienceHandler|AddResilienceHandler|Po
 const CORRELATION_RE = /\b(?:x-correlation-id|correlation[-_]?id|traceparent|x-request-id)\b/i;
 const AUTH_HEADER_RE = /\b(?:authorization|bearer\s+|x-api-key)\b/i;
 const IDEMPOTENCY_RE = /\b(?:x-idempotency-key|idempotency[-_]?key)\b/i;
+const EXTERNAL_SECRETS_RE = /\b(?:SecretsManager|AWSSDK\.SecretsManager|secretsmanager|SystemsManager|ExternalSecret|SecretStore|KeyVault|Azure\.Security\.KeyVault|VaultSharp|HashiCorp\.Vault|ssm:GetParameter)\b/i;
+const SENSITIVE_KEY_RE = /secret|token|password|passwd|apikey|api_key|connectionstring|credential|privatekey|private_key/i;
+
+function compileExternalConfigRegex(pattern) {
+  const raw = String(pattern ?? process.env.TRACE_EXTERNAL_CONFIG_PATTERN ?? "").trim();
+  if (!raw) return null;
+  try {
+    return new RegExp(raw, "i");
+  } catch {
+    return new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  }
+}
+
+function matchesExternalSecret(text, externalConfigRe = null) {
+  return EXTERNAL_SECRETS_RE.test(text) || Boolean(externalConfigRe?.test(text));
+}
 
 function toPosix(p) {
   return p.replaceAll("\\", "/");
@@ -92,6 +108,9 @@ function walkRepo(rootDir) {
         lower.endsWith(".vbproj") ||
         lower === "launchsettings.json" ||
         /^(?:docker-)?compose(?:\.[\w-]+)?\.ya?ml$/i.test(lower) ||
+        /^(?:values|configmap|externalsecret)(?:[._-][\w-]+)?\.ya?ml$/i.test(lower) ||
+        lower === ".env.example" ||
+        lower === ".env.template" ||
         (lower.startsWith("appsettings") && lower.endsWith(".json")) ||
         ((lower.includes("openapi") || lower.includes("swagger")) && lower.endsWith(".json"));
       if (!isInteresting) continue;
@@ -107,20 +126,28 @@ function walkRepo(rootDir) {
   return files;
 }
 
-function extractConfigUrls(jsonObj, prefix = "", out = []) {
+const ENDPOINT_KEY_RE = /(?:url|uri|endpoint|baseaddress|host|broker|queue|topic)/i;
+const STUB_VALUE_RE = /^(?:|REPLACE_ME|CHANGE_ME|CHANGEME|TODO|TBD|PLACEHOLDER|__[A-Z0-9_]+__|\{\{[^}]+\}\}|<[^>]+>)$/i;
+
+function extractConfigUrls(jsonObj, prefix = "", out = [], stubKeys = null) {
   if (!jsonObj || typeof jsonObj !== "object") return out;
   for (const [k, v] of Object.entries(jsonObj)) {
     const keyPath = prefix ? `${prefix}:${k}` : k;
-    if (typeof v === "string" && /^https?:\/\//i.test(v.trim())) {
-      try {
-        const parsed = new URL(v.trim());
-        out.push({ key: keyPath, origin: parsed.origin, host: parsed.host.toLowerCase() });
-      } catch {
-        // Ignore malformed URLs
+    if (SENSITIVE_KEY_RE.test(k)) continue;
+    if (typeof v === "string") {
+      const trimmed = v.trim();
+      if (/^https?:\/\//i.test(trimmed)) {
+        try {
+          const parsed = new URL(trimmed);
+          out.push({ key: keyPath, origin: parsed.origin, host: parsed.host.toLowerCase() });
+        } catch {
+          // Ignore malformed URLs
+        }
+      } else if (stubKeys && ENDPOINT_KEY_RE.test(k) && STUB_VALUE_RE.test(trimmed)) {
+        stubKeys.push(keyPath);
       }
     } else if (v && typeof v === "object" && !Array.isArray(v)) {
-      if (/secret|token|password|apikey|connectionstring/i.test(k)) continue;
-      extractConfigUrls(v, keyPath, out);
+      extractConfigUrls(v, keyPath, out, stubKeys);
     }
   }
   return out;
@@ -162,11 +189,55 @@ function scanCsproj(text, info) {
   if (/Quartz|Hangfire|Microsoft\.Extensions\.Hosting/i.test(text)) info.capabilities.add("Batch/Worker");
 }
 
-function scanSignals(text, result) {
+function scanSignals(text, result, externalConfigRe = null) {
   if (RESILIENCE_RE.test(text)) result.signals.resilience = true;
   if (CORRELATION_RE.test(text)) result.signals.correlation = true;
   if (AUTH_HEADER_RE.test(text)) result.signals.authHeader = true;
   if (IDEMPOTENCY_RE.test(text)) result.signals.idempotency = true;
+  if (matchesExternalSecret(text, externalConfigRe)) {
+    result.signals.externalSecrets = true;
+    result.capabilities.add("ExternalSecrets");
+  }
+}
+
+function extractYamlConfigUrls(text, rel, service, externalConfigRe = null) {
+  if (matchesExternalSecret(text, externalConfigRe)) {
+    service.signals.externalSecrets = true;
+    service.capabilities.add("ExternalSecrets");
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = line.match(/^([A-Za-z0-9_.-]+)\s*:\s*['"]?(https?:\/\/[^\s'"]+)['"]?\s*$/);
+    if (!m) continue;
+    if (SENSITIVE_KEY_RE.test(m[1])) continue;
+    try {
+      const parsed = new URL(m[2]);
+      service.configUrls.push({ key: `${rel}:${m[1]}`, origin: parsed.origin, host: parsed.host.toLowerCase() });
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+}
+
+function extractEnvTemplateUrls(text, rel, service, externalConfigRe = null) {
+  if (matchesExternalSecret(text, externalConfigRe)) {
+    service.signals.externalSecrets = true;
+    service.capabilities.add("ExternalSecrets");
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = line.match(/^([A-Za-z0-9_.-]+)\s*=\s*['"]?(https?:\/\/[^\s'"]+)['"]?\s*$/);
+    if (!m) continue;
+    if (SENSITIVE_KEY_RE.test(m[1])) continue;
+    try {
+      const parsed = new URL(m[2]);
+      service.configUrls.push({ key: `${rel}:${m[1]}`, origin: parsed.origin, host: parsed.host.toLowerCase() });
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
 }
 
 function scanLaunchSettings(jsonObj, service) {
@@ -313,9 +384,9 @@ function parseHttpTarget(rawArg) {
   return { target: value, isLiteral: true, dynamicPrefix: "", pathHint: "" };
 }
 
-function scanTypeScriptOrJs(rawText, rel, result) {
+function scanTypeScriptOrJs(rawText, rel, result, externalConfigRe = null) {
   const text = stripCommentsPreserveLines(rawText);
-  scanSignals(text, result);
+  scanSignals(text, result, externalConfigRe);
   extractTsDtoFields(text, rel, result);
 
   // 1. NestJS controllers & endpoints (supports multiple @Controller classes per file)
@@ -421,9 +492,9 @@ function scanTypeScriptOrJs(rawText, rel, result) {
   }
 }
 
-function scanDotNet(rawText, rel, result) {
+function scanDotNet(rawText, rel, result, externalConfigRe = null) {
   const text = stripCommentsPreserveLines(rawText);
-  scanSignals(text, result);
+  scanSignals(text, result, externalConfigRe);
 
   // 1. Refit interfaces (multiple per file supported)
   for (const ifaceMatch of text.matchAll(/\binterface\s+(I[A-Z]\w*)[^{]*\{([^}]*)\}/gs)) {
@@ -556,7 +627,7 @@ function scanDotNet(rawText, rel, result) {
   }
 }
 
-function scanRepository(repoDir) {
+function scanRepository(repoDir, externalConfigRe = null) {
   const absDir = resolve(repoDir);
   const name = basename(absDir);
   const files = walkRepo(absDir);
@@ -571,13 +642,14 @@ function scanRepository(repoDir) {
     messaging: [],
     jobs: [],
     configUrls: [],
+    stubConfigKeys: [],
     ports: new Set(),
     aliases: new Set(),
     composeServices: [],
     openapiEndpoints: [],
     openapiSchemas: [],
     dtoFields: [],
-    signals: { resilience: false, correlation: false, authHeader: false, idempotency: false },
+    signals: { resilience: false, correlation: false, authHeader: false, idempotency: false, externalSecrets: false },
   };
 
   for (const f of files) {
@@ -588,8 +660,16 @@ function scanRepository(repoDir) {
       continue;
     }
     if (f.name === "package.json") {
+      if (matchesExternalSecret(text, externalConfigRe)) {
+        service.signals.externalSecrets = true;
+        service.capabilities.add("ExternalSecrets");
+      }
       scanPackageJson(text, service);
     } else if (f.name.endsWith(".csproj") || f.name.endsWith(".vbproj")) {
+      if (matchesExternalSecret(text, externalConfigRe)) {
+        service.signals.externalSecrets = true;
+        service.capabilities.add("ExternalSecrets");
+      }
       scanCsproj(text, service);
     } else if (f.name === "launchsettings.json") {
       try {
@@ -599,9 +679,13 @@ function scanRepository(repoDir) {
       }
     } else if (/^(?:docker-)?compose(?:\.[\w-]+)?\.ya?ml$/i.test(f.name)) {
       scanComposeYaml(text, service);
+    } else if (/^(?:values|configmap|externalsecret)(?:[._-][\w-]+)?\.ya?ml$/i.test(f.name)) {
+      extractYamlConfigUrls(text, f.rel, service, externalConfigRe);
+    } else if (f.name === ".env.example" || f.name === ".env.template") {
+      extractEnvTemplateUrls(text, f.rel, service, externalConfigRe);
     } else if (f.name.startsWith("appsettings") && f.name.endsWith(".json")) {
       try {
-        extractConfigUrls(JSON.parse(text), "", service.configUrls);
+        extractConfigUrls(JSON.parse(text), "", service.configUrls, service.stubConfigKeys);
       } catch {
         // Ignore non-strict JSON with comments
       }
@@ -612,9 +696,9 @@ function scanRepository(repoDir) {
         // Ignore invalid JSON
       }
     } else if (f.ext === ".cs" || f.ext === ".vb") {
-      scanDotNet(text, f.rel, service);
+      scanDotNet(text, f.rel, service, externalConfigRe);
     } else {
-      scanTypeScriptOrJs(text, f.rel, service);
+      scanTypeScriptOrJs(text, f.rel, service, externalConfigRe);
     }
   }
 
@@ -629,6 +713,7 @@ function scanRepository(repoDir) {
     messaging: service.messaging,
     jobs: service.jobs,
     configUrls: service.configUrls,
+    stubConfigKeys: [...new Set(service.stubConfigKeys)].sort(),
     ports: [...service.ports].sort(),
     aliases: [...service.aliases].sort(),
     composeServices: service.composeServices,
@@ -819,7 +904,7 @@ function computeOpenApiParity(services) {
   return { routeDrift, dtoDrift };
 }
 
-export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {}) {
+export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12, externalConfigPattern = null } = {}) {
   const normalizedRepos = [...new Set(
     (Array.isArray(repoDirs) ? repoDirs : [repoDirs])
       .flatMap((r) => String(r || "").split(","))
@@ -828,7 +913,8 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
       .map((r) => resolve(r)),
   )].filter((r) => existsSync(r));
 
-  const services = normalizedRepos.map((dir) => scanRepository(dir));
+  const externalConfigRe = compileExternalConfigRegex(externalConfigPattern);
+  const services = normalizedRepos.map((dir) => scanRepository(dir, externalConfigRe));
   // Reconcile docker-compose aliases and ports across all scanned repos
   for (const svc of services) {
     for (const cs of svc.composeServices) {
@@ -936,6 +1022,15 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   }
   if (openApiParity.routeDrift.length > 0 || openApiParity.dtoDrift.length > 0) {
     opportunities.push(`OpenAPI/DTO parity drift detected (${openApiParity.routeDrift.length} route mismatch(es), ${openApiParity.dtoDrift.length} DTO/schema mismatch(es)): align contracts before release.`);
+  }
+  const extSecretSvcs = services.filter((s) => s.signals.externalSecrets).map((s) => s.name);
+  if (extSecretSvcs.length > 0) {
+    opportunities.push(`External secret store detected in ${extSecretSvcs.join(", ")}: local appsettings*.json / .env.example may be stubbed or stale — verify runtime config in the dedicated config repo or mark secret-backed values UNVERIFIED (external secret store).`);
+  }
+  const stubbedSvcs = services.filter((s) => (s.stubConfigKeys?.length ?? 0) > 0);
+  if (stubbedSvcs.length > 0) {
+    const details = stubbedSvcs.map((s) => `${s.name} (${s.stubConfigKeys.slice(0, 3).join(", ")}${s.stubConfigKeys.length > 3 ? ", ..." : ""})`).join("; ");
+    opportunities.push(`Stubbed/empty endpoint config keys detected in ${details}: local appsettings*.json may be overridden by an external config repo or secret store — mark runtime values UNVERIFIED.`);
   }
 
   return {
@@ -1075,15 +1170,16 @@ function main(argv = process.argv.slice(2)) {
   const asJson = argv.includes("--json");
   const detail = argv.includes("--detail");
   const openapi = argv.includes("--openapi");
+  const externalConfigPattern = getFlag(argv, "--external-config-pattern");
   const maxDepthRaw = getFlag(argv, "--max-depth");
   const maxDepth = maxDepthRaw ? Math.max(1, Number.parseInt(maxDepthRaw, 10) || 12) : 12;
 
   if (repos.length === 0) {
-    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--openapi] [--summary] [--json]");
+    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--openapi] [--external-config-pattern <regex>] [--summary] [--json]");
     process.exit(1);
   }
 
-  const report = traceServiceFlow(repos, { entry, maxDepth });
+  const report = traceServiceFlow(repos, { entry, maxDepth, externalConfigPattern });
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
