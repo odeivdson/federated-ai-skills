@@ -858,6 +858,44 @@ export async function collectInsights({
     else actionableGuards[guard] = count;
   }
 
+function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards, runs, feedbackCandidates, parity }) {
+  const recs = [];
+  if (parity?.drifted) {
+    recs.push("Cross-IDE drift detected: run `node ~/.agents/federated-update.mjs --apply --force` to resync global copies.");
+  }
+  const topActionable = Object.entries(actionableGuards).sort((a, b) => b[1] - a[1])[0];
+  if (topActionable && topActionable[1] >= 5) {
+    recs.push(`Top recurring actionable guard: \`${topActionable[0]}\` (${topActionable[1]} hits) — fix root cause in repo or review false positives.`);
+  }
+  const totalActionable = Object.values(actionableGuards).reduce((sum, n) => sum + n, 0);
+  const totalAdvisory = Object.values(advisoryGuards).reduce((sum, n) => sum + n, 0);
+  if (totalAdvisory >= 10 && totalAdvisory >= totalActionable * 3) {
+    recs.push(`High advisory noise (${totalAdvisory} advisory vs ${totalActionable} actionable) — prefer shorter scoped sessions and \`--summary\` helper outputs.`);
+  }
+  for (const [name, s] of Object.entries(runs?.byPipeline ?? {})) {
+    if (s.aborted > 0 || s.humanCatches > 0 || s.avgRounds >= 2.5) {
+      recs.push(`Review \`${name}\` friction (avgRounds=${s.avgRounds}, aborted=${s.aborted}, humanCatches=${s.humanCatches}) and capture improvements in its skill/template.`);
+    }
+  }
+  if ((feedbackCandidates?.length ?? 0) > 0) {
+    const repoFlag = scope && scope !== "all" ? ` --repo ${scope}` : "";
+    recs.push(`After addressing recurring signals, acknowledge them with \`node ~/.agents/scripts/doctor.mjs --ack-signals${repoFlag}\`.`);
+  }
+  if ((runs?.totalRuns ?? 0) === 0) {
+    recs.push("No pipeline runs logged yet: completed reports auto-record on Stop hook (or use `run-log.mjs record` for non-report workflows).");
+  }
+  return recs;
+}
+
+  const recommendations = buildInsightsRecommendations({
+    scope: repo || "all",
+    actionableGuards,
+    advisoryGuards,
+    runs: runSummary,
+    feedbackCandidates,
+    parity,
+  });
+
   return {
     scope: repo || "all",
     catalogVersion,
@@ -874,6 +912,7 @@ export async function collectInsights({
     runs: runSummary,
     feedbackCandidates,
     parity,
+    recommendations,
   };
 }
 
@@ -930,6 +969,12 @@ export function formatInsights(report) {
     lines.push(
       `[OK] ${report.parity.installations.length} installation(s) in sync (${report.parity.installations.map((i) => i.id).join(", ")})`,
     );
+  }
+
+  const recommendations = report.recommendations ?? [];
+  if (recommendations.length > 0) {
+    lines.push(`--- Actionable Recommendations (${recommendations.length}) ---`);
+    for (const rec of recommendations) lines.push(`- ${rec}`);
   }
 
   return lines.join("\n");

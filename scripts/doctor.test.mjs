@@ -390,12 +390,15 @@ describe("checkInstallParity and collectInsights", () => {
       assert.equal(report.runs.totalRuns, 1);
       assert.equal(report.feedbackCandidates.length, 1);
       assert.equal(report.feedbackCandidates[0].component, "hygiene-check");
+      assert.ok(report.recommendations.some((r) => r.includes("hygiene-check")));
+      assert.ok(report.recommendations.some((r) => r.includes("--ack-signals --repo svc-a")));
 
       const text = formatInsights(report);
       assert.match(text, /=== Federated AI Skills Insights \[scope=svc-a\]/);
       assert.match(text, /\[actionable\] hygiene-check: 6/);
       assert.match(text, /pr-reviewer: runs=1/);
       assert.match(text, /\[OK\] 1 installation\(s\) in sync/);
+      assert.match(text, /--- Actionable Recommendations \(/);
 
       writeFile(
         artifactsDir,
