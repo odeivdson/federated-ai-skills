@@ -1062,6 +1062,8 @@ function recordAutoStopRun({ reportPath, content, rootDir, rounds, telemetryPath
   }
 }
 
+const MAX_REPORT_STOP_ROUNDS = 2;
+
 export function handleStop(
   payload,
   {
@@ -1090,37 +1092,64 @@ export function handleStop(
     const verification = verifyReport(content, rootDir);
 
     if (verification.errors.length > 0) {
-      entry.reportRounds = Number(entry.reportRounds ?? 0) + 1;
-      state[input.conversationId] = entry;
-      writeHookState(statePath, state);
+      const nextRound = Number(entry.reportRounds ?? 0) + 1;
+      if (nextRound <= MAX_REPORT_STOP_ROUNDS) {
+        entry.reportRounds = nextRound;
+        state[input.conversationId] = entry;
+        writeHookState(statePath, state);
+        recordHookEvent(
+          {
+            dialect: input.dialect,
+            event: "Stop",
+            guard: "evidence-gate-stop",
+            decision: "continue",
+            repo: inferRepoName(rootDir),
+          },
+          { telemetryPath, disableTelemetry },
+        );
+        const sample = verification.errors.slice(0, 4).join(" | ");
+        const attemptTag = ` (attempt ${nextRound}/${MAX_REPORT_STOP_ROUNDS})`;
+        return formatStopContinue(
+          input.dialect,
+          `[federated-evidence-gate]${attemptTag} Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
+        );
+      }
+
+      // Circuit breaker: avoid infinite Stop loops when report errors persist.
       recordHookEvent(
         {
           dialect: input.dialect,
           event: "Stop",
-          guard: "evidence-gate-stop",
-          decision: "continue",
+          guard: "evidence-gate-stop-max-rounds",
+          decision: "allow",
           repo: inferRepoName(rootDir),
         },
         { telemetryPath, disableTelemetry },
       );
-      const sample = verification.errors.slice(0, 4).join(" | ");
-      return formatStopContinue(
-        input.dialect,
-        `[federated-evidence-gate] Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
-      );
+      recordAutoStopRun({
+        reportPath: entry.lastReportPath,
+        content,
+        rootDir,
+        rounds: nextRound,
+        telemetryPath,
+        disableTelemetry,
+      });
+      delete entry.lastReportPath;
+      delete entry.errorCount;
+      delete entry.reportRounds;
+    } else {
+      recordAutoStopRun({
+        reportPath: entry.lastReportPath,
+        content,
+        rootDir,
+        rounds: Number(entry.reportRounds ?? 0) + 1,
+        telemetryPath,
+        disableTelemetry,
+      });
+      delete entry.lastReportPath;
+      delete entry.errorCount;
+      delete entry.reportRounds;
     }
-
-    recordAutoStopRun({
-      reportPath: entry.lastReportPath,
-      content,
-      rootDir,
-      rounds: Number(entry.reportRounds ?? 0) + 1,
-      telemetryPath,
-      disableTelemetry,
-    });
-    delete entry.lastReportPath;
-    delete entry.errorCount;
-    delete entry.reportRounds;
   }
 
   if (entry.dirtyCode && !entry.testReminderSent) {

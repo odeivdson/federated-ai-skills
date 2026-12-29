@@ -250,6 +250,53 @@ describe("hook-guard", () => {
     }
   });
 
+  it("Stop circuit breaker stops looping after MAX_REPORT_STOP_ROUNDS persistent evidence errors", () => {
+    const fx = makeFixture();
+    try {
+      const reportPath = join(fx.tempBaseDir, "repo", "20261229-090000-code-review-report.md");
+      mkdirSync(join(fx.tempBaseDir, "repo"), { recursive: true });
+      writeFileSync(reportPath, "# Review\nMissing context isolation.\n", "utf8");
+
+      handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-cb",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "write_to_file", args: { TargetFile: reportPath } },
+        },
+        { baseDir: fx.tempBaseDir },
+      );
+
+      const payload = {
+        hookEventName: "Stop",
+        conversationId: "conv-cb",
+        cwd: fx.repoDir,
+        artifactDirectoryPath: fx.artifactDir,
+        terminationReason: "NO_TOOL_CALL",
+        continuationActive: false,
+      };
+
+      const round1 = handleStop(payload, { baseDir: fx.tempBaseDir });
+      assert.equal(round1.decision, "continue");
+      assert.match(round1.reason, /attempt 1\/2/);
+
+      const round2 = handleStop(payload, { baseDir: fx.tempBaseDir });
+      assert.equal(round2.decision, "continue");
+      assert.match(round2.reason, /attempt 2\/2/);
+
+      // 3rd Stop trips circuit breaker, clears stale report state, and allows completion
+      const round3 = handleStop(payload, { baseDir: fx.tempBaseDir });
+      assert.deepEqual(round3, {});
+
+      // Subsequent Stop does not re-trigger on the cleared report
+      const round4 = handleStop(payload, { baseDir: fx.tempBaseDir });
+      assert.deepEqual(round4, {});
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
   it("PostToolUse skips verify-evidence on non-critical reports (e.g., postmortem) and checks .bpmn files", () => {
     const fx = makeFixture();
     try {

@@ -58,4 +58,24 @@ describe("pr-triage", () => {
     assert.equal(bigRes.changedLines, 405);
     assert.ok(bigRes.triggers.includes("large-diff"));
   });
+
+  it("avoids false-positive auth-security escalation on docs, tests, and generic filenames", () => {
+    const docRes = triageDiff({ files: ["docs/security.md", "docs/auth-guide.md"], diffText: "+note" });
+    assert.equal(docRes.riskTier, "LOW");
+    assert.deepEqual(docRes.touchedAuth, []);
+
+    const genericRes = triageDiff({
+      files: ["src/author.ts", "src/tokenizer.ts", "src/design-tokens.css", "src/auth.test.ts"],
+      diffText: "+const x = 1;",
+    });
+    assert.equal(genericRes.riskTier, "MEDIUM");
+    assert.deepEqual(genericRes.touchedAuth, []);
+
+    const realAuthRes = triageDiff({
+      files: ["src/AuthService.ts", "src/OAuth2Client.cs", "src/AuthService.test.ts"],
+      diffText: "+validate();",
+    });
+    assert.equal(realAuthRes.riskTier, "HIGH");
+    assert.deepEqual(realAuthRes.touchedAuth, ["src/AuthService.ts", "src/OAuth2Client.cs"]);
+  });
 });

@@ -15,11 +15,45 @@ import { fileURLToPath } from "node:url";
 const CONTRACT_RE = /(?:^|\/)(?:contracts?|openapi|asyncapi|schemas?)\/|(?:\.proto|\.avsc|openapi\.ya?ml|asyncapi\.ya?ml)$/i;
 const MIGRATION_RE = /(?:^|\/)(?:migrations?|ddl|liquibase|flyway)\/|\.sql$/i;
 const BPMN_RE = /\.(?:bpmn|dmn|form)$/i;
-const AUTH_RE = /(?:auth|oauth|jwt|iam|rbac|security|permission|token|secret|login|session)/i;
+const AUTH_WORDS = new Set([
+  "auth",
+  "authn",
+  "authz",
+  "authentication",
+  "authorization",
+  "oauth",
+  "oauth2",
+  "jwt",
+  "iam",
+  "rbac",
+  "security",
+  "permission",
+  "permissions",
+  "token",
+  "tokens",
+  "secret",
+  "secrets",
+  "login",
+  "session",
+  "sessions",
+]);
+const DESIGN_TOKEN_RE = /(?:^|\/)design[-_]?tokens?(?:$|\/|\.)/i;
+const OAUTH_CAMEL_RE = /oauth2?/i;
 const DOC_ONLY_RE = /\.(?:md|txt|rst|adoc)$/i;
 const TEST_RE = /(?:\.test\.|\.spec\.|Tests?\.cs$|_test\.go$|test_.*\.py$|(?:^|\/)tests?\/)/i;
 const GENERATED_RE = /(?:^|\/)(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|packages\.lock\.json|dist\/|coverage\/|build\/)|(?:\.min\.js|\.min\.css|\.map|\.snap|\.generated\.\w+)$/i;
 const SUPPRESSION_RE = /\[ExcludeFromCodeCoverage\]|\/\*\s*(?:istanbul|c8)\s+ignore\b|#\s*pragma:\s*no\s+cover\b|\bNOSONAR\b/i;
+
+function isAuthSensitivePath(filePath) {
+  if (DESIGN_TOKEN_RE.test(filePath)) return false;
+  if (OAUTH_CAMEL_RE.test(filePath)) return true;
+  const parts = filePath
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .split(/[/\\._-]+/)
+    .filter(Boolean);
+  return parts.some((p) => AUTH_WORDS.has(p));
+}
 
 export function triageDiff({ files = [], diffText = "" } = {}) {
   const allFiles = files.filter(Boolean).map((f) => f.replaceAll("\\", "/"));
@@ -28,9 +62,9 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
   const touchedContracts = cleanFiles.filter((f) => CONTRACT_RE.test(f));
   const touchedMigrations = cleanFiles.filter((f) => MIGRATION_RE.test(f));
   const touchedBpmn = cleanFiles.filter((f) => BPMN_RE.test(f));
-  const touchedAuth = cleanFiles.filter((f) => AUTH_RE.test(f));
   const touchedTests = cleanFiles.filter((f) => TEST_RE.test(f));
   const sourceFiles = cleanFiles.filter((f) => !DOC_ONLY_RE.test(f) && !TEST_RE.test(f));
+  const touchedAuth = sourceFiles.filter((f) => isAuthSensitivePath(f));
 
   const diffLines = diffText.split(/\r?\n/);
   const addedLines = [];

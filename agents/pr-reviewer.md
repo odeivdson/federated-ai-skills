@@ -47,7 +47,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Phase 0: Risk & Depth Triage
 
-Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs` if outside this repo) when reviewing a local branch/diff to classify risk deterministically with minimal tokens, then adapt review depth accordingly:
+Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs` if outside this repo) when reviewing a local branch/diff to classify risk deterministically with minimal tokens, then adapt review depth accordingly. For `LOW`/`MEDIUM` diffs, execute in a **single pass** (no parallel subagents, no blocking `git ls-remote`). For `HIGH` diffs, emit a brief progress update listing which checks/subagents are starting before fanning out:
 
 | Risk Tier | Trigger Signals | Required Review Depth |
 | :--- | :--- | :--- |
@@ -106,4 +106,4 @@ Evaluate the diff against `templates/code-review-checklist.md` and `templates/pu
 - Populate the **Regression & Blast Radius Check** and **Findings** table with exact `file:line` citations, `Epistemic Status`, and `Falsification Check`.
 - Record only directly observed **Verification & Test Evidence**.
 - Enforce `Merge Verdict: REQUEST_CHANGES` whenever any `CRITICAL` finding or `Regression: FAIL` finding exists.
-- **Output Destination (when writing a report file):** Save via `node scripts/artifact-path.mjs code-review-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); **never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).
+- **Output Destination (when writing a report file):** Save the canonical **Markdown (`.md`)** report via `node scripts/artifact-path.mjs code-review-report.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs` / `~/.gemini/config/scripts/artifact-path.mjs` → `<SystemDrive>\temp\federated-ai-skills\<repo>\...` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS); generate the companion `.html` only on demand (when requested or for executive/release sharing) to keep review latency low. **Never** save inside the target Git repo or IDE-internal artifact directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`).
