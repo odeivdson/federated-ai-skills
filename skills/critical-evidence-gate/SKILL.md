@@ -1,6 +1,6 @@
 ---
 name: critical-evidence-gate
-version: 1.0.1
+version: 1.0.2
 status: stable
 layer: public-core
 compatible_with:
@@ -21,7 +21,7 @@ context_contract:
 
 # Critical Evidence Gate
 
-Cross-cutting anti-bias and evidence-verification protocol for critical read-only analyses (Code Review, Security Audit, Application Audit, Bug/Incident RCA, and DLQ Triage). Prevents confirmation bias, conversational anchoring, and unsupported severity claims.
+Cross-cutting anti-bias and evidence-verification protocol for critical read-only analyses (Code Review, Security Audit, Application Audit, Bug/Incident RCA, DLQ Triage, Camunda BPMN/DMN, and Legacy/Sybase Impact Maps). Prevents confirmation bias, conversational anchoring, blind spots, and unsupported severity claims.
 
 ## Context Resolution Protocol
 
@@ -52,3 +52,13 @@ Cross-cutting anti-bias and evidence-verification protocol for critical read-onl
 5. **Report Output Path & Deterministic Verification:**
    - When writing a report file, always resolve `<report-path>` via `node scripts/artifact-path.mjs <report-name.ext> --mkdir` (or `node ~/.agents/scripts/artifact-path.mjs ...` / `node ~/.gemini/config/scripts/artifact-path.mjs ...` → `<SystemDrive>\temp\federated-ai-skills\<repo>\<YYYYMMDD-HHMMSS>-<slug>.<ext>` on Windows, `/tmp/federated-ai-skills/<repo>/...` on Linux/macOS, overridable via `FEDERATED_ARTIFACTS_DIR` or explicit user path). **Never** write generated reports inside the target Git working tree or IDE-internal artifact/brain directories (e.g., Antigravity `<appDataDir>/brain/<conversation-id>/`, `~/.gemini/...`); write as a regular file (without IDE `ArtifactMetadata`) and print the saved path.
    - Before returning the final report, run `node scripts/verify-evidence.mjs <report-path>` (or `~/.agents/scripts/verify-evidence.mjs <report-path>`, if present) to verify all cited `file:line` references exist and all high-severity findings include `Epistemic Status` and `Falsification Check`.
+
+## Deep-Trace & Reverse-Caller Protocol (Blind-Spot Elimination)
+
+Apply depth-first forward and reverse tracing proportional to the stack — **never stop at the first match** or shallow 1-hop reads:
+
+- **SQL / Stored Procedures (Sybase, T-SQL, PL-SQL, PL-pgSQL):** Run `analyze-sql-proc.mjs <file.sql> --repo <dir> --trace` (default `--max-depth 12`, detects ancestor back-edge cycles, shared `#temp` contracts, tables read/written, and unresolved child procs) **and** `--find-callers <proc-or-prefix> --repo <dir> [--prefix]` (catches direct, dynamic-SQL, commented-out, cross-directory variant, and VB6/VB.NET/C# callers).
+- **Application Code (`C#`, `VB.NET`/`VB6`, `TS`/`JS`, `Java`, `Python`, `Go`):** Trace forward call chains to side effects (DB/HTTP/queue) checking for recursion/cycles, and sweep backward by symbol/prefix across sibling services, jobs, tests, DI bindings, reflection, and config/string references.
+- **Camunda BPMN/DMN:** Trace `callActivity`, embedded subprocesses, message/signal correlations, and delegates alongside `check-bpmn.mjs` / `diff-bpmn-summary.mjs`.
+- **Events / Queues / APIs:** Trace end-to-end `producer -> topic/queue/endpoint -> consumer -> DLQ / retry / idempotency`.
+- **Existing Report Re-Evaluation (`.md`/`.html`):** Explicitly probe every listed `UNVERIFIED` or blind-spot item in the repository before updating the verdict, recording newly proven paths or remaining unknowns.
