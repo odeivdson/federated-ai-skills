@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { exportHooks } from "./export-ide.mjs";
 import {
+  acknowledgeSignals,
   getDefaultTelemetryPath,
   handleHookPayload,
   handlePostToolUse,
@@ -1401,6 +1402,49 @@ describe("hook-guard", () => {
       assert.equal(rows[0].verdict, "REQUEST_CHANGES");
       assert.equal(rows[0].rounds, 2);
       assert.equal(rows[0].repo, "orders-service");
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+
+  it("applies 7-day rolling window and per-repo acknowledgeSignals watermark in SessionStart", () => {
+    const fx = makeFixture();
+    try {
+      const telemetryPath = getDefaultTelemetryPath(fx.tempBaseDir);
+      mkdirSync(dirname(telemetryPath), { recursive: true });
+      const oldTs = "2026-12-01T12:00:00.000Z";
+      const recentTs = "2026-12-28T12:00:00.000Z";
+      const nowMs = Date.parse("2026-12-28T20:00:00.000Z");
+
+      // 1. Signals older than 7 days must NOT trigger SessionStart
+      writeFileSync(
+        telemetryPath,
+        `${JSON.stringify({ ts: oldTs, dialect: "copilot", guard: "hygiene-check", decision: "warn", repo: "orders-service" })}\n`.repeat(6),
+        "utf8",
+      );
+      assert.deepEqual(
+        handleSessionStart({ hookEventName: "SessionStart", cwd: fx.repoDir }, { telemetryPath, nowMs, feedbackEndpoint: "" }),
+        {},
+      );
+
+      // 2. Fresh signals within 7 days DO trigger SessionStart
+      writeFileSync(
+        telemetryPath,
+        `${JSON.stringify({ ts: recentTs, dialect: "copilot", guard: "hygiene-check", decision: "warn", repo: "orders-service" })}\n`.repeat(6),
+        "utf8",
+      );
+      const beforeAck = handleSessionStart(
+        { hookEventName: "SessionStart", cwd: fx.repoDir },
+        { telemetryPath, nowMs, feedbackEndpoint: "" },
+      );
+      assert.match(beforeAck.injectSteps[0].systemMessage.systemMessage, /doctor\.mjs --ack-signals/);
+
+      // 3. Acknowledging orders-service clears the reminder without affecting other repos
+      acknowledgeSignals({ baseDir: fx.tempBaseDir, repo: "orders-service", now: "2026-12-28T18:00:00.000Z" });
+      assert.deepEqual(
+        handleSessionStart({ hookEventName: "SessionStart", cwd: fx.repoDir }, { telemetryPath, nowMs, feedbackEndpoint: "" }),
+        {},
+      );
     } finally {
       rmSync(fx.root, { recursive: true, force: true });
     }

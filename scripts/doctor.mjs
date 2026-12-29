@@ -17,7 +17,13 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, parseContextYaml } from "./check-context.mjs";
 import { buildFeedbackPayloads, loadCatalogMetadata } from "./feedback-reporter.mjs";
-import { getDefaultTelemetryPath, NON_BLOCKING_TELEMETRY_GUARDS, summarizeHookEvents } from "./hook-guard.mjs";
+import {
+  acknowledgeSignals,
+  getDefaultTelemetryPath,
+  NON_BLOCKING_TELEMETRY_GUARDS,
+  readSignalAckTimestamp,
+  summarizeHookEvents,
+} from "./hook-guard.mjs";
 import { getDefaultArtifactsBaseDir, resolveDefaultRunLogPath, summarizeRunLog } from "./run-log.mjs";
 import { ROOT } from "./validate-repo.mjs";
 
@@ -826,12 +832,19 @@ export function collectInsights({
   const { catalogVersion, knownComponents } = loadCatalogMetadata(resolve(root, "catalog.json"));
   const telemetryPath = getDefaultTelemetryPath(baseDir);
   const runsLogPath = resolveDefaultRunLogPath({ cwd, baseDir });
+  const acknowledgedAt = readSignalAckTimestamp(baseDir, repo);
   const hookSummary = summarizeHookEvents(telemetryPath, { repo });
   const runSummary = summarizeRunLog(runsLogPath, { repo });
+  const unackedHooks = acknowledgedAt
+    ? summarizeHookEvents(telemetryPath, { repo, since: acknowledgedAt, strictSince: true })
+    : hookSummary;
+  const unackedRuns = acknowledgedAt
+    ? summarizeRunLog(runsLogPath, { repo, since: acknowledgedAt, strictSince: true })
+    : runSummary;
   const parity = checkInstallParity({ homeDir });
   const feedbackCandidates = buildFeedbackPayloads({
-    runSummary,
-    hookSummary,
+    runSummary: unackedRuns,
+    hookSummary: unackedHooks,
     catalogVersion,
     knownComponents,
   });
@@ -846,6 +859,7 @@ export function collectInsights({
   return {
     scope: repo || "all",
     catalogVersion,
+    acknowledgedAt,
     sources: {
       telemetryPath,
       runsLogPath,
@@ -864,6 +878,9 @@ export function collectInsights({
 export function formatInsights(report) {
   const lines = [`=== Federated AI Skills Insights [scope=${report.scope}] (catalog v${report.catalogVersion}) ===`];
   lines.push(`Sources: hooks=${report.sources.telemetryPath} | runs=${report.sources.runsLogPath}`);
+  if (report.acknowledgedAt) {
+    lines.push(`Signals acknowledged up to: ${report.acknowledgedAt}`);
+  }
 
   lines.push(`--- Hook Interventions (${report.hooks.totalInterventions}) ---`);
   const actionable = Object.entries(report.hooks.actionableGuards).sort((a, b) => b[1] - a[1]);
@@ -923,6 +940,15 @@ function main() {
     const idx = args.indexOf(flag);
     return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
   };
+  if (args.includes("--ack-signals")) {
+    const ack = acknowledgeSignals({ repo: getFlagValue("--repo") });
+    if (asJson) {
+      console.log(JSON.stringify(ack, null, 2));
+    } else {
+      console.log(`ACKNOWLEDGED: signals for scope='${ack.scope}' up to ${ack.acknowledgedAt} -> ${ack.ackPath}`);
+    }
+    return 0;
+  }
   if (args.includes("--diagnose-hooks")) {
     const report = diagnoseHooks({ root: ROOT });
     if (asJson) {

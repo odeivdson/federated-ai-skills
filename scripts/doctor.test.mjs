@@ -396,6 +396,17 @@ describe("checkInstallParity and collectInsights", () => {
       assert.match(text, /\[actionable\] hygiene-check: 6/);
       assert.match(text, /pr-reviewer: runs=1/);
       assert.match(text, /\[OK\] 1 installation\(s\) in sync/);
+
+      writeFile(
+        artifactsDir,
+        "_signal-ack.json",
+        JSON.stringify({ repos: { "svc-a": "2026-12-29T00:00:00.000Z" } }),
+      );
+      const afterAck = collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
+      assert.equal(afterAck.acknowledgedAt, "2026-12-29T00:00:00.000Z");
+      assert.equal(afterAck.hooks.totalInterventions, 14);
+      assert.equal(afterAck.feedbackCandidates.length, 0);
+      assert.match(formatInsights(afterAck), /Signals acknowledged up to: 2026-12-29T00:00:00.000Z/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

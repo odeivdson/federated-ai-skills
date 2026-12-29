@@ -64,11 +64,14 @@ export function toGithubRawCatalogUrl(remoteUrl, branch = DEFAULT_BRANCH) {
   return null;
 }
 
-export function diffCatalogs(localState, remoteCatalog) {
+export function diffCatalogs(localState, remoteCatalog, { remoteCommit = null } = {}) {
   const changes = [];
   const localCatalogVersion = localState?.catalogVersion ?? "0.0.0";
   const remoteCatalogVersion = remoteCatalog?.catalogVersion ?? "0.0.0";
   const catalogChanged = compareSemver(remoteCatalogVersion, localCatalogVersion) > 0;
+  const localCommit = typeof localState?.gitCommit === "string" && localState.gitCommit.trim() ? localState.gitCommit.trim() : null;
+  const normalizedRemoteCommit = typeof remoteCommit === "string" && remoteCommit.trim() ? remoteCommit.trim() : null;
+  const commitChanged = Boolean(localCommit && normalizedRemoteCommit && localCommit !== normalizedRemoteCommit);
 
   const sections = [
     ["skill", "skills"],
@@ -89,10 +92,13 @@ export function diffCatalogs(localState, remoteCatalog) {
   }
 
   return {
-    hasUpdates: catalogChanged || changes.length > 0,
+    hasUpdates: catalogChanged || changes.length > 0 || commitChanged,
     catalogChanged,
+    commitChanged,
     localCatalogVersion,
     remoteCatalogVersion,
+    localCommit,
+    remoteCommit: normalizedRemoteCommit,
     changes,
   };
 }
@@ -124,6 +130,30 @@ export function assertSafeGitRemote(value) {
     throw new Error(`Unsupported git remote scheme: ${trimmed}. Only https://, ssh://, or git@host:path are allowed.`);
   }
   return trimmed;
+}
+
+export function fetchRemoteHeadCommit({
+  gitRemote = DEFAULT_REMOTE,
+  gitBranch = DEFAULT_BRANCH,
+  timeoutMs = 3000,
+  execGit = execFileSync,
+} = {}) {
+  try {
+    const safeRemote = assertSafeGitRemote(gitRemote);
+    const safeBranch = assertSafeGitRef(gitBranch, "branch");
+    const out = execGit(
+      "git",
+      ["-c", "protocol.ext.allow=never", "ls-remote", "--", safeRemote, `refs/heads/${safeBranch}`],
+      {
+        encoding: "utf8",
+        timeout: timeoutMs,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    ).trim();
+    return out.split(/\s+/)[0] || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchRemoteCatalog({
@@ -234,6 +264,7 @@ async function main() {
         "Options:",
         "  --check-only     Only check git for newer versions without prompting or applying",
         "  --apply, --yes   Download latest from git and replace installed files in ~",
+        "  --force          Re-sync git cache and reinstall even when version/commit matches",
         "  --build-mcps     Also run npm install && npm run build for cached MCP packages",
         "  --remote <url>   Override git remote URL (or set FEDERATED_SKILLS_REMOTE)",
         "  --json           Output check result as JSON",
@@ -249,7 +280,8 @@ async function main() {
   };
 
   const checkOnly = args.includes("--check-only");
-  const apply = args.includes("--apply") || args.includes("--yes");
+  const force = args.includes("--force");
+  const apply = args.includes("--apply") || args.includes("--yes") || force;
   const buildMcps = args.includes("--build-mcps");
   const jsonOut = args.includes("--json");
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
@@ -261,7 +293,7 @@ async function main() {
   const gitBranch = localState.gitBranch ?? DEFAULT_BRANCH;
 
   const remote = await fetchRemoteCatalog({ gitRemote, gitBranch });
-  if (remote.error) {
+  if (remote.error && !force) {
     if (jsonOut) {
       console.log(JSON.stringify({ status: "offline_or_error", error: remote.error }));
     } else {
@@ -270,20 +302,30 @@ async function main() {
     return 0;
   }
 
-  if (!remote.catalog) {
+  let hasMcpUpdates = false;
+  if (!remote.error && !remote.catalog) {
     const commitChanged = remote.remoteCommit && localState.gitCommit && remote.remoteCommit !== localState.gitCommit;
     if (jsonOut) {
       console.log(JSON.stringify({ status: commitChanged ? "commit_changed" : "up_to_date", ...remote }));
     } else {
       console.log(commitChanged ? `Newer commit detected on ${gitBranch}: ${remote.remoteCommit}` : "Up to date.");
     }
-    if (!commitChanged || checkOnly) return 0;
-  } else {
-    const diff = diffCatalogs(localState, remote.catalog);
+    if ((!commitChanged && !force) || checkOnly) return 0;
+  } else if (!remote.error) {
+    let diff = diffCatalogs(localState, remote.catalog);
+    if (!diff.hasUpdates && localState.gitCommit) {
+      const remoteCommit = fetchRemoteHeadCommit({ gitRemote, gitBranch });
+      diff = diffCatalogs(localState, remote.catalog, { remoteCommit });
+    }
+    hasMcpUpdates = diff.changes.some((c) => c.kind === "mcp");
     if (jsonOut) {
       console.log(JSON.stringify({ status: diff.hasUpdates ? "updates_available" : "up_to_date", ...diff }));
     } else if (!diff.hasUpdates) {
-      console.log(`All installed skills, agents, and MCPs are up to date (catalog v${diff.localCatalogVersion}).`);
+      console.log(`All installed skills, agents, scripts, and MCPs are up to date (catalog v${diff.localCatalogVersion}).`);
+    } else if (diff.commitChanged && !diff.catalogChanged && diff.changes.length === 0) {
+      console.log(
+        `Newer scripts/templates commit available on ${gitBranch} (${diff.localCommit.slice(0, 7)} -> ${diff.remoteCommit.slice(0, 7)}, catalog v${diff.remoteCatalogVersion}).`,
+      );
     } else {
       console.log(
         `Updates available in git (local catalog v${diff.localCatalogVersion} -> remote v${diff.remoteCatalogVersion}):`,
@@ -293,7 +335,7 @@ async function main() {
       }
     }
 
-    if (!diff.hasUpdates || checkOnly) return 0;
+    if ((!diff.hasUpdates && !force) || checkOnly) return 0;
   }
 
   let shouldApply = apply;
@@ -302,9 +344,6 @@ async function main() {
   }
 
   if (shouldApply) {
-    const hasMcpUpdates = remote.catalog
-      ? diffCatalogs(localState, remote.catalog).changes.some((c) => c.kind === "mcp")
-      : false;
     const cacheDir = syncGitCacheAndInstall({
       homeDir,
       gitRemote,
@@ -321,6 +360,12 @@ async function main() {
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+if (isMain) {
   process.exit(await main());
 }

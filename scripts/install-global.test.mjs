@@ -103,6 +103,9 @@ describe("install-global", () => {
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "hook-guard.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "parse-test-results-xray.mjs")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "scripts", "validate-repo.mjs")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "templates", "pre-commit-hygiene.template")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "templates", "ci-hygiene-gate-azure-devops.yml.template")), true);
+      assert.equal(existsSync(join(fakeHome, ".gemini", "config", "templates", "ci-hygiene-gate-github.yml.template")), true);
       assert.equal(existsSync(join(fakeHome, ".gemini", "config", "federated-update.mjs")), true);
 
       const hooksPath = join(fakeHome, ".gemini", "config", "hooks.json");

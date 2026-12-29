@@ -41,7 +41,7 @@ describe("analyze-sql-proc", () => {
     try {
       const mainFile = join(dir, "P_Approve.sql");
       writeFileSync(mainFile, "-- main\n", "utf8");
-      writeFileSync(join(dir, "P_Approve_alfa.sql"), "-- variant\n", "utf8");
+      writeFileSync(join(dir, "P_Approve_alpha.sql"), "-- variant\n", "utf8");
       writeFileSync(join(dir, "P_Other.sql"), "-- unrelated\n", "utf8");
 
       const sql = `
@@ -59,10 +59,10 @@ describe("analyze-sql-proc", () => {
       assert.equal(settle.count, 3);
       assert.equal(settle.lines.length, 3);
       assert.equal(r.counts.destructiveDdl, 1);
-      assert.deepEqual(r.siblingVariants, ["P_Approve_alfa.sql"]);
+      assert.deepEqual(r.siblingVariants, ["P_Approve_alpha.sql"]);
       assert.ok(r.warnings.some((w) => w.includes("called 3 times")));
       assert.ok(r.warnings.some((w) => w.includes("Destructive non-temp DDL")));
-      assert.ok(r.warnings.some((w) => w.includes("P_Approve_alfa.sql")));
+      assert.ok(r.warnings.some((w) => w.includes("P_Approve_alpha.sql")));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -127,4 +127,32 @@ describe("check-updates", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("detects script/template-only updates via remoteCommit even when catalogVersion is unchanged", () => {
+    const localState = {
+      catalogVersion: "1.5.16",
+      gitCommit: "aaaaaaa",
+      versions: {
+        skills: { "spec-to-plan": "1.0.0" },
+        agents: {},
+        mcps: {},
+      },
+    };
+    const remoteCatalog = {
+      catalogVersion: "1.5.16",
+      skills: [{ name: "spec-to-plan", version: "1.0.0" }],
+      agents: [],
+      mcps: [],
+    };
+
+    const same = diffCatalogs(localState, remoteCatalog, { remoteCommit: "aaaaaaa" });
+    assert.equal(same.hasUpdates, false);
+    assert.equal(same.commitChanged, false);
+
+    const changed = diffCatalogs(localState, remoteCatalog, { remoteCommit: "bbbbbbb" });
+    assert.equal(changed.hasUpdates, true);
+    assert.equal(changed.catalogChanged, false);
+    assert.equal(changed.commitChanged, true);
+    assert.equal(changed.changes.length, 0);
+  });
 });

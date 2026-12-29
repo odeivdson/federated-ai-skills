@@ -428,12 +428,70 @@ function recordHookEvent(
 }
 
 export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
+export const DEFAULT_SIGNAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath(), { repo = null } = {}) {
+export function getDefaultSignalAckPath(baseDir = getDefaultArtifactsBaseDir()) {
+  return join(baseDir, "_signal-ack.json");
+}
+
+export function readSignalAckTimestamp(baseDir = getDefaultArtifactsBaseDir(), repo = null) {
+  const ackPath = getDefaultSignalAckPath(baseDir);
+  if (!existsSync(ackPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(ackPath, "utf8"));
+    const globalIso = typeof parsed?.global === "string" ? parsed.global : null;
+    const repoKey = repo ? String(repo).trim().toLowerCase() : null;
+    const repoIso = repoKey && typeof parsed?.repos?.[repoKey] === "string" ? parsed.repos[repoKey] : null;
+    if (globalIso && repoIso) {
+      return Date.parse(repoIso) >= Date.parse(globalIso) ? repoIso : globalIso;
+    }
+    return repoIso || globalIso || null;
+  } catch {
+    return null;
+  }
+}
+
+export function acknowledgeSignals({
+  baseDir = getDefaultArtifactsBaseDir(),
+  repo = null,
+  now = new Date().toISOString(),
+} = {}) {
+  const ackPath = getDefaultSignalAckPath(baseDir);
+  let state = { repos: {} };
+  if (existsSync(ackPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(ackPath, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        state = {
+          ...(typeof parsed.global === "string" ? { global: parsed.global } : {}),
+          repos: parsed.repos && typeof parsed.repos === "object" ? { ...parsed.repos } : {},
+        };
+      }
+    } catch {
+      state = { repos: {} };
+    }
+  }
+  const repoKey = repo ? String(repo).trim().toLowerCase() : null;
+  if (repoKey) {
+    state.repos[repoKey] = now;
+  } else {
+    state.global = now;
+  }
+  mkdirSync(dirname(ackPath), { recursive: true });
+  writeFileSync(ackPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  return { ackPath, scope: repo || "all", acknowledgedAt: now };
+}
+
+export function summarizeHookEvents(
+  telemetryPath = getDefaultTelemetryPath(),
+  { repo = null, since = null, strictSince = false } = {},
+) {
   if (!telemetryPath || !existsSync(telemetryPath)) {
     return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {}, byDialect: {} };
   }
   const repoFilter = repo ? String(repo).trim().toLowerCase() : null;
+  const sinceMs = since ? Date.parse(since) : Number.NaN;
+  const hasSince = Number.isFinite(sinceMs);
   const lines = readFileSync(telemetryPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
   const byGuard = {};
   const byDecision = {};
@@ -451,6 +509,14 @@ export function summarizeHookEvents(telemetryPath = getDefaultTelemetryPath(), {
     if (!row?.guard) continue;
     if (repoFilter && String(row.repo ?? "").trim().toLowerCase() !== repoFilter) {
       continue;
+    }
+    if (hasSince) {
+      const rowMs = row.ts ? Date.parse(row.ts) : Number.NaN;
+      if (Number.isFinite(rowMs)) {
+        if (rowMs <= sinceMs) continue;
+      } else if (strictSince) {
+        continue;
+      }
     }
     totalInterventions++;
     byGuard[row.guard] = (byGuard[row.guard] ?? 0) + 1;
@@ -1136,14 +1202,21 @@ export function handlePreCompact(
   return { systemMessage: parts.join(" ") };
 }
 
-function hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo = null }) {
+function hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo = null, nowMs = Date.now() }) {
+  const baseDir = telemetryPath ? dirname(telemetryPath) : getDefaultArtifactsBaseDir();
+  const ackIso = readSignalAckTimestamp(baseDir, repo);
+  const ackMs = ackIso ? Date.parse(ackIso) : Number.NaN;
+  const windowMs = nowMs - DEFAULT_SIGNAL_WINDOW_MS;
+  const since = Number.isFinite(ackMs) && ackMs > windowMs ? ackIso : new Date(windowMs).toISOString();
+  const strictSince = Number.isFinite(ackMs);
+
   const runChecks = [
     { file: repoRunsFile, filter: null },
     { file: globalRunsFile, filter: repo },
   ];
   for (const { file, filter } of runChecks) {
     if (!file || !existsSync(file)) continue;
-    const runSummary = filter ? summarizeRunLog(file, { repo: filter }) : summarizeRunLog(file);
+    const runSummary = summarizeRunLog(file, { repo: filter, since, strictSince });
     for (const stats of Object.values(runSummary.byPipeline ?? {})) {
       const runs = Number(stats?.runs ?? 0);
       if (Number(stats?.aborted ?? 0) >= 2) return true;
@@ -1153,7 +1226,7 @@ function hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath
     }
   }
   const hookSummary = telemetryPath && existsSync(telemetryPath)
-    ? summarizeHookEvents(telemetryPath, { repo })
+    ? summarizeHookEvents(telemetryPath, { repo, since, strictSince })
     : { totalInterventions: 0, byGuard: {} };
   for (const [guard, count] of Object.entries(hookSummary.byGuard ?? {})) {
     if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) continue;
@@ -1168,6 +1241,7 @@ export function handleSessionStart(
     dialect: forcedDialect = "auto",
     telemetryPath = getDefaultTelemetryPath(),
     feedbackEndpoint = process.env.FEDERATED_FEEDBACK_ENDPOINT,
+    nowMs = Date.now(),
   } = {},
 ) {
   const input = normalizeInput(payload, forcedDialect);
@@ -1191,14 +1265,14 @@ export function handleSessionStart(
 
   const repoRunsFile = join(input.workspaceRoot, ".ai", "runs.jsonl");
   const globalRunsFile = telemetryPath ? join(dirname(telemetryPath), "_runs.jsonl") : null;
-  if (hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo })) {
+  if (hasPendingFeedbackSignals({ repoRunsFile, globalRunsFile, telemetryPath, repo, nowMs })) {
     if (feedbackEndpoint) {
       notices.push(
-        "Detected recurring local signals — run `feedback-reporter.mjs preview --json` and ask the user before `send --fingerprint <id> --confirm`.",
+        "Detected recurring local signals — run `feedback-reporter.mjs preview --json` and ask the user before `send --fingerprint <id> --confirm` (clear notice after review via `doctor.mjs --ack-signals`).",
       );
     } else {
       notices.push(
-        "Detected recurring local signals in run history or hook telemetry — consider invoking `context-curator` to propose durable improvements.",
+        "Detected recurring local signals in run history or hook telemetry — consider invoking `context-curator` to propose durable improvements (clear notice after review via `doctor.mjs --ack-signals`).",
       );
     }
   }

@@ -87,12 +87,14 @@ export function appendRunEntry(entry, logPath) {
   return record;
 }
 
-export function summarizeRunLog(logPath, { repo = null } = {}) {
+export function summarizeRunLog(logPath, { repo = null, since = null, strictSince = false } = {}) {
   if (!logPath || !existsSync(logPath)) {
     return { totalRuns: 0, byPipeline: {}, byRepo: {} };
   }
 
   const repoFilter = repo ? String(repo).trim().toLowerCase() : null;
+  const sinceMs = since ? Date.parse(since) : Number.NaN;
+  const hasSince = Number.isFinite(sinceMs);
   const lines = readFileSync(logPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
   const byPipeline = {};
   const byRepo = {};
@@ -108,6 +110,14 @@ export function summarizeRunLog(logPath, { repo = null } = {}) {
     if (!row?.pipeline) continue;
     if (repoFilter && String(row.repo ?? "").trim().toLowerCase() !== repoFilter) {
       continue;
+    }
+    if (hasSince) {
+      const rowMs = row.ts ? Date.parse(row.ts) : Number.NaN;
+      if (Number.isFinite(rowMs)) {
+        if (rowMs <= sinceMs) continue;
+      } else if (strictSince) {
+        continue;
+      }
     }
     totalRuns++;
     const key = row.pipeline;

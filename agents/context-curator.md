@@ -1,6 +1,6 @@
 ---
 name: context-curator
-version: 1.0.3
+version: 1.0.4
 status: stable
 layer: public-core
 compatible_with:
@@ -65,7 +65,7 @@ When invoked after repeated failures, high round counts, or periodic curation (e
    - **Local pitfall/workaround** (not ADR-worthy) → propose a concise row in `.ai/lessons.md` (using `templates/lessons-template.md`, keeping it under 80 lines; prune obsolete entries; if `.ai/` does not exist yet, remind the developer to ensure `.ai/` is ignored in `.gitignore` or `.git/info/exclude`).
    - **Cross-session rule or repeated `hook-guard` block** → propose a surgical edit to `{{CTX_INSTRUCTIONS_FILE}}` or the relevant skill.
    - **Repeated multi-step workflow** → propose a **draft skill** outside the stable catalog (next section).
-3. **Never** write changes or send feedback silently; present the proposed diff/payload and require explicit human approval.
+3. **Never** write changes or send feedback silently; present the proposed diff/payload, require explicit human approval, and remind (or run after approval) `node ~/.agents/scripts/doctor.mjs --ack-signals --repo <repo-name>` so `SessionStart` clears acknowledged signal reminders without deleting historical telemetry.
 
 ## Draft / Learned Skills Layer (Separate from `stable` Catalog)
 

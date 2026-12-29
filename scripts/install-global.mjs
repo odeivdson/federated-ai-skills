@@ -371,7 +371,7 @@ export function installForTool(
   const templatesDir = resolve(root, "templates");
   if (existsSync(templatesDir)) {
     for (const file of readdirSync(templatesDir)) {
-      if (!file.endsWith(".md") && !file.endsWith(".html")) continue;
+      if (!file.endsWith(".md") && !file.endsWith(".html") && !file.endsWith(".template")) continue;
       plannedWrites.push({
         path: join(targetDir, "templates", file),
         content: readFileSync(join(templatesDir, file), "utf8"),
@@ -841,6 +841,12 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  const entry = resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+})();
+if (isMain) {
   process.exit(main());
 }

@@ -1,6 +1,6 @@
 ---
 name: legacy-impact-map
-version: 1.1.5
+version: 1.1.6
 status: stable
 layer: public-core
 compatible_with:
@@ -43,7 +43,7 @@ Map dependencies, couplings, side effects, and regression risks before modifying
    - Check branch, short SHA, and upstream sync (`git status -sb`, `git rev-list --left-right --count HEAD...@{u}`, and read-only `git ls-remote` when online) across every repository involved. If a local branch is behind remote, **halt and ask the user to pull/update first** before analyzing stale code.
 1. **Trace Entrypoints, Full Call Sites & Sibling Variants:**
    - Locate **all** callers, HTTP routes, message consumers, scheduled jobs, and sibling procedures touching the target symbol/module in `{{PROJECT_NAME}}` (never stop at the first match; report `X/Y` coverage when a WIP branch partially redirects calls).
-   - Check for sibling/variant files sharing the target stem (e.g., `*_alfa`, `*_v2`, `*_bkp`) and flag parameter, status, or idempotency drift.
+   - Check for sibling/variant files sharing the target stem (e.g., `*_alpha`, `*_v2`, `*_bkp`) and flag parameter, status, or idempotency drift.
 2. **Map Side Effects, Couplings & API/Contract Parity:**
    - Database tables, transactions, state-transition order (e.g., status flipping before async queue completion), destructive DDL, and locks (`{{PROJECT_ARCH_PATTERN}}`); when `mcp-data-readonly` is available (build via `node mcps/scripts/ensure-ready.mjs` if unbuilt), inspect live schemas via `mongo_sample_schema` or `sybase_describe_table`.
    - Outbound events/queues in `{{CTX_CONTRACTS_DIR}}` and synchronous downstream calls; when OpenAPI/Swagger specs exist in the workspace, audit **100%** of endpoints, required headers (`X-Signature`/`apiKey`/auth), `401` token refresh retry, idempotency key consistency, and reconciliation (`GET` status/history) routes.

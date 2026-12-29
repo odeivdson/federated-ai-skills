@@ -105,4 +105,25 @@ describe("check-repo-hygiene", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("flags whitespace before extension and sibling singular/plural test suites", () => {
+    const spaceFindings = scanBuffer(Buffer.from("export const ok = true;\n"), "src/SampleRepository .cs");
+    assert.ok(spaceFindings.some((f) => f.category === "filename-hygiene" && f.severity === "WARN"));
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hygiene-dups-"));
+    try {
+      fs.mkdirSync(path.join(tmp, "tests"), { recursive: true });
+      fs.writeFileSync(path.join(tmp, "tests", "BillingTest.cs"), "public class BillingTest {}\n", "utf8");
+      fs.writeFileSync(path.join(tmp, "tests", "BillingTests.cs"), "public class BillingTests {}\n", "utf8");
+      fs.writeFileSync(path.join(tmp, "tests", "OtherTests.cs"), "public class OtherTests {}\n", "utf8");
+
+      const report = scanRepository(tmp);
+      const dupFindings = report.findings.filter((f) => f.category === "duplicate-test-suite");
+      assert.equal(dupFindings.length, 1);
+      assert.equal(dupFindings[0].file, "tests/BillingTests.cs");
+      assert.match(dupFindings[0].message, /BillingTest\.cs/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

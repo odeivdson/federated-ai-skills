@@ -13,7 +13,7 @@ Load this reference when analyzing **legacy stored procedures, packages, or SQL 
   - Inspect **every** occurrence listed in `calledProcs[].lines` (`count` calls) across all conditional branches inside the procedure. When a feature branch redirects or replaces a legacy child procedure, report an explicit coverage ratio (e.g., `2/9 call sites redirected, 7/9 still hitting legacy`) with exact line numbers.
   - **Prefix/Family Ring-Fence Inventory (Bypass Prevention):** Grep across the **entire repository and sibling repos** by **prefix/family** (e.g., `<replaced_proc_prefix>*`, not only the exact name) across **both SQL procedures AND UI/app callers** (VB6 `.frm`/`.bas`/`.cls`, VB.NET, C#, jobs) and report an explicit Ring-Fence Inventory count (e.g., `16 procedures + 2 VB6 screens`) so no alternate path silently bypasses the modernized flow.
 - **Sibling / Variant / Clone Procedure Audit:**
-  - Always inspect `siblingVariants` (and grep for `<proc-stem>*`, e.g., `*_alfa`, `*_v2`, `*_bkp`, `*_novo`) and compare parameters, status transitions, and idempotency keys (`codigoIdempotente`, correlation IDs) for silent drift.
+  - Always inspect `siblingVariants` (and grep for `<proc-stem>*`, e.g., `*_alpha`, `*_v2`, `*_bkp`, `*_new`) and compare parameters, status transitions, and idempotency keys (`idempotencyKey`, correlation IDs) for silent drift.
 
 ## 2. Database-Specific Pitfalls to Audit
 | Engine / Dialect | Critical Pitfalls to Check |

@@ -99,7 +99,7 @@ Checked src/app.js:1.
 test("verifyReport resolves backticked citations with spaces and Unicode accents", () => {
   const dir = mkdtempSync(join(tmpdir(), "verify-ev-unicode-"));
   try {
-    const fileName = "PRNE - Desaverbação.bpmn";
+    const fileName = "Order Flow - Approval Café.bpmn";
     writeFileSync(join(dir, fileName), "<definitions>\n  <process id=\"p1\" />\n</definitions>\n", "utf8");
     const report = `# Camunda Audit\n\nContext Isolation: \`SINGLE_SESSION_FALLBACK\`\n\nSee \`${fileName}:2\`.\n`;
     const result = verifyReport(report, dir);
@@ -113,17 +113,17 @@ test("verifyReport resolves backticked citations with spaces and Unicode accents
 test("verifyReport suggests exact repo-relative path when a short basename citation is not found at root", () => {
   const dir = mkdtempSync(join(tmpdir(), "verify-ev-hint-"));
   try {
-    mkdirSync(join(dir, "Core", "Domain", "Utils"), { recursive: true });
+    mkdirSync(join(dir, "src", "domain", "utils"), { recursive: true });
     mkdirSync(join(dir, "ModA"), { recursive: true });
     mkdirSync(join(dir, "ModB"), { recursive: true });
-    writeFileSync(join(dir, "Core", "Domain", "Utils", "ConversorPdf.cs"), "line1\nline2\n", "utf8");
+    writeFileSync(join(dir, "src", "domain", "utils", "ReportFormatter.cs"), "line1\nline2\n", "utf8");
     writeFileSync(join(dir, "ModA", "Helper.cs"), "line1\n", "utf8");
     writeFileSync(join(dir, "ModB", "Helper.cs"), "line1\n", "utf8");
 
-    const report = `# Audit\n\nContext Isolation: BLIND_SUBAGENT\n\nSee \`ConversorPdf.cs:2\` and \`Helper.cs:1\`.\n`;
+    const report = `# Audit\n\nContext Isolation: BLIND_SUBAGENT\n\nSee \`ReportFormatter.cs:2\` and \`Helper.cs:1\`.\n`;
     const result = verifyReport(report, dir);
     assert.equal(result.errors.length, 2);
-    assert.match(result.errors[0], /did you mean `Core\/Domain\/Utils\/ConversorPdf\.cs:2`/);
+    assert.match(result.errors[0], /did you mean `src\/domain\/utils\/ReportFormatter\.cs:2`/);
     assert.match(result.errors[1], /candidates:.*`ModA\/Helper\.cs`.*`ModB\/Helper\.cs`/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

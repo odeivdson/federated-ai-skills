@@ -13,7 +13,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__"]);
@@ -110,9 +110,58 @@ export function getDiffFiles(root, baseRef = null) {
   return out.sort();
 }
 
+export function detectDuplicateTestSuites(relPaths) {
+  const groups = new Map();
+  const TEST_SUITE_STEM_RE = /^(.+?)(?:(\.)|_)?(tests?|specs?)(\.[^.]+)$/i;
+
+  for (const rawRel of relPaths) {
+    const rel = String(rawRel ?? "").replaceAll("\\", "/");
+    const base = basename(rel);
+    const m = base.match(TEST_SUITE_STEM_RE);
+    if (!m) continue;
+    const dir = dirname(rel);
+    const stem = m[1].toLowerCase();
+    const sep = m[2] || "";
+    const kind = m[3].toLowerCase().startsWith("spec") ? "spec" : "test";
+    const ext = m[4].toLowerCase();
+    const key = `${dir.toLowerCase()}::${stem}::${sep}::${kind}::${ext}`;
+    const list = groups.get(key);
+    if (list) list.push(rel);
+    else groups.set(key, [rel]);
+  }
+
+  const findings = [];
+  for (const list of groups.values()) {
+    const unique = [...new Set(list)].sort();
+    if (unique.length < 2) continue;
+    const primary = unique[0];
+    for (let i = 1; i < unique.length; i += 1) {
+      findings.push({
+        severity: "WARN",
+        category: "duplicate-test-suite",
+        file: unique[i],
+        line: 1,
+        message: `Sibling singular/plural test suite detected alongside '${primary}' (consolidate to avoid inconsistent CI test filter coverage).`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function scanBuffer(buf, relPath, { strictCoverage = false } = {}) {
   const normalizedRel = String(relPath ?? "").replaceAll("\\", "/");
   const findings = [];
+  const baseName = basename(normalizedRel);
+  const hasSegmentEdgeSpace = normalizedRel.split("/").some((seg) => seg !== seg.trim());
+  if (hasSegmentEdgeSpace || /\s+\.[A-Za-z0-9]+$/.test(baseName)) {
+    findings.push({
+      severity: "WARN",
+      category: "filename-hygiene",
+      file: normalizedRel,
+      line: 1,
+      message: "Filename or path segment contains leading/trailing whitespace or space before extension.",
+    });
+  }
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
     findings.push({
       severity: "WARN",
@@ -194,9 +243,33 @@ export function scanRepository(targetDir, { diff = false, baseRef = null, strict
   if (!existsSync(root)) throw new Error(`Target directory not found: ${root}`);
   const files = diff ? getDiffFiles(root, baseRef) : walkFiles(root);
   const findings = [];
+  const scannedRelSet = new Set();
+  const siblingCandidates = new Set();
+
   for (const file of files) {
-    findings.push(...scanBuffer(readFileSync(file), relative(root, file).replaceAll("\\", "/"), { strictCoverage }));
+    const rel = relative(root, file).replaceAll("\\", "/");
+    scannedRelSet.add(rel);
+    siblingCandidates.add(rel);
+    if (diff && TEST_FILE_RE.test(rel)) {
+      try {
+        for (const entry of readdirSync(dirname(file), { withFileTypes: true })) {
+          if (entry.isFile()) {
+            siblingCandidates.add(relative(root, join(dirname(file), entry.name)).replaceAll("\\", "/"));
+          }
+        }
+      } catch {
+        // Ignore unreadable sibling dir
+      }
+    }
+    findings.push(...scanBuffer(readFileSync(file), rel, { strictCoverage }));
   }
+
+  for (const dup of detectDuplicateTestSuites([...siblingCandidates])) {
+    if (!diff || scannedRelSet.has(dup.file) || [...scannedRelSet].some((r) => dup.message.includes(`'${r}'`))) {
+      findings.push(dup);
+    }
+  }
+
   return {
     root,
     mode: diff ? "diff" : "full",

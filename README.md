@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 126 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 129 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -165,12 +165,12 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `prove-change.mjs` | Optional on-demand Red→Green prover (for bugfixes/regressions/`HIGH` risk): verifies a test fails on base and passes on current code via a temp detached worktree |
 | `log-digest.mjs` | Compacts verbose build/test/CI logs into summary lines and deduplicated errors |
 | `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |
-| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with full multi-call counts/lines, non-temp DDL detection, ANSI fallback, and sibling variant (`_alfa`/`_v2`) discovery |
+| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with full multi-call counts/lines, non-temp DDL detection, ANSI fallback, and sibling variant (`_alpha`/`_v2`) discovery |
 | `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
-| `check-repo-hygiene.mjs` | Scans target repos (full or `--diff [--base <ref>]`) for UTF-8 BOM, invalid UTF-8 (`U+FFFD` with line numbers), secret patterns, context-aware coverage suppressions (exempting `.NET` boilerplate/tests unless `--strict-coverage`), theater tests, `DateTime.Now`, and `debug-leftover` warnings (JS/TS, C#/VB, Python, Java, Go) |
+| `check-repo-hygiene.mjs` | Scans target repos (full or `--diff [--base <ref>]`) for UTF-8 BOM, invalid UTF-8 (`U+FFFD` with line numbers), filename whitespace before extensions (`filename-hygiene`), sibling singular/plural `duplicate-test-suite` files, secret patterns, context-aware coverage suppressions (exempting `.NET` boilerplate/tests unless `--strict-coverage`), theater tests, `DateTime.Now`, and `debug-leftover` warnings (JS/TS, C#/VB, Python, Java, Go) |
 | `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
-| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler with resilient lazy-loaded helpers, CLI fast-path, read-tool skip on `PostToolUse`, report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, non-blocking `plan-evidence-reminder`, one-time `test-after-edit` Stop reminder, deterministic Stop auto-recording into `_runs.jsonl`, `strategic-compact` & `PreCompact` notices, repo-scoped `SessionStart` signals, and `--stats [--repo <name>]` telemetry |
+| `hook-guard.mjs` | Single cross-IDE lifecycle hook handler with resilient lazy-loaded helpers, CLI fast-path, read-tool skip on `PostToolUse`, report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, non-blocking `plan-evidence-reminder`, one-time `test-after-edit` Stop reminder, deterministic Stop auto-recording into `_runs.jsonl`, `strategic-compact` & `PreCompact` notices, 7-day repo-scoped `SessionStart` signals with `--ack-signals` watermark, and `--stats [--repo <name>]` telemetry |
 | `run-log.mjs` | Records and summarizes local pipeline verdicts/rounds (`record` / `summary`, optional `--repo <name>`); uses `<cwd>/.ai/runs.jsonl` if present, otherwise defaults out-of-repo to `<artifactsBaseDir>/_runs.jsonl` so target repos stay clean |
 | `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats` for relay endpoints (`FEDERATED_FEEDBACK_ENDPOINT`); requires explicit `--confirm` after user prompt consent |
 
@@ -184,7 +184,7 @@ To receive privacy-safe improvement signals without exposing tokens or internal 
 
 ### Deterministic Lifecycle Hooks Matrix
 
-`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, `sync-parity`, `--diagnose-hooks` for one-screen Windows/`pwsh`/log troubleshooting, and `--insights [--repo <name>]` for consolidated telemetry & adoption):
+`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, `sync-parity`, `--diagnose-hooks` for one-screen Windows/`pwsh`/log troubleshooting, `--insights [--repo <name>]` for consolidated telemetry & adoption, and `--ack-signals [--repo <name>]` to acknowledge curated signals):
 
 | Harness / Surface | Global Config | Repo Export (`--include-hooks`) | Notes |
 | :--- | :--- | :--- | :--- |
@@ -211,6 +211,7 @@ node scripts/verify-evidence.mjs <report-path>
 node scripts/doctor.mjs --context .ai/context.yaml
 node scripts/doctor.mjs --diagnose-hooks       # one-screen hook/pwsh/nvm/log diagnostic
 node scripts/doctor.mjs --insights             # consolidated hooks, runs, signals & cross-IDE sync parity
+node scripts/doctor.mjs --ack-signals          # clear recurring SessionStart signal reminder (--repo <name> to scope)
 node scripts/run-log.mjs summary
 node scripts/hook-guard.mjs --stats
 ```

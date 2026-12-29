@@ -29,7 +29,7 @@
 | `<caller>` | `<Type>` | `<path:line>` | `<e.g., X/Y call sites redirected, or sibling bypass>` | `PROVEN \| OBSERVED_INFERENCE \| UNVERIFIED` |
 
 - **Ring-Fence Prefix Sweep (`<replaced-target-prefix>*`):** `<N procedures + M UI/app callers found across workspace>`
-- **Sibling / Variant Files (`*_alfa`, `*_v2`, etc.):** `<Files checked & drift findings, or "None">`
+- **Sibling / Variant Files (`*_alpha`, `*_v2`, etc.):** `<Files checked & drift findings, or "None">`
 
 ## 2. Side Effects, Data & External Contracts
 

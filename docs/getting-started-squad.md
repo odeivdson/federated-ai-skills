@@ -5,14 +5,15 @@ Quick-start guide for hybrid squads (developers + AI agents) using `federated-ai
 ## 1. Install, Verify Hooks & Update Locally
 ```bash
 node scripts/install-global.mjs --all --no-mcps
-node scripts/doctor.mjs                       # verifies installed IDE hooks (ide-hooks) & MCP policy
-# Later, check for catalog updates or inspect hook interventions:
-node ~/.agents/federated-update.mjs --check-only
-node ~/.agents/scripts/hook-guard.mjs --stats
+node scripts/doctor.mjs                       # verifies installed IDE hooks (ide-hooks), sync-parity & MCP policy
+# Later, pull catalog/script updates, view consolidated adoption insights, or acknowledge curated signals:
+node ~/.agents/federated-update.mjs --apply   # detects both catalogVersion bumps and script/template commits (--force to reinstall)
+node ~/.agents/scripts/doctor.mjs --insights  # hooks, pipeline runs, recurring signals & cross-IDE sync parity (--repo <name> to scope)
+node ~/.agents/scripts/doctor.mjs --ack-signals --repo <repo-name>
 ```
-After installation, devs don't need to memorize CLI flags — just ask `engineering-orchestrator` in plain language (e.g., *"show my latest report"*, *"check my hooks and environment health"*, or *"show hook block stats"*).
+After installation, devs don't need to memorize CLI flags — just ask `engineering-orchestrator` in plain language (e.g., *"show my latest report"*, *"check my hooks and environment health"*, or *"show usage insights for this repo"*).
 
-For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template`, or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
+For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template` (also bundled under `~/.agents/templates/`), or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
 ## 2. Seven Daily Copy-Paste Prompts
 
