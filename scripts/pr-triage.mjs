@@ -46,8 +46,9 @@ const SUPPRESSION_RE = /\[ExcludeFromCodeCoverage\]|\/\*\s*(?:istanbul|c8)\s+ign
 
 function isAuthSensitivePath(filePath) {
   if (DESIGN_TOKEN_RE.test(filePath)) return false;
-  if (OAUTH_CAMEL_RE.test(filePath)) return true;
-  const parts = filePath
+  const sanitized = String(filePath || "").replace(/cancellationtoken/gi, "");
+  if (OAUTH_CAMEL_RE.test(sanitized)) return true;
+  const parts = sanitized
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .toLowerCase()
     .split(/[/\\._-]+/)
@@ -65,6 +66,7 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
   const touchedTests = cleanFiles.filter((f) => TEST_RE.test(f));
   const sourceFiles = cleanFiles.filter((f) => !DOC_ONLY_RE.test(f) && !TEST_RE.test(f));
   const touchedAuth = sourceFiles.filter((f) => isAuthSensitivePath(f));
+  const securityFiles = [...new Set([...touchedAuth, ...touchedContracts])];
 
   const diffLines = diffText.split(/\r?\n/);
   const addedLines = [];
@@ -126,8 +128,11 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
     riskTier = "MEDIUM";
   }
 
+  const reviewStrategy = triggers.includes("large-diff") ? "DIFF_FIRST_SCOPED" : "FULL_FILES";
+
   return {
     riskTier,
+    reviewStrategy,
     fileCount: cleanFiles.length,
     sourceCount: sourceFiles.length,
     testCount: touchedTests.length,
@@ -138,13 +143,14 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
     touchedMigrations,
     touchedBpmn,
     touchedAuth,
+    securityFiles,
     ignoredGeneratedFiles,
     suppressionsInDiff,
     recommendedSubagents:
       riskTier === "HIGH"
         ? [
             "pr-reviewer",
-            ...(touchedAuth.length > 0 || touchedContracts.length > 0 ? ["security-auditor"] : []),
+            ...(securityFiles.length > 0 ? ["security-auditor"] : []),
             ...(touchedContracts.length > 0 ? ["contract-evolution-check"] : []),
             ...(touchedBpmn.length > 0 ? ["camunda-bpmn-authority"] : []),
           ]

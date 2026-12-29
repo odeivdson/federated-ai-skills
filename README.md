@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 25 scripts · 29 templates · 28 golden evals · 138 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 25 scripts · 29 templates · 28 golden evals · 141 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -161,7 +161,7 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 
 | Script | Purpose |
 | :--- | :--- |
-| `pr-triage.mjs` | Computes `LOW`/`MEDIUM`/`HIGH` risk tier, triggers (including `removed-test-lines` and >400 changed lines), and `ignoredGeneratedFiles` from `git diff` |
+| `pr-triage.mjs` | Computes `LOW`/`MEDIUM`/`HIGH` risk tier, `reviewStrategy` (`FULL_FILES` vs. `DIFF_FIRST_SCOPED`), `securityFiles` (excluding `CancellationToken` false positives), triggers (including `removed-test-lines` and >400 changed lines), and `ignoredGeneratedFiles` from `git diff` |
 | `prove-change.mjs` | Optional on-demand Red→Green prover (for bugfixes/regressions/`HIGH` risk): verifies a test fails on base and passes on current code via a temp detached worktree |
 | `log-digest.mjs` | Compacts verbose build/test/CI logs into summary lines and deduplicated errors |
 | `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |

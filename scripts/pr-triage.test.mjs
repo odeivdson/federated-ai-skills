@@ -55,6 +55,7 @@ describe("pr-triage", () => {
     const bigDiff = Array.from({ length: 405 }, (_, i) => `+line ${i}`).join("\n");
     const bigRes = triageDiff({ files: ["src/a.ts", "src/a.test.ts"], diffText: bigDiff });
     assert.equal(bigRes.riskTier, "HIGH");
+    assert.equal(bigRes.reviewStrategy, "DIFF_FIRST_SCOPED");
     assert.equal(bigRes.changedLines, 405);
     assert.ok(bigRes.triggers.includes("large-diff"));
   });
@@ -77,5 +78,24 @@ describe("pr-triage", () => {
     });
     assert.equal(realAuthRes.riskTier, "HIGH");
     assert.deepEqual(realAuthRes.touchedAuth, ["src/AuthService.ts", "src/OAuth2Client.cs"]);
+  });
+
+  it("ignores CancellationToken in auth triage while still flagging real auth token files and exposing securityFiles", () => {
+    const cancelRes = triageDiff({
+      files: ["src/CancellationTokenExtensions.cs", "src/OrderService.cs"],
+      diffText: "+return ct;",
+    });
+    assert.equal(cancelRes.riskTier, "MEDIUM");
+    assert.deepEqual(cancelRes.touchedAuth, []);
+    assert.deepEqual(cancelRes.securityFiles, []);
+    assert.ok(!cancelRes.recommendedSubagents.includes("security-auditor"));
+
+    const realAuthRes = triageDiff({
+      files: ["src/JwtTokenHandler.cs", "contracts/orders.openapi.yaml", "src/OrderService.cs"],
+      diffText: "+validate()",
+    });
+    assert.equal(realAuthRes.riskTier, "HIGH");
+    assert.deepEqual(realAuthRes.securityFiles, ["src/JwtTokenHandler.cs", "contracts/orders.openapi.yaml"]);
+    assert.ok(realAuthRes.recommendedSubagents.includes("security-auditor"));
   });
 });

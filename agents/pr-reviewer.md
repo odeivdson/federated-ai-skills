@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-version: 1.2.1
+version: 1.2.2
 status: stable
 layer: public-core
 compatible_with:
@@ -53,7 +53,7 @@ Before reviewing line-by-line, run `node scripts/pr-triage.mjs` (or `~/.agents/s
 | :--- | :--- | :--- |
 | **`LOW`** | Small diff (e.g., docs, comments, copy, local rename, non-critical config) with zero changes to `{{CTX_CONTRACTS_DIR}}`, DB/migrations, auth, concurrency, or core business logic. | **Fast Sanity Check:** Verify scope alignment, zero secrets, and `{{CMD_BUILD}}` / `{{CMD_LINT}}` / `{{CMD_TEST}}` status. Keep output concise. |
 | **`MEDIUM`** | Isolated feature or bugfix in a bounded module, moderate file count, no breaking schema or shared core modifications. | **Standard Rubric:** Apply all 5 dimensions of the Review Rubric across the diff and modified tests. |
-| **`HIGH`** | Large diff or many touched modules; core/legacy shared code; `{{CTX_CONTRACTS_DIR}}`; DB schemas/migrations; auth/IAM; concurrency/locks; messaging/DLQ; or reduced/missing test coverage. | **Deep Dive (Beyond the Diff):**<br>1. Read **full affected files** (not only diff hunks) to verify preserved invariants.<br>2. Trace **callers, consumers, and side effects** across the repo (blast radius, `legacy-impact-map` mechanics).<br>3. Check **backward/forward compatibility** (`contract-evolution-check` mechanics).<br>4. Audit **regression & edge-case test coverage** (`test-edge-cases` mechanics) and require `{{CMD_TEST}}` pass evidence. |
+| **`HIGH`** | Large diff or many touched modules; core/legacy shared code; `{{CTX_CONTRACTS_DIR}}`; DB schemas/migrations; auth/IAM; concurrency/locks; messaging/DLQ; or reduced/missing test coverage. | **Deep Dive (Diff-First on Large PRs):**<br>1. For small/medium `HIGH` PRs (`reviewStrategy: FULL_FILES`), read **full affected files**; for large PRs (`reviewStrategy: DIFF_FIRST_SCOPED`, >=12 files or >400 lines), inspect **all diff hunks** first, run `check-repo-hygiene.mjs --diff --base <ref>` for deterministic checks, and open **full files only** for critical hotspots (`contracts`, `auth-security`, `db-migrations`, `camunda-bpmn`, or heavily changed production files — never reading test/minor-hunk files end-to-end).<br>2. Trace **callers, consumers, and side effects** across the repo for changed public signatures/contracts (`legacy-impact-map` mechanics).<br>3. Check **backward/forward compatibility** (`contract-evolution-check` mechanics).<br>4. Audit **regression & edge-case test coverage** (`test-edge-cases` mechanics) and require `{{CMD_TEST}}` pass evidence. |
 
 ## Regression Detection & Hard Rejection Rule
 
