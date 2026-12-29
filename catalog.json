@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.24",
+  "catalogVersion": "1.5.25",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -15,14 +15,14 @@
     {
       "name": "contract-driven-implementation",
       "path": "skills/contract-driven-implementation/SKILL.md",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "stable",
       "summary": "Implements changes strictly guided by input/output contracts, pragmatic real-world engineering standards, and automated verification."
     },
     {
       "name": "test-edge-cases",
       "path": "skills/test-edge-cases/SKILL.md",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "stable",
       "summary": "Generates unit and integration tests targeting failure modes, concurrency, idempotency, and boundary conditions."
     },
@@ -353,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.17",
+      "version": "1.5.18",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

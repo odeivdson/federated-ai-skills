@@ -1,6 +1,6 @@
 ---
 name: engineering-orchestrator
-version: 1.5.17
+version: 1.5.18
 status: stable
 layer: public-core
 compatible_with:
@@ -124,6 +124,7 @@ Act as a lightweight **intent router and workflow dispatcher**. Read `catalog.js
    - Saving generated reports/artifacts outside target repo & IDE storage (and management-ready BLUF + dual `.md`/`.html` standard) → **§12 Generated Artifacts Output Directory** (`artifact-path.mjs`)
 10. **Automatic Local Run Telemetry (Zero Repo Pollution):** `hook-guard.mjs` (`Stop`) deterministically records validated report completions into `<artifactsBaseDir>/_runs.jsonl` (or `<repo>/.ai/runs.jsonl` if already present). For non-report multi-step pipelines or aborted workflows, also record a concise entry via `node ~/.agents/scripts/run-log.mjs record --pipeline <slug> --risk <LOW|MEDIUM|HIGH> --verdict <APPROVE|COMMENT|REQUEST_CHANGES|PASS|FAIL|ABORTED> --rounds <n> [--human-catch true]` (never failing the user's task if logging fails, and never creating `.ai/` or dirtying `git status`).
 11. **Multi-Repo Workspace Scoping & Externalized Config (Anti-Bloat & Zero Hallucination):** When the workspace contains many legacy and non-legacy repositories, **never** read or scan all repositories indiscriminately into context. First narrow scope strictly to the repos named by the prompt, active branch, or existing report header (using lightweight `repo-snapshot.mjs` or `analyze-sql-proc.mjs --find-callers ... --summary --repo <r1> --repo <r2>` before opening raw files). If scope is ambiguous across multiple repos, list candidate repos briefly and ask the user to confirm; always mark uninspected sibling repos as `UNVERIFIED (not in scope)` in reports. When runtime configs live in a separate config/GitOps repo or secret store (AWS Secrets Manager, SSM, Key Vault, Vault, ExternalSecret), treat local `appsettings*.json` / `.env.example` as potentially stubbed or stale — include the dedicated config repo in `--repo` when present, never read real `.env` files or secret values, and mark secret-backed runtime values `UNVERIFIED (external secret store)`.
+12. **Two-Stage Test Execution & Slow-Suite Optimization (`.NET` / Large Suites):** During iterative edits or fixes, run **only** the affected test project or filtered subset (e.g., `dotnet test <proj> --no-restore --filter "FullyQualifiedName~<Class>"` or `--no-build` when already built; equivalent targeted test command in Node/Python/Java/Go). Execute the **full** test suite **once** at the final gate before commit/PR (digesting noisy output via `log-digest.mjs`), and reuse that passing result if no source/test files changed afterward. When a suite exceeds ~60s, proactively flag and fix slow-test anti-patterns in touched files (e.g., real `Task.Delay`/`Thread.Sleep` → `TimeProvider`/fake clock, per-test `WebApplicationFactory`/containers → shared fixture, `DisableParallelization = true`, mixed integration tests lacking a category trait, or unnecessary coverage collection in local loops).
 
 ## Anonymous Feedback Protocol (Opt-In Prompt Gate)
 

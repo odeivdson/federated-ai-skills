@@ -1,6 +1,6 @@
 ---
 name: contract-driven-implementation
-version: 1.2.0
+version: 1.2.1
 status: stable
 layer: public-core
 compatible_with:
@@ -56,8 +56,9 @@ Implement features or bug fixes strictly guided by input/output contracts, archi
    - Keep state mutations atomic and idempotent (e.g., transactional outbox or conditional updates).
    - **Resource Hygiene & Fail-Fast Config:** Reuse pooled HTTP clients (`IHttpClientFactory`/shared client), always dispose streams/connections/readers (`using`/`await using`/`finally`), validate required configuration fail-fast on startup (keeping `.env.example`/appsettings/Helm `values` in sync), and test serialization/query boundaries rather than mocking everything away.
    - **UTC Dates, Invariant Culture & Zero New Suppressions (Scoped to Diff):** Use UTC (`UtcNow`/`DateTimeOffset`/ISO `Z`) and `InvariantCulture` in new/modified code, and never introduce new `[ExcludeFromCodeCoverage]`, `NOSONAR`, or assertionless theater tests in your diff (leaving broader legacy cleanup to `test-edge-cases`).
-3. **Verify Real Execution & Update Documentation:**
-   - Run `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}`.
+3. **Verify Real Execution (Two-Stage) & Update Documentation:**
+   - **Fast Iteration, Single Full Gate:** While iterating, run only the affected test project or filter (`--no-restore` / `--no-build` in `.NET` when already restored/built, omitting local coverage collectors until the final gate). Run full `{{CMD_BUILD}}`, `{{CMD_TEST}}`, and `{{CMD_LINT}}` **once** before finishing — reusing a passing full-suite result if no code/test files changed afterward.
+   - **Touched-Test Performance Hygiene:** In tests you create or modify, avoid real sleeps (`Task.Delay`/`Thread.Sleep` → `TimeProvider`/fake clock) and per-test host/container recreation (use shared fixtures); flag `DisableParallelization` or slow (>60s) suites so `test-edge-cases` can optimize them.
    - If the change introduces new capabilities, commands, config, or behaviors worth documenting, update `README.md` in the same change.
    - Report only observed command outputs and file paths; never claim unexecuted checks passed.
    - Load `references/pragmatic-implementation-checklist.md` for error boundaries, UTC/culture/precision/encoding portability, resource hygiene, and anti-over-engineering checks.

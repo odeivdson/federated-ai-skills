@@ -1,6 +1,6 @@
 ---
 name: test-edge-cases
-version: 1.1.0
+version: 1.1.1
 status: stable
 layer: public-core
 compatible_with:
@@ -49,6 +49,11 @@ Design and implement high-signal unit and integration tests targeting failure mo
 3. **Execute & Verify:**
    - Inspect target files for artificial coverage/quality suppressions (`[ExcludeFromCodeCoverage]`, `/* istanbul ignore */`, `/* c8 ignore */`, `# pragma: no cover`, `NOSONAR`) hiding business logic; remove them once real tests cover the paths (sparing only generated or trivial bootstrap code).
    - Detect and replace **useless / theater tests** (assertionless tests, `try/catch` swallowing errors, tautological assertions, testing-the-mock without exercising domain logic, or anemic DTO/getter padding) with real behavioral, invariant, and failure-mode tests.
+   - **Slow-Suite Detection & Auto-Optimization (Especially `.NET 8/10`):** When adding or modifying tests (or when suites run >60s), detect and fix slow-test bottlenecks directly in touched test files (Boy-Scout rule, no unrelated rewrites):
+     - Replace real `Task.Delay` / `Thread.Sleep` / `setTimeout` waits with `TimeProvider` / `FakeTimeProvider` (or stack clock fake).
+     - Replace per-test `WebApplicationFactory`, DB host, or container bootstrapping with shared fixtures (`IClassFixture` / `ICollectionFixture` / `OneTimeSetUp`).
+     - Flag or narrow `DisableParallelization = true` / oversized single test collections so independent tests run in parallel.
+     - Tag true integration tests (e.g., `[Trait("Category", "Integration")]`) so unit-test loops stay fast.
    - Co-locate unit tests with the service source following repository conventions, targeting **>= 90% real test coverage** on business/application logic.
-   - Run `{{CMD_TEST}}` (and `{{CMD_LINT}}` if configured) and confirm all new and existing tests pass.
+   - **Two-Stage Execution:** During iteration, run only the impacted test project / filter (e.g., `dotnet test <proj> --no-restore --filter "FullyQualifiedName~<Class>"` or `--no-build` when already built); run the full `{{CMD_TEST}}` suite once at the final gate (and `{{CMD_LINT}}` if configured) confirming all new and existing tests pass.
    - Load `references/anti-theater-and-edge-matrix.md` for theater-test detection/replacement, determinism rules, and edge-case matrices.
