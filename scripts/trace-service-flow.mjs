@@ -90,6 +90,8 @@ function walkRepo(rootDir) {
         lower === "package.json" ||
         lower.endsWith(".csproj") ||
         lower.endsWith(".vbproj") ||
+        lower === "launchsettings.json" ||
+        /^(?:docker-)?compose(?:\.[\w-]+)?\.ya?ml$/i.test(lower) ||
         (lower.startsWith("appsettings") && lower.endsWith(".json")) ||
         ((lower.includes("openapi") || lower.includes("swagger")) && lower.endsWith(".json"));
       if (!isInteresting) continue;
@@ -165,6 +167,87 @@ function scanSignals(text, result) {
   if (CORRELATION_RE.test(text)) result.signals.correlation = true;
   if (AUTH_HEADER_RE.test(text)) result.signals.authHeader = true;
   if (IDEMPOTENCY_RE.test(text)) result.signals.idempotency = true;
+}
+
+function scanLaunchSettings(jsonObj, service) {
+  if (!jsonObj || typeof jsonObj !== "object" || !jsonObj.profiles) return;
+  for (const profile of Object.values(jsonObj.profiles)) {
+    const urls = String(profile?.applicationUrl || "").split(";");
+    for (const raw of urls) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.port) service.ports.add(parsed.port);
+      } catch {
+        // Ignore malformed applicationUrl entries
+      }
+    }
+  }
+}
+
+function scanComposeYaml(text, service) {
+  const lines = text.split(/\r?\n/);
+  let inServices = false;
+  let servicesIndent = -1;
+  let currentAlias = null;
+  let aliasIndent = -1;
+  let inPorts = false;
+  let currentEntry = null;
+
+  const flush = () => {
+    if (currentEntry) {
+      service.composeServices.push(currentEntry);
+      currentEntry = null;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\s+#.*$/, "");
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const indent = rawLine.search(/\S/);
+
+    if (/^\s*services:\s*$/.test(line)) {
+      inServices = true;
+      servicesIndent = indent;
+      continue;
+    }
+    if (!inServices) continue;
+    if (indent <= servicesIndent) {
+      flush();
+      inServices = false;
+      continue;
+    }
+
+    const svcMatch = line.match(/^(\s*)([A-Za-z0-9._-]+):\s*$/);
+    if (svcMatch && (aliasIndent === -1 || indent === aliasIndent)) {
+      flush();
+      aliasIndent = indent;
+      currentAlias = svcMatch[2];
+      inPorts = false;
+      currentEntry = { alias: currentAlias, ports: [], context: "", containerName: "" };
+      continue;
+    }
+    if (!currentEntry) continue;
+
+    if (/^\s*ports:\s*$/.test(line)) {
+      inPorts = true;
+      continue;
+    }
+    if (inPorts) {
+      const portItem = line.match(/^\s*-\s*['"]?(?:[\d.]+:)?(\d+):(\d+)/);
+      if (portItem) {
+        currentEntry.ports.push(portItem[1], portItem[2]);
+        continue;
+      }
+      if (!/^\s*-/.test(line)) inPorts = false;
+    }
+    const ctxMatch = line.match(/^\s*(?:context|build):\s*['"]?([^'"]+)['"]?\s*$/);
+    if (ctxMatch && !currentEntry.context) currentEntry.context = ctxMatch[1].trim();
+    const cnameMatch = line.match(/^\s*container_name:\s*['"]?([^'"]+)['"]?\s*$/);
+    if (cnameMatch) currentEntry.containerName = cnameMatch[1].trim();
+  }
+  flush();
 }
 
 function scanOpenApi(jsonObj, rel, service) {
@@ -488,6 +571,9 @@ function scanRepository(repoDir) {
     messaging: [],
     jobs: [],
     configUrls: [],
+    ports: new Set(),
+    aliases: new Set(),
+    composeServices: [],
     openapiEndpoints: [],
     openapiSchemas: [],
     dtoFields: [],
@@ -505,6 +591,14 @@ function scanRepository(repoDir) {
       scanPackageJson(text, service);
     } else if (f.name.endsWith(".csproj") || f.name.endsWith(".vbproj")) {
       scanCsproj(text, service);
+    } else if (f.name === "launchsettings.json") {
+      try {
+        scanLaunchSettings(JSON.parse(text), service);
+      } catch {
+        // Ignore non-strict JSON
+      }
+    } else if (/^(?:docker-)?compose(?:\.[\w-]+)?\.ya?ml$/i.test(f.name)) {
+      scanComposeYaml(text, service);
     } else if (f.name.startsWith("appsettings") && f.name.endsWith(".json")) {
       try {
         extractConfigUrls(JSON.parse(text), "", service.configUrls);
@@ -535,6 +629,9 @@ function scanRepository(repoDir) {
     messaging: service.messaging,
     jobs: service.jobs,
     configUrls: service.configUrls,
+    ports: [...service.ports].sort(),
+    aliases: [...service.aliases].sort(),
+    composeServices: service.composeServices,
     openapiEndpoints: service.openapiEndpoints,
     openapiSchemas: service.openapiSchemas,
     dtoFields: service.dtoFields,
@@ -551,17 +648,48 @@ function resolveHttpTargetService(call, sourceService, allServices) {
   const targetLower = targetPath.toLowerCase();
   const targetNorm = normalizeToken(call.target);
 
+  // Extract explicit host/port from literal full URLs (e.g. http://localhost:5002/... or http://pricing-svc:8080/...)
+  let urlHost = "";
+  let urlPort = "";
+  if (/^https?:\/\//i.test(call.target)) {
+    try {
+      const parsed = new URL(call.target);
+      urlHost = parsed.hostname.toLowerCase();
+      urlPort = parsed.port || "";
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+
   for (const other of allServices) {
     if (other.name === sourceService.name) continue;
     const otherNorm = normalizeToken(other.name);
+
+    // Match explicit localhost/127.0.0.1:<port> against launchSettings/compose ports
+    if (urlPort && (urlHost === "localhost" || urlHost === "127.0.0.1") && other.ports?.includes(urlPort)) {
+      return { service: other.name, match: `port:${urlPort}` };
+    }
+    // Match URL hostname against docker-compose aliases / container_name
+    if (urlHost && other.aliases?.some((a) => a.toLowerCase() === urlHost)) {
+      return { service: other.name, match: `alias:${urlHost}` };
+    }
     if (otherNorm.length >= 4 && targetNorm.includes(otherNorm)) {
       return { service: other.name, match: "name-token" };
     }
-    // Check sourceService appsettings configUrls pointing to this sibling service
+    // Check sourceService appsettings configUrls pointing to this sibling service (by name, alias, or localhost port)
     if (otherNorm.length >= 4) {
-      const cfgHit = sourceService.configUrls.find(
-        (u) => normalizeToken(u.host).includes(otherNorm) || normalizeToken(u.key).includes(otherNorm),
-      );
+      const cfgHit = sourceService.configUrls.find((u) => {
+        const hostNorm = normalizeToken(u.host);
+        const keyNorm = normalizeToken(u.key);
+        const hostPort = u.host.includes(":") ? u.host.split(":")[1] : "";
+        const hostOnly = u.host.split(":")[0];
+        return (
+          hostNorm.includes(otherNorm) ||
+          keyNorm.includes(otherNorm) ||
+          (other.aliases?.some((a) => a.toLowerCase() === hostOnly) ?? false) ||
+          (hostPort && (hostOnly === "localhost" || hostOnly === "127.0.0.1") && (other.ports?.includes(hostPort) ?? false))
+        );
+      });
       if (cfgHit && call.isLiteral) {
         const cleanPath = targetLower.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
         if (cleanPath && cleanPath !== "/" && cleanPath.length > 3) {
@@ -701,6 +829,27 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   )].filter((r) => existsSync(r));
 
   const services = normalizedRepos.map((dir) => scanRepository(dir));
+  // Reconcile docker-compose aliases and ports across all scanned repos
+  for (const svc of services) {
+    for (const cs of svc.composeServices) {
+      const csAliasNorm = normalizeToken(cs.alias);
+      const csContainerNorm = normalizeToken(cs.containerName);
+      const csCtxNorm = normalizeToken(cs.context ? basename(cs.context) : "");
+      for (const target of services) {
+        const tNorm = normalizeToken(target.name);
+        const isMatch =
+          (csCtxNorm && csCtxNorm === tNorm) ||
+          (csAliasNorm.length >= 4 && (csAliasNorm.includes(tNorm) || tNorm.includes(csAliasNorm))) ||
+          (csContainerNorm.length >= 4 && (csContainerNorm.includes(tNorm) || tNorm.includes(csContainerNorm)));
+        if (!isMatch) continue;
+        if (!target.aliases.includes(cs.alias)) target.aliases.push(cs.alias);
+        if (cs.containerName && !target.aliases.includes(cs.containerName)) target.aliases.push(cs.containerName);
+        for (const p of cs.ports) {
+          if (!target.ports.includes(p)) target.ports.push(p);
+        }
+      }
+    }
+  }
   const edges = [];
   const unresolvedHttp = [];
   const channelMap = new Map();

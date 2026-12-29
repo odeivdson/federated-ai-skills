@@ -326,4 +326,63 @@ describe("trace-service-flow", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("resolves localhost:<port> via launchSettings.json and hostnames via docker-compose.yml aliases", () => {
+    const root = mkdtempSync(join(tmpdir(), "svc-flow-compose-"));
+    try {
+      const bff = join(root, "edge-bff");
+      const apiA = join(root, "payments-api");
+      const apiB = join(root, "ledger-api");
+
+      writeFile(bff, "package.json", JSON.stringify({ dependencies: { "@nestjs/core": "^11.0.0" } }));
+      writeFile(
+        bff,
+        "docker-compose.yml",
+        [
+          "services:",
+          "  pay-svc:",
+          "    build: ../payments-api",
+          "    container_name: payments-container",
+          "    ports:",
+          '      - "5080:8080"',
+        ].join("\n"),
+      );
+      writeFile(
+        bff,
+        "src/edge.controller.ts",
+        `
+        @Controller('checkout')
+        export class EdgeController {
+          @Post()
+          async checkout() {
+            await this.httpService.post('http://pay-svc:8080/v1/charge');
+            await this.httpService.get('http://localhost:7145/v1/balance');
+          }
+        }
+        `,
+      );
+
+      writeFile(apiA, "PaymentsApi.csproj", `<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>`);
+      writeFile(apiA, "Program.cs", `app.MapPost("/v1/charge", () => Results.Ok());`);
+
+      writeFile(apiB, "LedgerApi.csproj", `<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>`);
+      writeFile(
+        apiB,
+        "Properties/launchSettings.json",
+        JSON.stringify({
+          profiles: {
+            http: { applicationUrl: "http://localhost:5145;https://localhost:7145" },
+          },
+        }),
+      );
+      writeFile(apiB, "Program.cs", `app.MapGet("/v1/balance", () => Results.Ok());`);
+
+      const report = traceServiceFlow([bff, apiA, apiB]);
+      assert.ok(report.edges.some((e) => e.from === "edge-bff" && e.to === "payments-api" && e.detail.includes("alias:pay-svc")));
+      assert.ok(report.edges.some((e) => e.from === "edge-bff" && e.to === "ledger-api" && e.detail.includes("port:7145")));
+      assert.equal(report.unresolvedHttp.length, 0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
