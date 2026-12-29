@@ -1,6 +1,6 @@
 ---
 name: critical-evidence-gate
-version: 1.0.2
+version: 1.0.3
 status: stable
 layer: public-core
 compatible_with:
@@ -57,7 +57,8 @@ Cross-cutting anti-bias and evidence-verification protocol for critical read-onl
 
 Apply depth-first forward and reverse tracing proportional to the stack — **never stop at the first match** or shallow 1-hop reads:
 
-- **SQL / Stored Procedures (Sybase, T-SQL, PL-SQL, PL-pgSQL):** Run `analyze-sql-proc.mjs <file.sql> --repo <dir> --trace` (default `--max-depth 12`, detects ancestor back-edge cycles, shared `#temp` contracts, tables read/written, and unresolved child procs) **and** `--find-callers <proc-or-prefix> --repo <dir> [--prefix]` (catches direct, dynamic-SQL, commented-out, cross-directory variant, and VB6/VB.NET/C# callers).
+- **SQL / Stored Procedures (Sybase, T-SQL, PL-SQL, PL-pgSQL):** Run `analyze-sql-proc.mjs <file.sql> --repo <dir>... --trace --summary` (default `--max-depth 12`, detects ancestor back-edge cycles, multi-proc files, shared `#temp` contracts, tables read/written, and unresolved child procs) **and** `--find-callers <proc-or-prefix> --repo <dir>... [--prefix] --summary` (catches direct, dynamic-SQL, commented-out, cross-directory variant, and VB6/VB.NET/C# callers across sibling repos without inflating context).
+- **Multi-Repo Workspaces:** Scope traces and sweeps explicitly to the relevant repositories; mark uninspected sibling repos `UNVERIFIED (not in scope)` instead of reading unrelated repos into context.
 - **Application Code (`C#`, `VB.NET`/`VB6`, `TS`/`JS`, `Java`, `Python`, `Go`):** Trace forward call chains to side effects (DB/HTTP/queue) checking for recursion/cycles, and sweep backward by symbol/prefix across sibling services, jobs, tests, DI bindings, reflection, and config/string references.
 - **Camunda BPMN/DMN:** Trace `callActivity`, embedded subprocesses, message/signal correlations, and delegates alongside `check-bpmn.mjs` / `diff-bpmn-summary.mjs`.
 - **Events / Queues / APIs:** Trace end-to-end `producer -> topic/queue/endpoint -> consumer -> DLQ / retry / idempotency`.

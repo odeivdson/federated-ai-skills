@@ -358,7 +358,7 @@ describe("checkInstallParity and collectInsights", () => {
     }
   });
 
-  it("aggregates hooks, runs, recurring signals, and parity into a single --insights panel", () => {
+  it("aggregates hooks, runs, recurring signals, and parity into a single --insights panel", async () => {
     const tmp = makeTempDir();
     const fakeHome = path.join(tmp, "home");
     const artifactsDir = path.join(tmp, "artifacts");
@@ -381,7 +381,7 @@ describe("checkInstallParity and collectInsights", () => {
         `${JSON.stringify({ pipeline: "pr-reviewer", risk: "HIGH", verdict: "REQUEST_CHANGES", rounds: 2, repo: "svc-a" })}\n`,
       );
 
-      const report = collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
+      const report = await collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
       assert.equal(report.scope, "svc-a");
       assert.equal(report.catalogVersion, "2.0.0");
       assert.equal(report.hooks.totalInterventions, 14);
@@ -402,7 +402,7 @@ describe("checkInstallParity and collectInsights", () => {
         "_signal-ack.json",
         JSON.stringify({ repos: { "svc-a": "2026-12-29T00:00:00.000Z" } }),
       );
-      const afterAck = collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
+      const afterAck = await collectInsights({ root: tmp, homeDir: fakeHome, repo: "svc-a", baseDir: artifactsDir, cwd: tmp });
       assert.equal(afterAck.acknowledgedAt, "2026-12-29T00:00:00.000Z");
       assert.equal(afterAck.hooks.totalInterventions, 14);
       assert.equal(afterAck.feedbackCandidates.length, 0);

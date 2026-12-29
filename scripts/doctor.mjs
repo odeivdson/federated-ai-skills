@@ -16,16 +16,16 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, parseContextYaml } from "./check-context.mjs";
-import { buildFeedbackPayloads, loadCatalogMetadata } from "./feedback-reporter.mjs";
-import {
-  acknowledgeSignals,
-  getDefaultTelemetryPath,
-  NON_BLOCKING_TELEMETRY_GUARDS,
-  readSignalAckTimestamp,
-  summarizeHookEvents,
-} from "./hook-guard.mjs";
-import { getDefaultArtifactsBaseDir, resolveDefaultRunLogPath, summarizeRunLog } from "./run-log.mjs";
-import { ROOT } from "./validate-repo.mjs";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+async function loadTelemetryModules() {
+  const [feedback, hookGuard, runLog] = await Promise.all([
+    import("./feedback-reporter.mjs"),
+    import("./hook-guard.mjs"),
+    import("./run-log.mjs"),
+  ]);
+  return { feedback, hookGuard, runLog };
+}
 
 const ENV_STATUS_GROUPS = [
   ["jira", ["JIRA_BASE_URL", "JIRA_API_TOKEN"]],
@@ -822,27 +822,29 @@ export function formatDiagnoseHooks(report) {
   return lines.join("\n");
 }
 
-export function collectInsights({
+export async function collectInsights({
   root = ROOT,
   homeDir = homedir(),
   repo = null,
-  baseDir = getDefaultArtifactsBaseDir(),
+  baseDir = null,
   cwd = process.cwd(),
 } = {}) {
-  const { catalogVersion, knownComponents } = loadCatalogMetadata(resolve(root, "catalog.json"));
-  const telemetryPath = getDefaultTelemetryPath(baseDir);
-  const runsLogPath = resolveDefaultRunLogPath({ cwd, baseDir });
-  const acknowledgedAt = readSignalAckTimestamp(baseDir, repo);
-  const hookSummary = summarizeHookEvents(telemetryPath, { repo });
-  const runSummary = summarizeRunLog(runsLogPath, { repo });
+  const { feedback, hookGuard, runLog } = await loadTelemetryModules();
+  const effectiveBaseDir = baseDir ?? runLog.getDefaultArtifactsBaseDir();
+  const { catalogVersion, knownComponents } = feedback.loadCatalogMetadata(resolve(root, "catalog.json"));
+  const telemetryPath = hookGuard.getDefaultTelemetryPath(effectiveBaseDir);
+  const runsLogPath = runLog.resolveDefaultRunLogPath({ cwd, baseDir: effectiveBaseDir });
+  const acknowledgedAt = hookGuard.readSignalAckTimestamp(effectiveBaseDir, repo);
+  const hookSummary = hookGuard.summarizeHookEvents(telemetryPath, { repo });
+  const runSummary = runLog.summarizeRunLog(runsLogPath, { repo });
   const unackedHooks = acknowledgedAt
-    ? summarizeHookEvents(telemetryPath, { repo, since: acknowledgedAt, strictSince: true })
+    ? hookGuard.summarizeHookEvents(telemetryPath, { repo, since: acknowledgedAt, strictSince: true })
     : hookSummary;
   const unackedRuns = acknowledgedAt
-    ? summarizeRunLog(runsLogPath, { repo, since: acknowledgedAt, strictSince: true })
+    ? runLog.summarizeRunLog(runsLogPath, { repo, since: acknowledgedAt, strictSince: true })
     : runSummary;
   const parity = checkInstallParity({ homeDir });
-  const feedbackCandidates = buildFeedbackPayloads({
+  const feedbackCandidates = feedback.buildFeedbackPayloads({
     runSummary: unackedRuns,
     hookSummary: unackedHooks,
     catalogVersion,
@@ -852,7 +854,7 @@ export function collectInsights({
   const actionableGuards = {};
   const advisoryGuards = {};
   for (const [guard, count] of Object.entries(hookSummary.byGuard ?? {})) {
-    if (NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) advisoryGuards[guard] = count;
+    if (hookGuard.NON_BLOCKING_TELEMETRY_GUARDS.has(guard)) advisoryGuards[guard] = count;
     else actionableGuards[guard] = count;
   }
 
@@ -933,7 +935,7 @@ export function formatInsights(report) {
   return lines.join("\n");
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
   const getFlagValue = (flag) => {
@@ -941,6 +943,7 @@ function main() {
     return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
   };
   if (args.includes("--ack-signals")) {
+    const { acknowledgeSignals } = await import("./hook-guard.mjs");
     const ack = acknowledgeSignals({ repo: getFlagValue("--repo") });
     if (asJson) {
       console.log(JSON.stringify(ack, null, 2));
@@ -959,7 +962,7 @@ function main() {
     return 0;
   }
   if (args.includes("--insights")) {
-    const report = collectInsights({
+    const report = await collectInsights({
       root: ROOT,
       repo: getFlagValue("--repo"),
       cwd: process.cwd(),
@@ -997,5 +1000,5 @@ const isMain = (() => {
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
 if (isMain) {
-  process.exit(main());
+  process.exit(await main());
 }

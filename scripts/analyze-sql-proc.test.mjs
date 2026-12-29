@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyzeSqlProc, findReverseCallers, traceProcTree } from "./analyze-sql-proc.mjs";
+import {
+  analyzeSqlProc,
+  findReverseCallers,
+  formatReverseCallersSummary,
+  formatTraceSummary,
+  traceProcTree,
+} from "./analyze-sql-proc.mjs";
 
 describe("analyze-sql-proc", () => {
   it("extracts Sybase/T-SQL child procs, temp tables, transactions, and external calls", () => {
@@ -193,6 +199,81 @@ describe("analyze-sql-proc", () => {
       const byPrefix = findReverseCallers("sp_calc_", dir, { prefix: true });
       assert.equal(byPrefix.mode, "prefix");
       assert.deepEqual(byPrefix.matchingVariants, ["sql/billing/sp_calc_fee.sql", "sql/legacy/sp_calc_fee_alpha.sql"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds reverse callers across multiple repos and formats compact Markdown summary", () => {
+    const root = mkdtempSync(join(tmpdir(), "sql-proc-multirepo-"));
+    try {
+      const procsRepo = join(root, "procs-repo");
+      const vb6Repo = join(root, "vb6-repo");
+      mkdirSync(join(procsRepo, "sql"), { recursive: true });
+      mkdirSync(join(vb6Repo, "forms"), { recursive: true });
+
+      writeFileSync(join(procsRepo, "sql", "sp_settle.sql"), "CREATE PROC dbo.sp_settle AS SELECT 1\n", "utf8");
+      writeFileSync(
+        join(procsRepo, "sql", "sp_batch.sql"),
+        "CREATE PROC dbo.sp_batch AS BEGIN EXEC dbo.sp_settle END\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(vb6Repo, "forms", "frmBilling.frm"),
+        'cmd.CommandText = "dbo.sp_settle"\n',
+        "utf8",
+      );
+
+      const report = findReverseCallers("sp_settle", [procsRepo, vb6Repo]);
+      assert.equal(report.repoDirs.length, 2);
+      assert.deepEqual(report.sqlCallers.map((c) => c.file), ["procs-repo/sql/sp_batch.sql"]);
+      assert.deepEqual(report.appCallers.map((c) => c.file), ["vb6-repo/forms/frmBilling.frm"]);
+
+      const summary = formatReverseCallersSummary(report);
+      assert.match(summary, /# Reverse Callers Summary: `sp_settle` \(exact\)/);
+      assert.match(summary, /Repos scanned \(2\):.*`procs-repo`.*`vb6-repo`/);
+      assert.match(summary, /`procs-repo\/sql\/sp_batch\.sql`/);
+      assert.match(summary, /`vb6-repo\/forms\/frmBilling\.frm`/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("splits multiple CREATE PROC blocks in a single file into distinct trace nodes and formats trace summary", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sql-proc-multiseg-"));
+    try {
+      const bundle = join(dir, "bundle.sql");
+      writeFileSync(
+        bundle,
+        [
+          "CREATE PROC dbo.sp_entry AS",
+          "BEGIN",
+          "  EXEC dbo.sp_helper",
+          "END",
+          "GO",
+          "CREATE PROC dbo.sp_helper AS",
+          "BEGIN",
+          "  SELECT id FROM dbo.invoices",
+          "END",
+          "GO",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const report = traceProcTree(bundle, dir);
+      assert.equal(report.totalNodes, 2);
+      assert.equal(report.totalEdges, 1);
+      assert.equal(report.cycles.length, 0);
+      assert.deepEqual(report.unresolvedProcs, []);
+      assert.ok(report.nodes.some((n) => n.name === "dbo.sp_entry" && n.depth === 0));
+      assert.ok(report.nodes.some((n) => n.name === "dbo.sp_helper" && n.depth === 1));
+      assert.ok(report.allTablesRead.includes("dbo.invoices"));
+
+      const summary = formatTraceSummary(report);
+      assert.match(summary, /# SQL Trace Summary: `dbo\.sp_entry`/);
+      assert.match(summary, /\*\*Nodes:\*\* 2 \| \*\*Edges:\*\* 1/);
+      assert.match(summary, /\*\*Cycles:\*\* None detected/);
+      assert.match(summary, /`dbo\.invoices`/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

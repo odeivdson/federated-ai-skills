@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 131 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 24 scripts · 29 templates · 28 golden evals · 133 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills and Agents** built for software engineering workflows—usable **100% standalone** in any single repository or composed natively with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), without vendor lock-in or internal company context leakage.
 
@@ -165,7 +165,7 @@ Zero-dependency Node.js ESM helpers bundled automatically into `~/.agents/script
 | `prove-change.mjs` | Optional on-demand Red→Green prover (for bugfixes/regressions/`HIGH` risk): verifies a test fails on base and passes on current code via a temp detached worktree |
 | `log-digest.mjs` | Compacts verbose build/test/CI logs into summary lines and deduplicated errors |
 | `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |
-| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with recursive `--trace` (default depth 12 + ancestor cycle detection), `--find-callers` reverse-caller sweep (SQL + dynamic SQL + VB6/VB.NET/C#), `tablesRead`/`tablesWritten`, shared `#temp` contracts, ANSI fallback, and sibling variant (`_alpha`/`_v2`) discovery |
+| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with repeatable multi-repo `--repo`, multi-proc-per-file splitting, recursive `--trace` (default depth 12 + ancestor cycle detection), `--find-callers` reverse-caller sweep (SQL + dynamic SQL + VB6/VB.NET/C#), compact `--summary` Markdown output, `tablesRead`/`tablesWritten`, shared `#temp` contracts, ANSI fallback, and sibling variant (`_alpha`/`_v2`) discovery |
 | `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
 | `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
 | `check-repo-hygiene.mjs` | Scans target repos (full or `--diff [--base <ref>]`) for UTF-8 BOM, invalid UTF-8 (`U+FFFD` with line numbers), filename whitespace before extensions (`filename-hygiene`), sibling singular/plural `duplicate-test-suite` files, secret patterns, context-aware coverage suppressions (exempting `.NET` boilerplate/tests unless `--strict-coverage`), theater tests, `DateTime.Now`, and `debug-leftover` warnings (JS/TS, C#/VB, Python, Java, Go) |

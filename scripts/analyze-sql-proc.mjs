@@ -350,13 +350,65 @@ export function analyzeSqlProc(sql, filePath = "<memory>", { siblingVariants = u
   };
 }
 
-export function indexSqlRepository(repoDir) {
-  const root = resolve(repoDir);
-  if (!existsSync(root)) throw new Error(`Repository directory not found: ${root}`);
-  const { sqlFiles, appFiles } = walkRepoFiles(root);
+function splitProcSegments(sqlText, displayPath) {
+  const fullAnalysis = analyzeSqlProc(sqlText, displayPath, { siblingVariants: [] });
+  if (fullAnalysis.declaredProcs.length <= 1) {
+    return [fullAnalysis];
+  }
+  const rawLines = String(sqlText ?? "").split(/\r?\n/);
+  const sorted = [...fullAnalysis.declaredProcs].sort((a, b) => a.firstLine - b.firstLine);
+  const segments = [];
+
+  for (let i = 0; i < sorted.length; i += 1) {
+    const startIdx = Math.max(0, sorted[i].firstLine - 1);
+    const endIdx = i + 1 < sorted.length ? Math.max(startIdx + 1, sorted[i + 1].firstLine - 1) : rawLines.length;
+    const chunk = rawLines.slice(startIdx, endIdx).join("\n");
+    const segAnalysis = analyzeSqlProc(chunk, displayPath, { siblingVariants: [] });
+    if (segAnalysis.declaredProcs.length === 0) {
+      segAnalysis.declaredProcs = [sorted[i]];
+    }
+    segAnalysis.lineOffset = startIdx;
+    segments.push(segAnalysis);
+  }
+  return segments;
+}
+
+function normalizeRepoList(repoDirs) {
+  const list = Array.isArray(repoDirs) ? repoDirs : [repoDirs];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (!item) continue;
+    for (const part of String(item).split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const abs = resolve(trimmed);
+      const key = process.platform === "win32" ? abs.toLowerCase() : abs;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(abs);
+    }
+  }
+  return out;
+}
+
+function formatRepoRelPath(root, absPath, multiRepo) {
+  const rel = relative(root, absPath).replaceAll("\\", "/");
+  return multiRepo ? `${basename(root)}/${rel}` : rel;
+}
+
+export function indexSqlRepositories(repoDirs) {
+  const roots = normalizeRepoList(repoDirs);
+  if (roots.length === 0) throw new Error("At least one repository directory is required.");
+  for (const root of roots) {
+    if (!existsSync(root)) throw new Error(`Repository directory not found: ${root}`);
+  }
+  const multiRepo = roots.length > 1;
+  const sqlFileEntries = [];
+  const appFileEntries = [];
   const byFullName = new Map();
   const byBareName = new Map();
-  const analysesByFile = new Map();
+  const recordsByFile = new Map();
 
   const addToMap = (map, key, entry) => {
     const existing = map.get(key);
@@ -364,23 +416,52 @@ export function indexSqlRepository(repoDir) {
     else map.set(key, [entry]);
   };
 
-  for (const absPath of sqlFiles) {
-    const relPath = relative(root, absPath).replaceAll("\\", "/");
-    const sqlText = readSqlTextWithFallback(absPath);
-    const analysis = analyzeSqlProc(sqlText, relPath, { siblingVariants: [] });
-    const record = { absPath, relPath, analysis };
-    analysesByFile.set(absPath, record);
+  for (const root of roots) {
+    const { sqlFiles, appFiles } = walkRepoFiles(root);
+    const repoName = basename(root);
+    for (const absPath of appFiles) {
+      appFileEntries.push({ root, repoName, absPath, displayPath: formatRepoRelPath(root, absPath, multiRepo) });
+    }
+    for (const absPath of sqlFiles) {
+      const displayPath = formatRepoRelPath(root, absPath, multiRepo);
+      sqlFileEntries.push({ root, repoName, absPath, displayPath });
+      const sqlText = readSqlTextWithFallback(absPath);
+      const segments = splitProcSegments(sqlText, displayPath);
+      const fileRecords = [];
 
-    const fileStem = bareProcName(basename(absPath, extname(absPath)));
-    addToMap(byBareName, fileStem, record);
-    for (const dp of analysis.declaredProcs) {
-      addToMap(byFullName, normalizeProcName(dp.name), record);
-      const bare = bareProcName(dp.name);
-      if (bare !== fileStem) addToMap(byBareName, bare, record);
+      const fileStem = bareProcName(basename(absPath, extname(absPath)));
+      for (let s = 0; s < segments.length; s += 1) {
+        const analysis = segments[s];
+        const procName = analysis.declaredProcs[0]?.name ?? basename(absPath, extname(absPath));
+        const procKey = bareProcName(procName);
+        const record = { root, repoName, absPath, relPath: displayPath, procName, procKey, analysis };
+        fileRecords.push(record);
+        addToMap(byFullName, normalizeProcName(procName), record);
+        addToMap(byBareName, procKey, record);
+        if (s === 0 && procKey !== fileStem) {
+          addToMap(byBareName, fileStem, record);
+        }
+      }
+      recordsByFile.set(absPath, fileRecords);
     }
   }
 
-  return { root, sqlFiles, appFiles, byFullName, byBareName, analysesByFile };
+  return {
+    root: roots[0],
+    roots,
+    multiRepo,
+    sqlFiles: sqlFileEntries.map((e) => e.absPath),
+    appFiles: appFileEntries.map((e) => e.absPath),
+    sqlFileEntries,
+    appFileEntries,
+    byFullName,
+    byBareName,
+    recordsByFile,
+  };
+}
+
+export function indexSqlRepository(repoDir) {
+  return indexSqlRepositories([repoDir]);
 }
 
 function resolveProcTarget(procName, index) {
@@ -393,18 +474,27 @@ function resolveProcTarget(procName, index) {
   return null;
 }
 
-export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
+export function traceProcTree(entryFile, repoDirs, { maxDepth = 12 } = {}) {
   const absEntry = resolve(entryFile);
   if (!existsSync(absEntry)) throw new Error(`Entry SQL file not found: ${absEntry}`);
-  const index = indexSqlRepository(repoDir);
-  let rootRecord = index.analysesByFile.get(absEntry);
+  const index = indexSqlRepositories(repoDirs);
+  let rootRecord = index.recordsByFile.get(absEntry)?.[0] ?? null;
   if (!rootRecord) {
-    const relPath = relative(index.root, absEntry).replaceAll("\\", "/");
+    const relPath = formatRepoRelPath(index.root, absEntry, index.multiRepo);
     const sqlText = readSqlTextWithFallback(absEntry);
-    rootRecord = { absPath: absEntry, relPath, analysis: analyzeSqlProc(sqlText, relPath, { siblingVariants: [] }) };
+    const analysis = splitProcSegments(sqlText, relPath)[0];
+    const procName = analysis.declaredProcs[0]?.name ?? basename(absEntry, extname(absEntry));
+    rootRecord = {
+      root: index.root,
+      repoName: basename(index.root),
+      absPath: absEntry,
+      relPath,
+      procName,
+      procKey: bareProcName(procName),
+      analysis,
+    };
   }
 
-  const rootKey = bareProcName(rootRecord.analysis.declaredProcs[0]?.name ?? basename(absEntry, extname(absEntry)));
   const nodesMap = new Map();
   const edges = [];
   const edgeKeys = new Set();
@@ -419,8 +509,8 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
   let depthReached = 0;
 
   const visit = (record, depth, activeStack, activeNames) => {
-    const procKey = bareProcName(record.analysis.declaredProcs[0]?.name ?? basename(record.absPath, extname(record.absPath)));
-    const displayName = record.analysis.declaredProcs[0]?.name ?? basename(record.absPath, extname(record.absPath));
+    const procKey = record.procKey;
+    const displayName = record.procName;
     if (depth > depthReached) depthReached = depth;
 
     if (!nodesMap.has(procKey)) {
@@ -459,9 +549,8 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
 
     for (const cp of record.analysis.calledProcs) {
       const targetRecord = resolveProcTarget(cp.name, index);
-      const targetKey = targetRecord
-        ? bareProcName(targetRecord.analysis.declaredProcs[0]?.name ?? basename(targetRecord.absPath, extname(targetRecord.absPath)))
-        : bareProcName(cp.name);
+      const targetKey = targetRecord ? targetRecord.procKey : bareProcName(cp.name);
+      const targetName = targetRecord ? targetRecord.procName : cp.name;
       const isCycleBackEdge = activeStack.has(targetKey);
 
       const edgeKey = `${procKey}->${targetKey}`;
@@ -469,7 +558,7 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
         edgeKeys.add(edgeKey);
         edges.push({
           from: displayName,
-          to: targetRecord?.analysis.declaredProcs[0]?.name ?? cp.name,
+          to: targetName,
           count: cp.count,
           lines: cp.lines,
           isCycleBackEdge,
@@ -479,11 +568,11 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
 
       if (isCycleBackEdge) {
         const targetIdx = activeNames.findIndex((n) => bareProcName(n) === targetKey);
-        const cyclePath = [...activeNames.slice(Math.max(0, targetIdx)), targetRecord?.analysis.declaredProcs[0]?.name ?? cp.name];
+        const cyclePath = [...activeNames.slice(Math.max(0, targetIdx)), targetName];
         const cycleSig = cyclePath.map(bareProcName).join("->");
         if (!cycleKeys.has(cycleSig)) {
           cycleKeys.add(cycleSig);
-          cycles.push({ from: displayName, to: targetRecord?.analysis.declaredProcs[0]?.name ?? cp.name, path: cyclePath });
+          cycles.push({ from: displayName, to: targetName, path: cyclePath });
         }
         continue;
       }
@@ -547,9 +636,10 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
   }
 
   return {
-    root: rootRecord.analysis.declaredProcs[0]?.name ?? rootKey,
+    root: rootRecord.procName,
     rootFile: rootRecord.relPath,
     repoDir: index.root,
+    repoDirs: index.roots,
     maxDepth,
     depthReached,
     truncatedByDepth: truncatedAt.length > 0,
@@ -566,10 +656,10 @@ export function traceProcTree(entryFile, repoDir, { maxDepth = 12 } = {}) {
   };
 }
 
-export function findReverseCallers(target, repoDir, { prefix = false } = {}) {
+export function findReverseCallers(target, repoDirs, { prefix = false } = {}) {
   const query = bareProcName(target);
   if (!query) throw new Error("Missing procedure name or prefix for --find-callers.");
-  const index = indexSqlRepository(repoDir);
+  const index = indexSqlRepositories(repoDirs);
   const esc = escapeRegex(query);
   const execRe = prefix
     ? new RegExp(`\\b(?:EXEC(?:UTE)?|CALL|PERFORM)\\s+(?:@[a-zA-Z0-9_]+\\s*=\\s*)?(?:[a-zA-Z0-9_."\\[\\]]+\\.)?\\[?(${esc}[a-zA-Z0-9_]*)`, "gi")
@@ -584,14 +674,14 @@ export function findReverseCallers(target, repoDir, { prefix = false } = {}) {
   const commentedCallers = [];
   const matchingVariants = [];
 
-  for (const absPath of index.sqlFiles) {
-    const relPath = relative(index.root, absPath).replaceAll("\\", "/");
-    const rawText = readSqlTextWithFallback(absPath);
+  for (const entry of index.sqlFileEntries) {
+    const relPath = entry.displayPath;
+    const rawText = readSqlTextWithFallback(entry.absPath);
     const cleanText = stripComments(rawText);
     const rawLines = rawText.split(/\r?\n/);
     const cleanLines = cleanText.split(/\r?\n/);
 
-    const fileStem = bareProcName(basename(absPath, extname(absPath)));
+    const fileStem = bareProcName(basename(entry.absPath, extname(entry.absPath)));
     const baseStem = stripVariantSuffix(fileStem);
     const isVariant = prefix
       ? fileStem.startsWith(query)
@@ -644,11 +734,11 @@ export function findReverseCallers(target, repoDir, { prefix = false } = {}) {
     }
   }
 
-  for (const absPath of index.appFiles) {
-    const relPath = relative(index.root, absPath).replaceAll("\\", "/");
+  for (const entry of index.appFileEntries) {
+    const relPath = entry.displayPath;
     let text;
     try {
-      text = readSqlTextWithFallback(absPath);
+      text = readSqlTextWithFallback(entry.absPath);
     } catch {
       continue;
     }
@@ -670,8 +760,9 @@ export function findReverseCallers(target, repoDir, { prefix = false } = {}) {
     target,
     mode: prefix ? "prefix" : "exact",
     repoDir: index.root,
-    scannedSqlFiles: index.sqlFiles.length,
-    scannedAppFiles: index.appFiles.length,
+    repoDirs: index.roots,
+    scannedSqlFiles: index.sqlFileEntries.length,
+    scannedAppFiles: index.appFileEntries.length,
     sqlCallers: sqlCallers.sort((a, b) => a.file.localeCompare(b.file)),
     appCallers: appCallers.sort((a, b) => a.file.localeCompare(b.file)),
     commentedCallers: commentedCallers.sort((a, b) => a.file.localeCompare(b.file)),
@@ -679,31 +770,97 @@ export function findReverseCallers(target, repoDir, { prefix = false } = {}) {
   };
 }
 
+export function formatTraceSummary(report) {
+  const lines = [
+    `# SQL Trace Summary: \`${report.root}\``,
+    `- **Entry file:** \`${report.rootFile}\``,
+    `- **Repos scanned (${report.repoDirs.length}):** ${report.repoDirs.map((r) => `\`${basename(r)}\``).join(", ")}`,
+    `- **Nodes:** ${report.totalNodes} | **Edges:** ${report.totalEdges} | **Depth:** ${report.depthReached}/${report.maxDepth}${report.truncatedByDepth ? " (TRUNCATED)" : ""}`,
+  ];
+  if (report.cycles.length > 0) {
+    lines.push(`- **Cycles (${report.cycles.length}):**`);
+    for (const c of report.cycles) lines.push(`  - \`${c.path.join(" -> ")}\``);
+  } else {
+    lines.push("- **Cycles:** None detected");
+  }
+  if (report.unresolvedProcs.length > 0) {
+    lines.push(`- **Unresolved / \`UNVERIFIED\` (${report.unresolvedProcs.length}):** ${report.unresolvedProcs.slice(0, 20).map((p) => `\`${p}\``).join(", ")}`);
+  }
+  if (report.sharedTempTables.length > 0) {
+    lines.push(`- **Shared \`#temp\` tables (${report.sharedTempTables.length}):** ${report.sharedTempTables.map((t) => `\`${t.name}\` (${t.procs.join(", ")})`).join("; ")}`);
+  }
+  lines.push(`- **Tables Written (${report.allTablesWritten.length}):** ${report.allTablesWritten.slice(0, 25).map((t) => `\`${t}\``).join(", ") || "None"}`);
+  lines.push(`- **Tables Read (${report.allTablesRead.length}):** ${report.allTablesRead.slice(0, 25).map((t) => `\`${t}\``).join(", ") || "None"}`);
+
+  const hotspots = [...report.nodes]
+    .filter((n) => n.status === "RESOLVED")
+    .sort((a, b) => (b.lineCount + b.calledCount * 20 + b.externalCalls.length * 100) - (a.lineCount + a.calledCount * 20 + a.externalCalls.length * 100))
+    .slice(0, 10);
+  if (hotspots.length > 0) {
+    lines.push("## Top Hotspots");
+    for (const h of hotspots) {
+      const ext = h.externalCalls.length > 0 ? `, ext=[${h.externalCalls.join(",")}]` : "";
+      lines.push(`- \`${h.name}\` (\`${h.file}\`, depth=${h.depth}, lines=${h.lineCount}, calls=${h.calledCount}, tx=${h.counts.transactions}${ext})`);
+    }
+  }
+  if (report.warnings.length > 0) {
+    lines.push("## Warnings");
+    for (const w of report.warnings) lines.push(`- ${w}`);
+  }
+  return lines.join("\n");
+}
+
+export function formatReverseCallersSummary(report) {
+  const lines = [
+    `# Reverse Callers Summary: \`${report.target}\` (${report.mode})`,
+    `- **Repos scanned (${report.repoDirs.length}):** ${report.repoDirs.map((r) => `\`${basename(r)}\``).join(", ")}`,
+    `- **Files scanned:** ${report.scannedSqlFiles} SQL, ${report.scannedAppFiles} app/legacy`,
+    `- **SQL callers (${report.sqlCallers.length}):** ${report.sqlCallers.slice(0, 25).map((c) => `\`${c.file}\` (${c.kind}, x${c.count})`).join(", ") || "None"}`,
+    `- **App/Legacy callers (${report.appCallers.length}):** ${report.appCallers.slice(0, 25).map((c) => `\`${c.file}\` (x${c.count})`).join(", ") || "None"}`,
+    `- **Commented-out SQL mentions (${report.commentedCallers.length}):** ${report.commentedCallers.slice(0, 15).map((c) => `\`${c.file}\``).join(", ") || "None"}`,
+    `- **Matching variants (${report.matchingVariants.length}):** ${report.matchingVariants.slice(0, 20).map((v) => `\`${v}\``).join(", ") || "None"}`,
+  ];
+  return lines.join("\n");
+}
+
 function getFlag(args, flag) {
   const idx = args.indexOf(flag);
   return idx !== -1 && args[idx + 1] ? args[idx + 1] : null;
 }
 
+function getAllFlags(args, flag) {
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === flag && args[i + 1]) {
+      out.push(args[i + 1]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
 function main(argv = process.argv.slice(2)) {
   const findCallersTarget = getFlag(argv, "--find-callers");
-  const repoDir = getFlag(argv, "--repo");
+  const repoDirs = getAllFlags(argv, "--repo");
   const traceMode = argv.includes("--trace");
   const prefixMode = argv.includes("--prefix");
+  const summaryMode = argv.includes("--summary") || getFlag(argv, "--format") === "md";
   const maxDepthRaw = getFlag(argv, "--max-depth");
   const maxDepth = maxDepthRaw ? Math.max(1, Number.parseInt(maxDepthRaw, 10) || 12) : 12;
 
   if (findCallersTarget) {
-    if (!repoDir) {
-      console.error("Usage: node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix> --repo <dir> [--prefix] [--json]");
+    if (repoDirs.length === 0) {
+      console.error("Usage: node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix> --repo <dir> [--repo <dir2>...] [--prefix] [--summary] [--json]");
       process.exit(1);
     }
-    console.log(JSON.stringify(findReverseCallers(findCallersTarget, repoDir, { prefix: prefixMode }), null, 2));
+    const report = findReverseCallers(findCallersTarget, repoDirs, { prefix: prefixMode });
+    console.log(summaryMode ? formatReverseCallersSummary(report) : JSON.stringify(report, null, 2));
     return;
   }
 
   let target = null;
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--repo" || argv[i] === "--find-callers" || argv[i] === "--max-depth") {
+    if (argv[i] === "--repo" || argv[i] === "--find-callers" || argv[i] === "--max-depth" || argv[i] === "--format") {
       i += 1;
       continue;
     }
@@ -713,7 +870,7 @@ function main(argv = process.argv.slice(2)) {
     }
   }
   if (!target) {
-    console.error("Usage: node scripts/analyze-sql-proc.mjs <file.sql> [--repo <dir> --trace [--max-depth 12]] [--json]");
+    console.error("Usage: node scripts/analyze-sql-proc.mjs <file.sql> [--repo <dir>... --trace [--max-depth 12] [--summary]] [--json]");
     process.exit(1);
   }
   const abs = resolve(target);
@@ -722,8 +879,9 @@ function main(argv = process.argv.slice(2)) {
     process.exit(1);
   }
   if (traceMode) {
-    const traceRepo = repoDir ? resolve(repoDir) : dirname(abs);
-    console.log(JSON.stringify(traceProcTree(abs, traceRepo, { maxDepth }), null, 2));
+    const traceRepos = repoDirs.length > 0 ? repoDirs : [dirname(abs)];
+    const report = traceProcTree(abs, traceRepos, { maxDepth });
+    console.log(summaryMode ? formatTraceSummary(report) : JSON.stringify(report, null, 2));
     return;
   }
   const sqlText = readSqlTextWithFallback(abs);
