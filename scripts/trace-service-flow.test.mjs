@@ -250,4 +250,80 @@ describe("trace-service-flow", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("detects OpenAPI/Swagger route drift and cross-service DTO casing/field mismatches", () => {
+    const root = mkdtempSync(join(tmpdir(), "svc-flow-openapi-"));
+    try {
+      const bff = join(root, "orders-bff");
+      const api = join(root, "orders-api");
+
+      writeFile(
+        bff,
+        "package.json",
+        JSON.stringify({ dependencies: { "@nestjs/core": "^11.0.0" } }),
+      );
+      writeFile(
+        bff,
+        "src/order.dto.ts",
+        `
+        export interface OrderResponseDto {
+          orderId: string;
+          extraClientField?: boolean;
+        }
+        `,
+      );
+
+      writeFile(
+        api,
+        "OrdersApi.csproj",
+        `<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>`,
+      );
+      writeFile(
+        api,
+        "Program.cs",
+        `
+        app.MapGet("/api/orders/{id}", () => Results.Ok());
+        app.MapPost("/api/orders/internal-only", () => Results.Ok());
+        `,
+      );
+      writeFile(
+        api,
+        "openapi.json",
+        JSON.stringify({
+          openapi: "3.0.3",
+          paths: {
+            "/api/orders/{id}": { get: { responses: { "200": {} } } },
+            "/api/orders/deprecated": { delete: { responses: { "204": {} } } },
+          },
+          components: {
+            schemas: {
+              OrderResponseDto: {
+                properties: {
+                  OrderId: { type: "string" },
+                  totalAmount: { type: "number" },
+                },
+              },
+            },
+          },
+        }),
+      );
+
+      const report = traceServiceFlow([bff, api]);
+      assert.equal(report.openApiParity.routeDrift.length, 2);
+      assert.ok(report.openApiParity.routeDrift.some((r) => r.kind === "spec-only" && r.endpoint === "DELETE /api/orders/deprecated"));
+      assert.ok(report.openApiParity.routeDrift.some((r) => r.kind === "code-only" && r.endpoint === "POST /api/orders/internal-only"));
+      assert.equal(report.openApiParity.dtoDrift.length, 1);
+      assert.deepEqual(report.openApiParity.dtoDrift[0].casingMismatches, ["orderId vs OrderId"]);
+      assert.deepEqual(report.openApiParity.dtoDrift[0].missingInSpec, ["extraClientField"]);
+      assert.deepEqual(report.openApiParity.dtoDrift[0].missingInDto, ["totalAmount"]);
+
+      const md = formatServiceFlowSummary(report, { openapi: true });
+      assert.match(md, /## OpenAPI \/ DTO Contract Parity \(2 route, 1 DTO\)/);
+      assert.match(md, /casing: orderId vs OrderId/);
+      assert.match(md, /dto-only: extraClientField/);
+      assert.match(md, /spec-only: totalAmount/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

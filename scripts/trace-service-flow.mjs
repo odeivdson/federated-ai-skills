@@ -90,7 +90,8 @@ function walkRepo(rootDir) {
         lower === "package.json" ||
         lower.endsWith(".csproj") ||
         lower.endsWith(".vbproj") ||
-        (lower.startsWith("appsettings") && lower.endsWith(".json"));
+        (lower.startsWith("appsettings") && lower.endsWith(".json")) ||
+        ((lower.includes("openapi") || lower.includes("swagger")) && lower.endsWith(".json"));
       if (!isInteresting) continue;
       try {
         if (statSync(full).size > MAX_FILE_BYTES) continue;
@@ -166,6 +167,49 @@ function scanSignals(text, result) {
   if (IDEMPOTENCY_RE.test(text)) result.signals.idempotency = true;
 }
 
+function scanOpenApi(jsonObj, rel, service) {
+  if (!jsonObj || typeof jsonObj !== "object") return;
+  if (!jsonObj.openapi && !jsonObj.swagger) return;
+  const paths = jsonObj.paths && typeof jsonObj.paths === "object" ? jsonObj.paths : {};
+  const methods = new Set(["get", "post", "put", "patch", "delete", "head", "options"]);
+  for (const [rawPath, item] of Object.entries(paths)) {
+    if (!item || typeof item !== "object") continue;
+    for (const [method, op] of Object.entries(item)) {
+      if (!methods.has(method.toLowerCase())) continue;
+      service.openapiEndpoints.push({
+        method: method.toUpperCase(),
+        path: normalizeRoute("", rawPath),
+        file: rel,
+        statusCodes: Object.keys(op?.responses || {}),
+      });
+    }
+  }
+  const schemas = jsonObj.components?.schemas || jsonObj.definitions || {};
+  for (const [schemaName, def] of Object.entries(schemas)) {
+    if (!def || typeof def !== "object" || !def.properties || typeof def.properties !== "object") continue;
+    service.openapiSchemas.push({
+      name: schemaName,
+      file: rel,
+      properties: Object.keys(def.properties),
+      required: Array.isArray(def.required) ? def.required : [],
+    });
+  }
+}
+
+function extractTsDtoFields(text, rel, result) {
+  for (const m of text.matchAll(/\bexport\s+(?:interface|class)\s+([A-Za-z_]\w*(?:Dto|DTO|Request|Response|Model)?)\s*(?:extends\s+\w+\s*)?\{([^}]*)\}/gs)) {
+    const name = m[1];
+    if (!/(?:Dto|DTO|Request|Response|Model)$/i.test(name)) continue;
+    const props = [];
+    for (const pm of m[2].matchAll(/^\s*(?:readonly\s+)?([a-zA-Z_]\w*)\s*\??\s*:/gm)) {
+      props.push(pm[1]);
+    }
+    if (props.length > 0) {
+      result.dtoFields.push({ name, file: rel, properties: [...new Set(props)] });
+    }
+  }
+}
+
 function parseHttpTarget(rawArg) {
   const trimmed = rawArg.trim();
   const lit = trimmed.match(/^(['"`])([^'"`]+)\1/);
@@ -189,6 +233,7 @@ function parseHttpTarget(rawArg) {
 function scanTypeScriptOrJs(rawText, rel, result) {
   const text = stripCommentsPreserveLines(rawText);
   scanSignals(text, result);
+  extractTsDtoFields(text, rel, result);
 
   // 1. NestJS controllers & endpoints (supports multiple @Controller classes per file)
   const ctrlMatches = [...text.matchAll(/@Controller\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g)];
@@ -443,6 +488,9 @@ function scanRepository(repoDir) {
     messaging: [],
     jobs: [],
     configUrls: [],
+    openapiEndpoints: [],
+    openapiSchemas: [],
+    dtoFields: [],
     signals: { resilience: false, correlation: false, authHeader: false, idempotency: false },
   };
 
@@ -463,6 +511,12 @@ function scanRepository(repoDir) {
       } catch {
         // Ignore non-strict JSON with comments
       }
+    } else if ((f.name.includes("openapi") || f.name.includes("swagger")) && f.name.endsWith(".json")) {
+      try {
+        scanOpenApi(JSON.parse(text), f.rel, service);
+      } catch {
+        // Ignore invalid JSON
+      }
     } else if (f.ext === ".cs" || f.ext === ".vb") {
       scanDotNet(text, f.rel, service);
     } else {
@@ -481,6 +535,9 @@ function scanRepository(repoDir) {
     messaging: service.messaging,
     jobs: service.jobs,
     configUrls: service.configUrls,
+    openapiEndpoints: service.openapiEndpoints,
+    openapiSchemas: service.openapiSchemas,
+    dtoFields: service.dtoFields,
     signals: service.signals,
   };
 }
@@ -566,6 +623,74 @@ function detectCycles(edges, maxDepth = 12) {
   return cycles;
 }
 
+function normalizeEndpointKey(method, rawPath) {
+  const cleanPath = String(rawPath || "").toLowerCase().replace(/\/:[^/]+/g, "/{param}").replace(/\/\{[^}]+\}/g, "/{param}");
+  return `${String(method || "").toUpperCase()} ${normalizeRoute("", cleanPath)}`;
+}
+
+function computeOpenApiParity(services) {
+  const routeDrift = [];
+  const dtoDrift = [];
+
+  // 1. Intra-service OpenAPI spec vs code endpoints
+  for (const svc of services) {
+    if (svc.openapiEndpoints.length === 0) continue;
+    const codeSet = new Set(svc.endpoints.map((e) => normalizeEndpointKey(e.method, e.path)));
+    const specSet = new Set(svc.openapiEndpoints.map((e) => normalizeEndpointKey(e.method, e.path)));
+    for (const op of svc.openapiEndpoints) {
+      const key = normalizeEndpointKey(op.method, op.path);
+      if (!codeSet.has(key)) {
+        routeDrift.push({ service: svc.name, kind: "spec-only", endpoint: `${op.method} ${op.path}`, file: `${svc.name}/${op.file}` });
+      }
+    }
+    for (const ep of svc.endpoints) {
+      const key = normalizeEndpointKey(ep.method, ep.path);
+      if (!specSet.has(key)) {
+        routeDrift.push({ service: svc.name, kind: "code-only", endpoint: `${ep.method} ${ep.path}`, file: `${svc.name}/${ep.file}:${ep.line}` });
+      }
+    }
+  }
+
+  // 2. Cross-service OpenAPI schema vs TS DTO fields & casing drift
+  for (const consumer of services) {
+    for (const dto of consumer.dtoFields) {
+      const dtoNorm = normalizeToken(dto.name);
+      for (const provider of services) {
+        if (provider.name === consumer.name || provider.openapiSchemas.length === 0) continue;
+        const schema = provider.openapiSchemas.find((s) => normalizeToken(s.name) === dtoNorm);
+        if (!schema) continue;
+        const schemaExact = new Set(schema.properties);
+        const schemaLower = new Map(schema.properties.map((p) => [p.toLowerCase(), p]));
+        const casingMismatches = [];
+        const missingInSpec = [];
+        for (const prop of dto.properties) {
+          if (schemaExact.has(prop)) continue;
+          const ci = schemaLower.get(prop.toLowerCase());
+          if (ci) casingMismatches.push(`${prop} vs ${ci}`);
+          else missingInSpec.push(prop);
+        }
+        const dtoLower = new Set(dto.properties.map((p) => p.toLowerCase()));
+        const missingInDto = schema.properties.filter((p) => !dtoLower.has(p.toLowerCase()));
+        if (casingMismatches.length > 0 || missingInSpec.length > 0 || missingInDto.length > 0) {
+          dtoDrift.push({
+            consumer: consumer.name,
+            dto: dto.name,
+            dtoFile: `${consumer.name}/${dto.file}`,
+            provider: provider.name,
+            schema: schema.name,
+            schemaFile: `${provider.name}/${schema.file}`,
+            casingMismatches,
+            missingInSpec,
+            missingInDto,
+          });
+        }
+      }
+    }
+  }
+
+  return { routeDrift, dtoDrift };
+}
+
 export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {}) {
   const normalizedRepos = [...new Set(
     (Array.isArray(repoDirs) ? repoDirs : [repoDirs])
@@ -631,6 +756,7 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   }
 
   const cycles = detectCycles(edges, maxDepth);
+  const openApiParity = computeOpenApiParity(services);
   const opportunities = [];
 
   const allTfms = [...new Set(services.flatMap((s) => s.targetFrameworks))].sort();
@@ -659,6 +785,9 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   if (orphanChannels.length > 0) {
     opportunities.push(`${orphanChannels.length} messaging channel(s) have only producer or only consumer in scanned repos: check sibling repos or mark UNVERIFIED (not in scope).`);
   }
+  if (openApiParity.routeDrift.length > 0 || openApiParity.dtoDrift.length > 0) {
+    opportunities.push(`OpenAPI/DTO parity drift detected (${openApiParity.routeDrift.length} route mismatch(es), ${openApiParity.dtoDrift.length} DTO/schema mismatch(es)): align contracts before release.`);
+  }
 
   return {
     entry,
@@ -668,11 +797,12 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
     cycles,
     orphanChannels,
     unresolvedHttp,
+    openApiParity,
     opportunities,
   };
 }
 
-export function formatServiceFlowSummary(report, { detail = false } = {}) {
+export function formatServiceFlowSummary(report, { detail = false, openapi = false } = {}) {
   const lines = [
     `# Multi-Service Flow Summary (${report.services.length} repo${report.services.length === 1 ? "" : "s"})`,
   ];
@@ -731,6 +861,28 @@ export function formatServiceFlowSummary(report, { detail = false } = {}) {
     }
   }
 
+  const routeDrift = report.openApiParity?.routeDrift || [];
+  const dtoDrift = report.openApiParity?.dtoDrift || [];
+  if (openapi || routeDrift.length > 0 || dtoDrift.length > 0) {
+    lines.push("", `## OpenAPI / DTO Contract Parity (${routeDrift.length} route, ${dtoDrift.length} DTO)`);
+    if (routeDrift.length === 0 && dtoDrift.length === 0) {
+      lines.push("- No route or DTO/schema mismatches detected.");
+    } else {
+      for (const rd of routeDrift.slice(0, 20)) {
+        lines.push(`- **[${rd.kind}]** \`${rd.service}\`: \`${rd.endpoint}\` (\`${rd.file}\`)`);
+      }
+      if (routeDrift.length > 20) lines.push(`- _(+${routeDrift.length - 20} more route mismatches — run with \`--json\`)_`);
+      for (const dd of dtoDrift.slice(0, 15)) {
+        const parts = [];
+        if (dd.casingMismatches.length > 0) parts.push(`casing: ${dd.casingMismatches.join(", ")}`);
+        if (dd.missingInSpec.length > 0) parts.push(`dto-only: ${dd.missingInSpec.join(", ")}`);
+        if (dd.missingInDto.length > 0) parts.push(`spec-only: ${dd.missingInDto.join(", ")}`);
+        lines.push(`- **[dto-drift]** \`${dd.consumer}/${dd.dto}\` vs \`${dd.provider}/${dd.schema}\` — ${parts.join(" | ")}`);
+      }
+      if (dtoDrift.length > 15) lines.push(`- _(+${dtoDrift.length - 15} more DTO mismatches — run with \`--json\`)_`);
+    }
+  }
+
   if (detail) {
     lines.push("", "## Service Details");
     for (const s of report.services) {
@@ -773,11 +925,12 @@ function main(argv = process.argv.slice(2)) {
   const entry = getFlag(argv, "--entry");
   const asJson = argv.includes("--json");
   const detail = argv.includes("--detail");
+  const openapi = argv.includes("--openapi");
   const maxDepthRaw = getFlag(argv, "--max-depth");
   const maxDepth = maxDepthRaw ? Math.max(1, Number.parseInt(maxDepthRaw, 10) || 12) : 12;
 
   if (repos.length === 0) {
-    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--summary] [--json]");
+    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--openapi] [--summary] [--json]");
     process.exit(1);
   }
 
@@ -785,7 +938,7 @@ function main(argv = process.argv.slice(2)) {
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(formatServiceFlowSummary(report, { detail }));
+    console.log(formatServiceFlowSummary(report, { detail, openapi }));
   }
 }
 
