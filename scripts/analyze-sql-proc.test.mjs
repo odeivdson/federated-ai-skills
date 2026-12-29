@@ -6,6 +6,8 @@ import { join } from "node:path";
 import {
   analyzeSqlProc,
   findReverseCallers,
+  findReverseCallersBatch,
+  formatReverseCallersBatchSummary,
   formatReverseCallersSummary,
   formatTraceSummary,
   traceProcTree,
@@ -276,6 +278,35 @@ describe("analyze-sql-proc", () => {
       assert.match(summary, /`dbo\.invoices`/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("sweeps multiple reverse-caller targets in a single pass with findReverseCallersBatch", () => {
+    const root = mkdtempSync(join(tmpdir(), "sql-proc-batch-"));
+    try {
+      const sqlRepo = join(root, "sql-repo");
+      const appRepo = join(root, "app-repo");
+      mkdirSync(sqlRepo, { recursive: true });
+      mkdirSync(appRepo, { recursive: true });
+
+      writeFileSync(join(sqlRepo, "sp_alpha.sql"), "CREATE PROC dbo.sp_alpha AS SELECT 1\n", "utf8");
+      writeFileSync(join(sqlRepo, "sp_beta.sql"), "CREATE PROC dbo.sp_beta AS SELECT 2\n", "utf8");
+      writeFileSync(join(sqlRepo, "sp_driver.sql"), "CREATE PROC dbo.sp_driver AS BEGIN EXEC dbo.sp_alpha END\n", "utf8");
+      writeFileSync(join(appRepo, "BillingClient.cs"), 'const string p = "sp_beta";\n', "utf8");
+
+      const batch = findReverseCallersBatch("sp_alpha,sp_beta", [sqlRepo, appRepo]);
+      assert.deepEqual(batch.targets, ["sp_alpha", "sp_beta"]);
+      assert.equal(batch.results.length, 2);
+      assert.equal(batch.results[0].sqlCallers[0].file, "sql-repo/sp_driver.sql");
+      assert.equal(batch.results[1].appCallers[0].file, "app-repo/BillingClient.cs");
+
+      const md = formatReverseCallersBatchSummary(batch);
+      assert.match(md, /# Reverse Callers Batch Summary \(2 targets, exact\)/);
+      assert.match(md, /Files indexed once:/);
+      assert.match(md, /## `sp_alpha`/);
+      assert.match(md, /## `sp_beta`/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

@@ -656,84 +656,105 @@ export function traceProcTree(entryFile, repoDirs, { maxDepth = 12 } = {}) {
   };
 }
 
-export function findReverseCallers(target, repoDirs, { prefix = false } = {}) {
+function buildTargetMatcher(target, prefix = false) {
   const query = bareProcName(target);
   if (!query) throw new Error("Missing procedure name or prefix for --find-callers.");
-  const index = indexSqlRepositories(repoDirs);
   const esc = escapeRegex(query);
-  const execRe = prefix
-    ? new RegExp(`\\b(?:EXEC(?:UTE)?|CALL|PERFORM)\\s+(?:@[a-zA-Z0-9_]+\\s*=\\s*)?(?:[a-zA-Z0-9_."\\[\\]]+\\.)?\\[?(${esc}[a-zA-Z0-9_]*)`, "gi")
-    : new RegExp(`\\b(?:EXEC(?:UTE)?|CALL|PERFORM)\\s+(?:@[a-zA-Z0-9_]+\\s*=\\s*)?(?:[a-zA-Z0-9_."\\[\\]]+\\.)?\\[?(${esc})\\]?(?![a-zA-Z0-9_])`, "gi");
-  const mentionRe = prefix
-    ? new RegExp(`(?<![a-zA-Z0-9_])(${esc}[a-zA-Z0-9_]*)`, "gi")
-    : new RegExp(`(?<![a-zA-Z0-9_])(${esc})(?![a-zA-Z0-9_])`, "gi");
+  return {
+    target,
+    query,
+    execRe: prefix
+      ? new RegExp(`\\b(?:EXEC(?:UTE)?|CALL|PERFORM)\\s+(?:@[a-zA-Z0-9_]+\\s*=\\s*)?(?:[a-zA-Z0-9_."\\[\\]]+\\.)?\\[?(${esc}[a-zA-Z0-9_]*)`, "gi")
+      : new RegExp(`\\b(?:EXEC(?:UTE)?|CALL|PERFORM)\\s+(?:@[a-zA-Z0-9_]+\\s*=\\s*)?(?:[a-zA-Z0-9_."\\[\\]]+\\.)?\\[?(${esc})\\]?(?![a-zA-Z0-9_])`, "gi"),
+    mentionRe: prefix
+      ? new RegExp(`(?<![a-zA-Z0-9_])(${esc}[a-zA-Z0-9_]*)`, "gi")
+      : new RegExp(`(?<![a-zA-Z0-9_])(${esc})(?![a-zA-Z0-9_])`, "gi"),
+    sqlCallers: [],
+    appCallers: [],
+    commentedCallers: [],
+    matchingVariants: [],
+  };
+}
+
+function finalizeReverseCallerResult(state, index, prefix) {
+  return {
+    target: state.target,
+    mode: prefix ? "prefix" : "exact",
+    repoDir: index.root,
+    repoDirs: index.roots,
+    scannedSqlFiles: index.sqlFileEntries.length,
+    scannedAppFiles: index.appFileEntries.length,
+    sqlCallers: state.sqlCallers.sort((a, b) => a.file.localeCompare(b.file)),
+    appCallers: state.appCallers.sort((a, b) => a.file.localeCompare(b.file)),
+    commentedCallers: state.commentedCallers.sort((a, b) => a.file.localeCompare(b.file)),
+    matchingVariants: state.matchingVariants.sort(),
+  };
+}
+
+function scanReverseCallersSinglePass(targets, index, { prefix = false } = {}) {
   const declRe = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:PROC(?:EDURE)?|FUNCTION|PACKAGE(?:\s+BODY)?)\s+/i;
+  const dynamicLineRe = /\b(?:EXEC(?:UTE)?\s*\(|sp_executesql\b|EXECUTE\s+IMMEDIATE\b|EXECUTE\s+format\b)/i;
+  const states = targets.map((t) => buildTargetMatcher(t, prefix));
 
-  const sqlCallers = [];
-  const appCallers = [];
-  const commentedCallers = [];
-  const matchingVariants = [];
-
+  // Read each SQL file exactly once across all targets (O(1) extra memory)
   for (const entry of index.sqlFileEntries) {
     const relPath = entry.displayPath;
     const rawText = readSqlTextWithFallback(entry.absPath);
     const cleanText = stripComments(rawText);
     const rawLines = rawText.split(/\r?\n/);
     const cleanLines = cleanText.split(/\r?\n/);
-
     const fileStem = bareProcName(basename(entry.absPath, extname(entry.absPath)));
     const baseStem = stripVariantSuffix(fileStem);
-    const isVariant = prefix
-      ? fileStem.startsWith(query)
-      : fileStem !== query && (baseStem === stripVariantSuffix(query) || fileStem.startsWith(`${query}_`) || fileStem.startsWith(`${query}-`));
-    if (isVariant) {
-      matchingVariants.push(relPath);
-    }
 
-    const directLines = [];
-    const dynamicLines = [];
-    const refLines = [];
-    const commentLines = [];
+    for (const st of states) {
+      const isVariant = prefix
+        ? fileStem.startsWith(st.query)
+        : fileStem !== st.query && (baseStem === stripVariantSuffix(st.query) || fileStem.startsWith(`${st.query}_`) || fileStem.startsWith(`${st.query}-`));
+      if (isVariant) st.matchingVariants.push(relPath);
 
-    for (let i = 0; i < cleanLines.length; i += 1) {
-      const l = cleanLines[i];
-      const rawLine = rawLines[i] ?? "";
-      const isDynamicLine = /\b(?:EXEC(?:UTE)?\s*\(|sp_executesql\b|EXECUTE\s+IMMEDIATE\b|EXECUTE\s+format\b)/i.test(l);
-      execRe.lastIndex = 0;
-      mentionRe.lastIndex = 0;
-      if (isDynamicLine && mentionRe.test(l)) {
-        dynamicLines.push(i + 1);
-      } else if (execRe.test(l)) {
-        directLines.push(i + 1);
-      } else if (mentionRe.test(l) && !declRe.test(l)) {
-        if (/['"`]/.test(l)) {
+      const directLines = [];
+      const dynamicLines = [];
+      const refLines = [];
+      const commentLines = [];
+
+      for (let i = 0; i < cleanLines.length; i += 1) {
+        const l = cleanLines[i];
+        const rawLine = rawLines[i] ?? "";
+        const isDynamicLine = dynamicLineRe.test(l);
+        st.execRe.lastIndex = 0;
+        st.mentionRe.lastIndex = 0;
+        if (isDynamicLine && st.mentionRe.test(l)) {
           dynamicLines.push(i + 1);
+        } else if (st.execRe.test(l)) {
+          directLines.push(i + 1);
+        } else if (st.mentionRe.test(l) && !declRe.test(l)) {
+          if (/['"`]/.test(l)) dynamicLines.push(i + 1);
+          else refLines.push(i + 1);
         } else {
-          refLines.push(i + 1);
-        }
-      } else {
-        mentionRe.lastIndex = 0;
-        if (l.trim() !== rawLine.trim() && mentionRe.test(rawLine)) {
-          commentLines.push(i + 1);
+          st.mentionRe.lastIndex = 0;
+          if (l.trim() !== rawLine.trim() && st.mentionRe.test(rawLine)) {
+            commentLines.push(i + 1);
+          }
         }
       }
-    }
 
-    if (directLines.length > 0 || dynamicLines.length > 0 || refLines.length > 0) {
-      sqlCallers.push({
-        file: relPath,
-        directLines: directLines.slice(0, 30),
-        dynamicLines: dynamicLines.slice(0, 30),
-        referenceLines: refLines.slice(0, 30),
-        count: directLines.length + dynamicLines.length + refLines.length,
-        kind: directLines.length > 0 ? "direct-exec" : dynamicLines.length > 0 ? "dynamic-sql" : "reference",
-      });
-    }
-    if (commentLines.length > 0) {
-      commentedCallers.push({ file: relPath, lines: commentLines.slice(0, 20) });
+      if (directLines.length > 0 || dynamicLines.length > 0 || refLines.length > 0) {
+        st.sqlCallers.push({
+          file: relPath,
+          directLines: directLines.slice(0, 30),
+          dynamicLines: dynamicLines.slice(0, 30),
+          referenceLines: refLines.slice(0, 30),
+          count: directLines.length + dynamicLines.length + refLines.length,
+          kind: directLines.length > 0 ? "direct-exec" : dynamicLines.length > 0 ? "dynamic-sql" : "reference",
+        });
+      }
+      if (commentLines.length > 0) {
+        st.commentedCallers.push({ file: relPath, lines: commentLines.slice(0, 20) });
+      }
     }
   }
 
+  // Read each app/legacy file exactly once across all targets (O(1) extra memory)
   for (const entry of index.appFileEntries) {
     const relPath = entry.displayPath;
     let text;
@@ -743,31 +764,66 @@ export function findReverseCallers(target, repoDirs, { prefix = false } = {}) {
       continue;
     }
     const lines = text.split(/\r?\n/);
-    const hitLines = [];
-    for (let i = 0; i < lines.length; i += 1) {
-      mentionRe.lastIndex = 0;
-      if (mentionRe.test(lines[i])) {
-        hitLines.push(i + 1);
-        if (hitLines.length >= 30) break;
+    for (const st of states) {
+      const hitLines = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        st.mentionRe.lastIndex = 0;
+        if (st.mentionRe.test(lines[i])) {
+          hitLines.push(i + 1);
+          if (hitLines.length >= 30) break;
+        }
       }
-    }
-    if (hitLines.length > 0) {
-      appCallers.push({ file: relPath, lines: hitLines, count: hitLines.length });
+      if (hitLines.length > 0) {
+        st.appCallers.push({ file: relPath, lines: hitLines, count: hitLines.length });
+      }
     }
   }
 
+  return states.map((st) => finalizeReverseCallerResult(st, index, prefix));
+}
+
+export function findReverseCallers(target, repoDirs, { prefix = false } = {}) {
+  const index = indexSqlRepositories(repoDirs);
+  return scanReverseCallersSinglePass([target], index, { prefix })[0];
+}
+
+export function findReverseCallersBatch(targets, repoDirs, { prefix = false } = {}) {
+  const normalized = [...new Set(
+    (Array.isArray(targets) ? targets : [targets])
+      .flatMap((t) => String(t || "").split(","))
+      .map((t) => t.trim())
+      .filter(Boolean),
+  )];
+  if (normalized.length === 0) throw new Error("Missing procedure name(s) or prefix for --find-callers.");
+  const index = indexSqlRepositories(repoDirs);
+  const results = scanReverseCallersSinglePass(normalized, index, { prefix });
   return {
-    target,
+    targets: normalized,
     mode: prefix ? "prefix" : "exact",
-    repoDir: index.root,
     repoDirs: index.roots,
     scannedSqlFiles: index.sqlFileEntries.length,
     scannedAppFiles: index.appFileEntries.length,
-    sqlCallers: sqlCallers.sort((a, b) => a.file.localeCompare(b.file)),
-    appCallers: appCallers.sort((a, b) => a.file.localeCompare(b.file)),
-    commentedCallers: commentedCallers.sort((a, b) => a.file.localeCompare(b.file)),
-    matchingVariants: matchingVariants.sort(),
+    results,
   };
+}
+
+export function formatReverseCallersBatchSummary(batch) {
+  const lines = [
+    `# Reverse Callers Batch Summary (${batch.targets.length} targets, ${batch.mode})`,
+    `- **Repos scanned (${batch.repoDirs.length}):** ${batch.repoDirs.map((r) => `\`${basename(r)}\``).join(", ")}`,
+    `- **Files indexed once:** ${batch.scannedSqlFiles} SQL, ${batch.scannedAppFiles} app/legacy`,
+  ];
+  for (const r of batch.results) {
+    lines.push(
+      "",
+      `## \`${r.target}\``,
+      `- **SQL (${r.sqlCallers.length}):** ${r.sqlCallers.slice(0, 20).map((c) => `\`${c.file}\` (${c.kind}, x${c.count})`).join(", ") || "None"}`,
+      `- **App/Legacy (${r.appCallers.length}):** ${r.appCallers.slice(0, 20).map((c) => `\`${c.file}\` (x${c.count})`).join(", ") || "None"}`,
+      `- **Commented (${r.commentedCallers.length}):** ${r.commentedCallers.slice(0, 10).map((c) => `\`${c.file}\``).join(", ") || "None"}`,
+      `- **Variants (${r.matchingVariants.length}):** ${r.matchingVariants.slice(0, 15).map((v) => `\`${v}\``).join(", ") || "None"}`,
+    );
+  }
+  return lines.join("\n");
 }
 
 export function formatTraceSummary(report) {
@@ -840,7 +896,12 @@ function getAllFlags(args, flag) {
 }
 
 function main(argv = process.argv.slice(2)) {
-  const findCallersTarget = getFlag(argv, "--find-callers");
+  const findCallersTargets = [...new Set(
+    getAllFlags(argv, "--find-callers")
+      .flatMap((t) => t.split(","))
+      .map((t) => t.trim())
+      .filter(Boolean),
+  )];
   const repoDirs = getAllFlags(argv, "--repo");
   const traceMode = argv.includes("--trace");
   const prefixMode = argv.includes("--prefix");
@@ -848,13 +909,18 @@ function main(argv = process.argv.slice(2)) {
   const maxDepthRaw = getFlag(argv, "--max-depth");
   const maxDepth = maxDepthRaw ? Math.max(1, Number.parseInt(maxDepthRaw, 10) || 12) : 12;
 
-  if (findCallersTarget) {
+  if (findCallersTargets.length > 0) {
     if (repoDirs.length === 0) {
-      console.error("Usage: node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix> --repo <dir> [--repo <dir2>...] [--prefix] [--summary] [--json]");
+      console.error("Usage: node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix[,p2...]> --repo <dir> [--repo <dir2>...] [--prefix] [--summary] [--json]");
       process.exit(1);
     }
-    const report = findReverseCallers(findCallersTarget, repoDirs, { prefix: prefixMode });
-    console.log(summaryMode ? formatReverseCallersSummary(report) : JSON.stringify(report, null, 2));
+    if (findCallersTargets.length === 1) {
+      const report = findReverseCallers(findCallersTargets[0], repoDirs, { prefix: prefixMode });
+      console.log(summaryMode ? formatReverseCallersSummary(report) : JSON.stringify(report, null, 2));
+    } else {
+      const batch = findReverseCallersBatch(findCallersTargets, repoDirs, { prefix: prefixMode });
+      console.log(summaryMode ? formatReverseCallersBatchSummary(batch) : JSON.stringify(batch, null, 2));
+    }
     return;
   }
 
