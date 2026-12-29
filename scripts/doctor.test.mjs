@@ -160,6 +160,8 @@ describe("checkIdeHooksHealth", () => {
         root: tmp,
         platform: "win32",
         hasPwsh: false,
+        hasWinPowerShell: false,
+        hasGitBash: false,
       });
       assert.equal(failResult.ok, false);
       assert.ok(failResult.errors.some((e) => e.includes("failed smoke test")));
@@ -187,6 +189,19 @@ describe("checkIdeHooksHealth", () => {
         hasPwsh: true,
       });
       assert.equal(okResult.ok, true);
+
+      // Restricted corporate Windows: no pwsh and no Git Bash, only built-in PowerShell 5.1 -> WARN (ok: true)
+      const ps51Result = checkIdeHooksHealth({
+        homeDir: fakeHome,
+        localAppData: path.join(fakeHome, "AppData", "Local"),
+        root: tmp,
+        platform: "win32",
+        hasPwsh: false,
+        hasWinPowerShell: true,
+        hasGitBash: false,
+      });
+      assert.equal(ps51Result.ok, true);
+      assert.ok(ps51Result.warnings.some((w) => w.includes("Windows PowerShell 5.1")));
 
       // Federated hook-guard with loadOptionalHelper flags missing sibling helpers
       writeFile(

@@ -151,6 +151,23 @@ function detectPwsh() {
   }
 }
 
+function detectWindowsPowerShell() {
+  const candidates = ["powershell.exe"];
+  const sysRoot = process.env.SystemRoot || process.env.WINDIR;
+  if (sysRoot) {
+    candidates.push(join(sysRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
+  }
+  for (const bin of candidates) {
+    try {
+      const res = spawnSync(bin, ["-NoProfile", "-Command", "1"], { stdio: "ignore", timeout: 3000 });
+      if (!res.error && res.status === 0) return bin;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
 function runHookSmokeTest(scriptPath, dialect) {
   const start = Date.now();
   try {
@@ -181,6 +198,8 @@ export function checkIdeHooksHealth({
   root = ROOT,
   platform = process.platform,
   hasPwsh = undefined,
+  hasWinPowerShell = undefined,
+  hasGitBash = undefined,
   smokeTest = true,
 } = {}) {
   const vsDirCandidates = [];
@@ -218,10 +237,11 @@ export function checkIdeHooksHealth({
   const checked = [];
   const smokeCache = new Map();
   let pwshAvailable = hasPwsh;
+  let winPsAvailable = hasWinPowerShell;
   const nodeUnderNvm = platform === "win32" && /[\\/]nvm[\\/]/i.test(process.execPath || "");
   let hasNonCopilotHook = false;
-  let bashChecked = false;
-  let bashPresent = true;
+  let bashChecked = hasGitBash !== undefined;
+  let bashPresent = hasGitBash ?? true;
 
   for (const t of targets) {
     if (!existsSync(t.file)) continue;
@@ -251,19 +271,29 @@ export function checkIdeHooksHealth({
 
     const dialect = dialectForHookTarget(t.id);
     if (dialect !== "copilot") hasNonCopilotHook = true;
-    if (platform === "win32" && dialect === "copilot" && hasPowershellHookEntries(parsed)) {
-      if (pwshAvailable === undefined) pwshAvailable = detectPwsh();
-      if (!pwshAvailable) {
-        errors.push(
-          `${t.id}: PowerShell 7+ (pwsh) not found in PATH — required on Windows for Copilot powershell hooks (${t.file}).`,
-        );
-      }
-    }
     if (platform === "win32" && !bashChecked) {
       bashChecked = true;
       bashPresent = Boolean(detectGitBash(platform, homeDir, localAppData));
       if (!bashPresent) {
         warnings.push("Git Bash not found in PATH or standard install dirs on Windows (optional for Copilot, recommended for Claude/Cursor hooks).");
+      }
+    }
+    if (platform === "win32" && dialect === "copilot" && hasPowershellHookEntries(parsed)) {
+      if (pwshAvailable === undefined) pwshAvailable = detectPwsh();
+      if (!pwshAvailable) {
+        if (winPsAvailable === undefined) winPsAvailable = Boolean(detectWindowsPowerShell());
+        if (winPsAvailable || bashPresent) {
+          const fallback = [winPsAvailable ? "Windows PowerShell 5.1 (powershell.exe)" : null, bashPresent ? "Git Bash" : null]
+            .filter(Boolean)
+            .join(" / ");
+          warnings.push(
+            `${t.id}: PowerShell 7+ (pwsh) not found in PATH; hook command is compatible with ${fallback} (${t.file}).`,
+          );
+        } else {
+          errors.push(
+            `${t.id}: PowerShell 7+ (pwsh), Windows PowerShell 5.1 (powershell.exe), and Git Bash were not found on Windows for Copilot hooks (${t.file}).`,
+          );
+        }
       }
     }
 
@@ -703,6 +733,7 @@ export function diagnoseHooks({
     nodeInPath: whichBin("node", platform),
     pwshPath: whichBin("pwsh", platform),
     pwshVersion: getToolVersion("pwsh", ["--version"]),
+    winPowerShellPath: platform === "win32" ? detectWindowsPowerShell() : null,
     bashPath: detectGitBash(platform, homeDir, localAppData),
   };
 
@@ -764,8 +795,9 @@ export function diagnoseHooks({
         payload,
       );
     }
-    if (psCmd && runtime.pwshPath) {
-      entry.pwshTest = runShellSmokeTest(runtime.pwshPath, ["-NoProfile", "-Command", psCmd], payload);
+    const psBin = runtime.pwshPath || runtime.winPowerShellPath;
+    if (psCmd && psBin) {
+      entry.pwshTest = runShellSmokeTest(psBin, ["-NoProfile", "-Command", psCmd], payload);
     }
 
     configs.push(entry);
@@ -779,7 +811,12 @@ export function formatDiagnoseHooks(report) {
   const lines = ["=== Federated Hooks Diagnostic ==="];
   const r = report.runtime;
   lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}`);
-  lines.push(`PATH: node=${r.nodeInPath || "MISSING"} | pwsh=${r.pwshVersion ? `${r.pwshVersion} (${r.pwshPath})` : "MISSING"} | bash=${r.bashPath || "MISSING"}`);
+  const psLabel = r.pwshVersion
+    ? `${r.pwshVersion} (${r.pwshPath})`
+    : r.winPowerShellPath
+      ? `MISSING (fallback ps5.1=${r.winPowerShellPath})`
+      : "MISSING";
+  lines.push(`PATH: node=${r.nodeInPath || "MISSING"} | pwsh=${psLabel} | bash=${r.bashPath || "MISSING"}`);
   if (r.platform === "win32" && /[\\/]nvm[\\/]/i.test(r.nodeExecPath || "")) {
     lines.push("NOTE: node is managed by nvm; Copilot hooks include automatic node.exe fallback for GUI IDEs.");
   }
