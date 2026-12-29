@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.21",
+  "catalogVersion": "1.5.22",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -274,7 +274,7 @@
     {
       "name": "critical-evidence-gate",
       "path": "skills/critical-evidence-gate/SKILL.md",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "status": "stable",
       "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses."
     },
@@ -353,7 +353,7 @@
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
-      "version": "1.5.14",
+      "version": "1.5.15",
       "status": "stable",
       "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
     }

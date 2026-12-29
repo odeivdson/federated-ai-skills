@@ -393,6 +393,7 @@ export function installForTool(
     "pr-triage.mjs",
     "prove-change.mjs",
     "repo-snapshot.mjs",
+    "trace-service-flow.mjs",
     "validate-repo.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",
