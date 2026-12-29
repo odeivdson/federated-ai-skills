@@ -70,6 +70,11 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
 
   const diffLines = diffText.split(/\r?\n/);
   const addedLines = [];
+  const perFileChanges = new Map();
+  const bumpFile = (file) => {
+    if (!file || GENERATED_RE.test(file) || DOC_ONLY_RE.test(file) || TEST_RE.test(file)) return;
+    perFileChanges.set(file, (perFileChanges.get(file) ?? 0) + 1);
+  };
   let removedLinesCount = 0;
   let removedTestLines = 0;
   let currentFile = "";
@@ -91,14 +96,20 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
     }
     if (l.startsWith("+") && !l.startsWith("+++")) {
       addedLines.push(l.slice(1));
+      bumpFile(currentFile);
     } else if (l.startsWith("-") && !l.startsWith("---")) {
       removedLinesCount += 1;
+      bumpFile(currentFile);
       if (currentFile && TEST_RE.test(currentFile) && !GENERATED_RE.test(currentFile)) {
         removedTestLines += 1;
       }
     }
   }
   const changedLines = addedLines.length + removedLinesCount;
+  const topChangedFiles = [...perFileChanges.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([file, lines]) => ({ file, changedLines: lines }));
 
   const suppressionsInDiff = addedLines.filter((l) => SUPPRESSION_RE.test(l)).length;
   const triggers = [];
@@ -144,6 +155,7 @@ export function triageDiff({ files = [], diffText = "" } = {}) {
     touchedBpmn,
     touchedAuth,
     securityFiles,
+    topChangedFiles,
     ignoredGeneratedFiles,
     suppressionsInDiff,
     recommendedSubagents:

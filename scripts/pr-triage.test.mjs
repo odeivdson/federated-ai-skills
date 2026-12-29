@@ -98,4 +98,31 @@ describe("pr-triage", () => {
     assert.deepEqual(realAuthRes.securityFiles, ["src/JwtTokenHandler.cs", "contracts/orders.openapi.yaml"]);
     assert.ok(realAuthRes.recommendedSubagents.includes("security-auditor"));
   });
+
+  it("ranks source files by changed lines in topChangedFiles excluding docs, tests, and generated files", () => {
+    const diffText = [
+      "diff --git a/src/small.cs b/src/small.cs",
+      "+line1",
+      "diff --git a/src/hotspot.cs b/src/hotspot.cs",
+      "+line1",
+      "+line2",
+      "-line3",
+      "diff --git a/src/hotspot.test.cs b/src/hotspot.test.cs",
+      "+t1",
+      "+t2",
+      "+t3",
+      "+t4",
+      "diff --git a/README.md b/README.md",
+      "+doc1",
+      "+doc2",
+    ].join("\n");
+    const res = triageDiff({
+      files: ["src/small.cs", "src/hotspot.cs", "src/hotspot.test.cs", "README.md"],
+      diffText,
+    });
+    assert.deepEqual(res.topChangedFiles, [
+      { file: "src/hotspot.cs", changedLines: 3 },
+      { file: "src/small.cs", changedLines: 1 },
+    ]);
+  });
 });
