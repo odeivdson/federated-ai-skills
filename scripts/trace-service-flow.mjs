@@ -3,12 +3,13 @@
  * Multi-repo deterministic service flow tracer (zero external dependencies).
  *
  * Scans one or more microservice repositories (NestJS, Node, .NET 8/10 Controllers & Minimal APIs,
- * Kafka, RabbitMQ, and Batch/Worker jobs) and produces a compact Markdown summary (or JSON)
- * of exposed endpoints, outbound HTTP calls, messaging producers/consumers, scheduled jobs,
- * cross-service edges, ping-pong cycles, orphan topics/queues, and unresolved targets.
+ * MapGroup prefixes, Refit, Kafka, RabbitMQ, MassTransit, and Batch/Worker jobs) and produces a
+ * compact Markdown summary (or JSON) of exposed endpoints, outbound HTTP calls, messaging
+ * producers/consumers, scheduled jobs, cross-service edges, ping-pong cycles, orphan topics/queues,
+ * unresolved targets, resilience signals, and header propagation hints.
  *
  * Usage:
- *   node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--summary] [--json]
+ *   node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--summary] [--json]
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -33,6 +34,11 @@ const SKIP_DIRS = new Set([
 
 const SOURCE_EXTS = new Set([".ts", ".js", ".mts", ".mjs", ".cts", ".cjs", ".cs", ".vb"]);
 const MAX_FILE_BYTES = 512 * 1024;
+
+const RESILIENCE_RE = /\b(?:AddStandardResilienceHandler|AddResilienceHandler|Polly|WaitAndRetry|CircuitBreaker|circuitBreaker|dead[-_]?letter|x-dead-letter|dlq|axios-retry|retryAttempts|timeout\s*[:=])\b/i;
+const CORRELATION_RE = /\b(?:x-correlation-id|correlation[-_]?id|traceparent|x-request-id)\b/i;
+const AUTH_HEADER_RE = /\b(?:authorization|bearer\s+|x-api-key)\b/i;
+const IDEMPOTENCY_RE = /\b(?:x-idempotency-key|idempotency[-_]?key)\b/i;
 
 function toPosix(p) {
   return p.replaceAll("\\", "/");
@@ -110,7 +116,6 @@ function extractConfigUrls(jsonObj, prefix = "", out = []) {
         // Ignore malformed URLs
       }
     } else if (v && typeof v === "object" && !Array.isArray(v)) {
-      // Skip common secret containers just in case
       if (/secret|token|password|apikey|connectionstring/i.test(k)) continue;
       extractConfigUrls(v, keyPath, out);
     }
@@ -154,36 +159,66 @@ function scanCsproj(text, info) {
   if (/Quartz|Hangfire|Microsoft\.Extensions\.Hosting/i.test(text)) info.capabilities.add("Batch/Worker");
 }
 
+function scanSignals(text, result) {
+  if (RESILIENCE_RE.test(text)) result.signals.resilience = true;
+  if (CORRELATION_RE.test(text)) result.signals.correlation = true;
+  if (AUTH_HEADER_RE.test(text)) result.signals.authHeader = true;
+  if (IDEMPOTENCY_RE.test(text)) result.signals.idempotency = true;
+}
+
+function parseHttpTarget(rawArg) {
+  const trimmed = rawArg.trim();
+  const lit = trimmed.match(/^(['"`])([^'"`]+)\1/);
+  if (!lit) {
+    return { target: trimmed.slice(0, 100), isLiteral: false, dynamicPrefix: "" };
+  }
+  const value = lit[2];
+  // Handle JS/TS template literals like `${this.billingUrl}/v2/invoices`
+  const dynMatch = value.match(/^(\$\{[^}]+\})+(.*)$/);
+  if (lit[1] === "`" && dynMatch) {
+    return {
+      target: value,
+      isLiteral: Boolean(dynMatch[2] && dynMatch[2].startsWith("/")),
+      dynamicPrefix: value.slice(0, value.length - (dynMatch[2]?.length || 0)),
+      pathHint: dynMatch[2] || "",
+    };
+  }
+  return { target: value, isLiteral: true, dynamicPrefix: "", pathHint: "" };
+}
+
 function scanTypeScriptOrJs(rawText, rel, result) {
   const text = stripCommentsPreserveLines(rawText);
+  scanSignals(text, result);
 
-  // 1. NestJS controllers & endpoints
-  const ctrlMatch = text.match(/@Controller\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/);
-  if (ctrlMatch) {
+  // 1. NestJS controllers & endpoints (supports multiple @Controller classes per file)
+  const ctrlMatches = [...text.matchAll(/@Controller\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g)];
+  if (ctrlMatches.length > 0) {
     result.stacks.add("NestJS");
-    const prefix = ctrlMatch[1] || "";
-    const routeRe = /@(Get|Post|Put|Patch|Delete|All)\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g;
-    for (const m of text.matchAll(routeRe)) {
-      result.endpoints.push({
-        method: m[1].toUpperCase(),
-        path: normalizeRoute(prefix, m[2] || ""),
-        file: rel,
-        line: getLineNumber(text, m.index ?? 0),
-        framework: "NestJS",
-      });
+    for (let i = 0; i < ctrlMatches.length; i += 1) {
+      const start = ctrlMatches[i].index ?? 0;
+      const end = i + 1 < ctrlMatches.length ? (ctrlMatches[i + 1].index ?? text.length) : text.length;
+      const segment = text.slice(start, end);
+      const prefix = ctrlMatches[i][1] || "";
+      const routeRe = /@(Get|Post|Put|Patch|Delete|All)\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g;
+      for (const m of segment.matchAll(routeRe)) {
+        result.endpoints.push({
+          method: m[1].toUpperCase(),
+          path: normalizeRoute(prefix, m[2] || ""),
+          file: rel,
+          line: getLineNumber(text, start + (m.index ?? 0)),
+          framework: "NestJS",
+        });
+      }
     }
   }
 
   // 2. Outbound HTTP (HttpService / axios / fetch)
   const httpRe = /\b(?:this\.httpService|httpService|this\.http|axios)\s*\.\s*(get|post|put|patch|delete|request)\s*(?:<[^>]*>)?\s*\(\s*([^,\n)]+)/g;
   for (const m of text.matchAll(httpRe)) {
-    const rawArg = m[2].trim();
-    const lit = rawArg.match(/^['"`]([^'"`]+)['"`]/);
-    const target = lit ? lit[1] : rawArg.slice(0, 80);
+    const parsed = parseHttpTarget(m[2]);
     result.outboundHttp.push({
       method: m[1].toUpperCase(),
-      target,
-      isLiteral: Boolean(lit),
+      ...parsed,
       file: rel,
       line: getLineNumber(text, m.index ?? 0),
       kind: "axios/httpService",
@@ -191,13 +226,10 @@ function scanTypeScriptOrJs(rawText, rel, result) {
   }
   const fetchRe = /\bfetch\s*\(\s*([^,\n)]+)/g;
   for (const m of text.matchAll(fetchRe)) {
-    const rawArg = m[1].trim();
-    const lit = rawArg.match(/^['"`]([^'"`]+)['"`]/);
-    const target = lit ? lit[1] : rawArg.slice(0, 80);
+    const parsed = parseHttpTarget(m[1]);
     result.outboundHttp.push({
       method: "FETCH",
-      target,
-      isLiteral: Boolean(lit),
+      ...parsed,
       file: rel,
       line: getLineNumber(text, m.index ?? 0),
       kind: "fetch",
@@ -217,11 +249,14 @@ function scanTypeScriptOrJs(rawText, rel, result) {
     result.capabilities.add("Kafka");
     result.messaging.push({ broker: "kafka", role: "producer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
   }
-  for (const m of text.matchAll(/\.(?:emit|send)\s*\(\s*['"`]([a-zA-Z0-9._:-]+)['"`]/g)) {
-    // Only treat emit/send with dot/dash/colon pattern or inside NestJS microservice client as messaging
-    if (/[.:-]/.test(m[1]) && !m[1].startsWith("http") && !m[1].startsWith("/")) {
+  // Ignore in-process EventEmitter2 / EventBus emits (e.g. this.eventEmitter.emit('order.created'))
+  for (const m of text.matchAll(/([A-Za-z0-9_$.]+)\.(emit|send)\s*\(\s*['"`]([a-zA-Z0-9._:-]+)['"`]/g)) {
+    const receiver = m[1];
+    const topic = m[3];
+    if (/(?:eventEmitter|emitter|eventBus|events)$/i.test(receiver)) continue;
+    if (/[.:-]/.test(topic) && !topic.startsWith("http") && !topic.startsWith("/")) {
       result.capabilities.add("Kafka");
-      result.messaging.push({ broker: "kafka", role: "producer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
+      result.messaging.push({ broker: "kafka", role: "producer", channel: topic, file: rel, line: getLineNumber(text, m.index ?? 0) });
     }
   }
 
@@ -260,68 +295,86 @@ function scanTypeScriptOrJs(rawText, rel, result) {
 
 function scanDotNet(rawText, rel, result) {
   const text = stripCommentsPreserveLines(rawText);
-  const isInterface = /\binterface\s+I[A-Z]\w*/.test(text);
+  scanSignals(text, result);
 
-  // 1. Refit interface (outbound HTTP client!) vs ASP.NET Controller (inbound endpoint!)
-  if (isInterface && /\[(?:Get|Post|Put|Patch|Delete)\s*\(\s*"[^"]*"\s*\)\]/.test(text)) {
-    for (const m of text.matchAll(/\[(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]+)"\s*\)\]/g)) {
+  // 1. Refit interfaces (multiple per file supported)
+  for (const ifaceMatch of text.matchAll(/\binterface\s+(I[A-Z]\w*)[^{]*\{([^}]*)\}/gs)) {
+    const body = ifaceMatch[2];
+    const bodyStart = (ifaceMatch.index ?? 0) + ifaceMatch[0].indexOf(body);
+    for (const m of body.matchAll(/\[(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]+)"\s*\)\]/g)) {
       result.outboundHttp.push({
         method: m[1].toUpperCase(),
         target: m[2],
         isLiteral: true,
+        dynamicPrefix: "",
+        pathHint: "",
         file: rel,
-        line: getLineNumber(text, m.index ?? 0),
+        line: getLineNumber(text, bodyStart + (m.index ?? 0)),
         kind: "Refit",
       });
     }
   }
 
-  // ASP.NET Controllers
-  const ctrlMatch = text.match(/class\s+(\w+)Controller\b/);
-  const classRouteMatch = text.match(/\[Route\s*\(\s*"([^"]+)"\s*\)\]/);
-  if (ctrlMatch || classRouteMatch) {
-    const ctrlName = ctrlMatch ? ctrlMatch[1].toLowerCase() : "";
-    let prefix = classRouteMatch ? classRouteMatch[1] : "";
-    if (ctrlName) prefix = prefix.replace(/\[controller\]/gi, ctrlName);
-    const httpAttrRe = /\[Http(Get|Post|Put|Patch|Delete)(?:\s*\(\s*"([^"]*)"\s*\))?\]/g;
-    for (const m of text.matchAll(httpAttrRe)) {
+  // 2. ASP.NET Controllers (supports multiple Controller classes per file)
+  const ctrlMatches = [...text.matchAll(/class\s+(\w+)Controller\b/g)];
+  for (let i = 0; i < ctrlMatches.length; i += 1) {
+    const start = ctrlMatches[i].index ?? 0;
+    const prevStart = i > 0 ? (ctrlMatches[i - 1].index ?? 0) : 0;
+    const attrWindow = text.slice(Math.max(prevStart, start - 300), start);
+    const end = i + 1 < ctrlMatches.length ? (ctrlMatches[i + 1].index ?? text.length) : text.length;
+    const body = text.slice(start, end);
+    const ctrlName = ctrlMatches[i][1].toLowerCase();
+    const classRouteMatch = [...attrWindow.matchAll(/\[Route\s*\(\s*"([^"]+)"\s*\)\]/g)].pop();
+    const prefix = (classRouteMatch ? classRouteMatch[1] : "").replace(/\[controller\]/gi, ctrlName);
+    for (const m of body.matchAll(/\[Http(Get|Post|Put|Patch|Delete)(?:\s*\(\s*"([^"]*)"\s*\))?\]/g)) {
       result.endpoints.push({
         method: m[1].toUpperCase(),
         path: normalizeRoute(prefix, m[2] || ""),
         file: rel,
-        line: getLineNumber(text, m.index ?? 0),
+        line: getLineNumber(text, start + (m.index ?? 0)),
         framework: "ASP.NET Controller",
       });
     }
   }
 
-  // ASP.NET Minimal APIs (.NET 8 / .NET 10)
-  for (const m of text.matchAll(/\.\s*Map(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]+)"/g)) {
+  // 3. ASP.NET Minimal APIs (.NET 8 / .NET 10) with MapGroup prefix tracking
+  const groupPrefixes = new Map();
+  for (const gm of text.matchAll(/\b(?:var|RouteGroupBuilder)\s+(\w+)\s*=\s*(\w+)\s*\.\s*MapGroup\s*\(\s*"([^"]+)"/g)) {
+    const varName = gm[1];
+    const parentName = gm[2];
+    const parentPrefix = groupPrefixes.get(parentName) || "";
+    groupPrefixes.set(varName, normalizeRoute(parentPrefix, gm[3]));
+  }
+  for (const m of text.matchAll(/\b(\w+)\s*\.\s*Map(Get|Post|Put|Patch|Delete)\s*\(\s*"([^"]+)"/g)) {
+    const receiver = m[1];
+    const groupPrefix = groupPrefixes.get(receiver) || "";
     result.endpoints.push({
-      method: m[1].toUpperCase(),
-      path: normalizeRoute("", m[2]),
+      method: m[2].toUpperCase(),
+      path: normalizeRoute(groupPrefix, m[3]),
       file: rel,
       line: getLineNumber(text, m.index ?? 0),
       framework: "Minimal API",
     });
   }
 
-  // 2. Outbound HttpClient calls
+  // 4. Outbound HttpClient calls
   const clientRe = /\b(?:\w*[Cc]lient|_http\w*)\s*\.\s*(Get|Post|Put|Patch|Delete|Send)(?:Async|FromJsonAsync|AsJsonAsync)?\s*(?:<[^>]*>)?\s*\(\s*([^,\n)]+)/g;
   for (const m of text.matchAll(clientRe)) {
     const rawArg = m[2].trim();
     const lit = rawArg.match(/^\$?"([^"]+)"/);
     result.outboundHttp.push({
       method: m[1].toUpperCase(),
-      target: lit ? lit[1] : rawArg.slice(0, 80),
+      target: lit ? lit[1] : rawArg.slice(0, 100),
       isLiteral: Boolean(lit),
+      dynamicPrefix: "",
+      pathHint: "",
       file: rel,
       line: getLineNumber(text, m.index ?? 0),
       kind: "HttpClient",
     });
   }
 
-  // 3. Kafka (.NET Confluent.Kafka & MassTransit)
+  // 5. Kafka (.NET Confluent.Kafka & MassTransit string topics)
   for (const m of text.matchAll(/\.Subscribe\s*\(\s*"([^"]+)"/g)) {
     result.capabilities.add("Kafka");
     result.messaging.push({ broker: "kafka", role: "consumer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
@@ -335,7 +388,7 @@ function scanDotNet(rawText, rel, result) {
     result.messaging.push({ broker: "kafka", role: "consumer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
   }
 
-  // 4. RabbitMQ (.NET RabbitMQ.Client & MassTransit)
+  // 6. RabbitMQ (.NET RabbitMQ.Client & MassTransit string queues)
   for (const m of text.matchAll(/\.BasicConsume\s*\(\s*(?:queue:\s*)?"([^"]+)"/g)) {
     result.capabilities.add("RabbitMQ");
     result.messaging.push({ broker: "rabbitmq", role: "consumer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
@@ -350,7 +403,21 @@ function scanDotNet(rawText, rel, result) {
     result.messaging.push({ broker: "rabbitmq", role: "producer", channel, file: rel, line: getLineNumber(text, m.index ?? 0) });
   }
 
-  // 5. Batch / Worker Services
+  // 7. MassTransit convention-based messaging (IConsumer<T> & Publish<T> / Publish(new T(...)))
+  for (const m of text.matchAll(/\bIConsumer\s*<\s*([A-Za-z_]\w*)\s*>/g)) {
+    result.capabilities.add("MassTransit");
+    result.messaging.push({ broker: "masstransit", role: "consumer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
+  }
+  for (const m of text.matchAll(/\.\s*Publish\s*<\s*([A-Za-z_]\w*)\s*>/g)) {
+    result.capabilities.add("MassTransit");
+    result.messaging.push({ broker: "masstransit", role: "producer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
+  }
+  for (const m of text.matchAll(/\.\s*Publish\s*\(\s*new\s+([A-Za-z_]\w*)\b/g)) {
+    result.capabilities.add("MassTransit");
+    result.messaging.push({ broker: "masstransit", role: "producer", channel: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
+  }
+
+  // 8. Batch / Worker Services
   for (const m of text.matchAll(/class\s+(\w+)\s*:\s*[^{]*\b(BackgroundService|IHostedService|IJob)\b/g)) {
     result.capabilities.add("Batch/Worker");
     result.jobs.push({ kind: m[2], name: m[1], file: rel, line: getLineNumber(text, m.index ?? 0) });
@@ -376,6 +443,7 @@ function scanRepository(repoDir) {
     messaging: [],
     jobs: [],
     configUrls: [],
+    signals: { resilience: false, correlation: false, authHeader: false, idempotency: false },
   };
 
   for (const f of files) {
@@ -413,6 +481,7 @@ function scanRepository(repoDir) {
     messaging: service.messaging,
     jobs: service.jobs,
     configUrls: service.configUrls,
+    signals: service.signals,
   };
 }
 
@@ -421,17 +490,33 @@ function normalizeToken(s) {
 }
 
 function resolveHttpTargetService(call, sourceService, allServices) {
-  const targetLower = call.target.toLowerCase();
+  const targetPath = call.pathHint || call.target;
+  const targetLower = targetPath.toLowerCase();
   const targetNorm = normalizeToken(call.target);
 
   for (const other of allServices) {
     if (other.name === sourceService.name) continue;
     const otherNorm = normalizeToken(other.name);
-    // Match by service name token in URL or env var/config expression (min length 4 to avoid false hits)
     if (otherNorm.length >= 4 && targetNorm.includes(otherNorm)) {
       return { service: other.name, match: "name-token" };
     }
-    // Match by exact endpoint path prefix when literal relative/full path
+    // Check sourceService appsettings configUrls pointing to this sibling service
+    if (otherNorm.length >= 4) {
+      const cfgHit = sourceService.configUrls.find(
+        (u) => normalizeToken(u.host).includes(otherNorm) || normalizeToken(u.key).includes(otherNorm),
+      );
+      if (cfgHit && call.isLiteral) {
+        const cleanPath = targetLower.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+        if (cleanPath && cleanPath !== "/" && cleanPath.length > 3) {
+          const epHit = other.endpoints.find((ep) => {
+            const epBase = ep.path.toLowerCase().replace(/\/:[^/]+|\/\{[^}]+\}/g, "");
+            return epBase.length > 3 && cleanPath.startsWith(epBase);
+          });
+          if (epHit) return { service: other.name, match: `config:${cfgHit.key}` };
+        }
+      }
+    }
+    // Match by exact endpoint path prefix when literal relative/full path (including stripped template prefix)
     if (call.isLiteral) {
       const cleanPath = targetLower.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
       if (cleanPath && cleanPath !== "/" && cleanPath.length > 3) {
@@ -548,7 +633,6 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   const cycles = detectCycles(edges, maxDepth);
   const opportunities = [];
 
-  // Mixed .NET target framework alert
   const allTfms = [...new Set(services.flatMap((s) => s.targetFrameworks))].sort();
   if (allTfms.length > 1) {
     opportunities.push(`Mixed .NET TargetFrameworks detected (${allTfms.join(", ")}): verify OpenAPI/serialization/DTO parity across versions.`);
@@ -559,6 +643,18 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   const fanOutSvcs = services.filter((s) => s.outboundHttp.length >= 3).map((s) => `${s.name} (${s.outboundHttp.length})`);
   if (fanOutSvcs.length > 0) {
     opportunities.push(`High outbound HTTP fan-out in ${fanOutSvcs.join(", ")}: evaluate parallelization (Promise.allSettled / Task.WhenAll), caching, timeouts, and circuit breakers.`);
+  }
+  const noResilience = services
+    .filter((s) => (s.outboundHttp.length > 0 || s.messaging.some((m) => m.role === "consumer")) && !s.signals.resilience)
+    .map((s) => s.name);
+  if (noResilience.length > 0) {
+    opportunities.push(`No timeout/retry/DLQ/circuit-breaker signal detected in ${noResilience.join(", ")}: verify resilience policies (Polly / AddStandardResilienceHandler / DLQ).`);
+  }
+  const noCorrelation = services
+    .filter((s) => s.outboundHttp.length >= 2 && !s.signals.correlation)
+    .map((s) => s.name);
+  if (noCorrelation.length > 0) {
+    opportunities.push(`No correlation/trace header signal (x-correlation-id / traceparent) detected in ${noCorrelation.join(", ")}: verify distributed tracing propagation.`);
   }
   if (orphanChannels.length > 0) {
     opportunities.push(`${orphanChannels.length} messaging channel(s) have only producer or only consumer in scanned repos: check sibling repos or mark UNVERIFIED (not in scope).`);
@@ -576,21 +672,26 @@ export function traceServiceFlow(repoDirs, { entry = null, maxDepth = 12 } = {})
   };
 }
 
-export function formatServiceFlowSummary(report) {
+export function formatServiceFlowSummary(report, { detail = false } = {}) {
   const lines = [
     `# Multi-Service Flow Summary (${report.services.length} repo${report.services.length === 1 ? "" : "s"})`,
   ];
   if (report.entry) lines.push(`- **Entry service:** \`${report.entry}\``);
   lines.push(
     "",
-    "| Service | Stack / TFM | Capabilities | Endpoints | Outbound HTTP | Messaging | Jobs |",
-    "| :--- | :--- | :--- | :---: | :---: | :---: | :---: |",
+    "| Service | Stack / TFM | Capabilities | Endpoints | Outbound HTTP | Messaging | Jobs | Resilience | Headers |",
+    "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
   );
   for (const s of report.services) {
     const stackStr = [...s.stacks, ...s.targetFrameworks].join(", ") || "Unknown";
     const capStr = s.capabilities.join(", ") || "HTTP";
+    const resStr = s.signals?.resilience ? "yes" : "UNVERIFIED";
+    const hdrs = [];
+    if (s.signals?.correlation) hdrs.push("corr");
+    if (s.signals?.authHeader) hdrs.push("auth");
+    if (s.signals?.idempotency) hdrs.push("idemp");
     lines.push(
-      `| \`${s.name}\` | ${stackStr} | ${capStr} | ${s.endpoints.length} | ${s.outboundHttp.length} | ${s.messaging.length} | ${s.jobs.length} |`,
+      `| \`${s.name}\` | ${stackStr} | ${capStr} | ${s.endpoints.length} | ${s.outboundHttp.length} | ${s.messaging.length} | ${s.jobs.length} | ${resStr} | ${hdrs.join("/") || "-"} |`,
     );
   }
 
@@ -600,6 +701,9 @@ export function formatServiceFlowSummary(report) {
   } else {
     for (const e of report.edges.slice(0, 40)) {
       lines.push(`- **[${e.kind}]** \`${e.from}\` -> \`${e.to}\` — \`${e.detail}\` (\`${e.file}\`)`);
+    }
+    if (report.edges.length > 40) {
+      lines.push(`- _(+${report.edges.length - 40} more edges — run with \`--json\` for the complete graph)_`);
     }
   }
 
@@ -612,12 +716,31 @@ export function formatServiceFlowSummary(report) {
     for (const ch of report.orphanChannels.slice(0, 20)) {
       lines.push(`- **[${ch.broker}]** \`${ch.channel}\` (${ch.role} in ${ch.services.map((s) => `\`${s}\``).join(", ")})`);
     }
+    if (report.orphanChannels.length > 20) {
+      lines.push(`- _(+${report.orphanChannels.length - 20} more channels — run with \`--json\`)_`);
+    }
   }
 
   if (report.unresolvedHttp.length > 0) {
     lines.push("", `## Unresolved Outbound HTTP / Env Targets (${report.unresolvedHttp.length})`);
     for (const u of report.unresolvedHttp.slice(0, 20)) {
       lines.push(`- \`${u.service}\`: \`${u.method} ${u.target}\` (\`${u.file}\`)`);
+    }
+    if (report.unresolvedHttp.length > 20) {
+      lines.push(`- _(+${report.unresolvedHttp.length - 20} more unresolved targets — run with \`--json\`)_`);
+    }
+  }
+
+  if (detail) {
+    lines.push("", "## Service Details");
+    for (const s of report.services) {
+      lines.push(`### \`${s.name}\``);
+      if (s.endpoints.length > 0) {
+        lines.push(`- **Endpoints:** ${s.endpoints.slice(0, 15).map((e) => `\`${e.method} ${e.path}\``).join(", ")}${s.endpoints.length > 15 ? ` _(+${s.endpoints.length - 15} more)_` : ""}`);
+      }
+      if (s.jobs.length > 0) {
+        lines.push(`- **Jobs:** ${s.jobs.slice(0, 10).map((j) => `\`${j.kind}:${j.name}\``).join(", ")}${s.jobs.length > 10 ? ` _(+${s.jobs.length - 10} more)_` : ""}`);
+      }
     }
   }
 
@@ -649,11 +772,12 @@ function main(argv = process.argv.slice(2)) {
   const repos = getAllFlags(argv, "--repo");
   const entry = getFlag(argv, "--entry");
   const asJson = argv.includes("--json");
+  const detail = argv.includes("--detail");
   const maxDepthRaw = getFlag(argv, "--max-depth");
   const maxDepth = maxDepthRaw ? Math.max(1, Number.parseInt(maxDepthRaw, 10) || 12) : 12;
 
   if (repos.length === 0) {
-    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--summary] [--json]");
+    console.error("Usage: node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--summary] [--json]");
     process.exit(1);
   }
 
@@ -661,7 +785,7 @@ function main(argv = process.argv.slice(2)) {
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(formatServiceFlowSummary(report));
+    console.log(formatServiceFlowSummary(report, { detail }));
   }
 }
 

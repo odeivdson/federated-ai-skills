@@ -155,4 +155,99 @@ describe("trace-service-flow", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("handles MapGroup prefixes, configUrls, template literals, MassTransit, eventEmitter exclusion, resilience/headers, and --detail", () => {
+    const root = mkdtempSync(join(tmpdir(), "svc-flow-adv-"));
+    try {
+      const bff = join(root, "portal-bff");
+      const api = join(root, "invoice-api");
+      const worker = join(root, "audit-worker");
+
+      writeFile(
+        bff,
+        "package.json",
+        JSON.stringify({ dependencies: { "@nestjs/core": "^11.0.0" } }),
+      );
+      writeFile(
+        bff,
+        "src/portal.controller.ts",
+        `
+        @Controller('first')
+        export class FirstController {
+          @Get('a')
+          async callA() {
+            this.eventEmitter.emit('local.only', {});
+            await this.httpService.get(\`\${this.invoiceUrl}/v2/invoices/list\`);
+          }
+        }
+        @Controller('second')
+        export class SecondController {
+          @Post('b')
+          b() {}
+        }
+        `,
+      );
+
+      writeFile(
+        api,
+        "InvoiceApi.csproj",
+        `<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="MassTransit" Version="8.2.0" /></ItemGroup></Project>`,
+      );
+      writeFile(
+        api,
+        "appsettings.json",
+        JSON.stringify({ Services: { PortalBff: { BaseUrl: "https://portal-bff.example" } } }),
+      );
+      writeFile(
+        api,
+        "Program.cs",
+        `
+        builder.Services.AddHttpClient("portal").AddStandardResilienceHandler();
+        var v2 = app.MapGroup("/v2");
+        var inv = v2.MapGroup("/invoices");
+        inv.MapGet("/list", async (IPublishEndpoint pub) => {
+          await pub.Publish(new InvoiceListed());
+        });
+        // Relative call resolved via appsettings configUrls + x-correlation-id header signal
+        app.MapPost("/sync", async (HttpClient client) => {
+          client.DefaultRequestHeaders.Add("x-correlation-id", "abc");
+          await client.GetAsync("/first/a");
+        });
+        `,
+      );
+
+      writeFile(
+        worker,
+        "AuditWorker.csproj",
+        `<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="MassTransit" Version="8.2.0" /></ItemGroup></Project>`,
+      );
+      writeFile(
+        worker,
+        "Consumers/InvoiceListedConsumer.cs",
+        `public class InvoiceListedConsumer : IConsumer<InvoiceListed> {}`,
+      );
+
+      const report = traceServiceFlow([bff, api, worker], { entry: "portal-bff" });
+
+      const bffSvc = report.services.find((s) => s.name === "portal-bff");
+      assert.equal(bffSvc.endpoints.length, 2);
+      assert.equal(bffSvc.messaging.length, 0, "eventEmitter.emit must not be flagged as Kafka");
+
+      const apiSvc = report.services.find((s) => s.name === "invoice-api");
+      assert.ok(apiSvc.endpoints.some((e) => e.path === "/v2/invoices/list"));
+      assert.equal(apiSvc.signals.resilience, true);
+      assert.equal(apiSvc.signals.correlation, true);
+
+      assert.ok(report.edges.some((e) => e.kind === "http" && e.from === "portal-bff" && e.to === "invoice-api"));
+      assert.ok(report.edges.some((e) => e.kind === "http" && e.from === "invoice-api" && e.to === "portal-bff" && e.detail.includes("config:Services:PortalBff:BaseUrl")));
+      assert.ok(report.edges.some((e) => e.kind === "masstransit" && e.from === "invoice-api" && e.to === "audit-worker"));
+
+      const detailedMd = formatServiceFlowSummary(report, { detail: true });
+      assert.match(detailedMd, /## Service Details/);
+      assert.match(detailedMd, /`GET \/v2\/invoices\/list`/);
+      assert.match(detailedMd, /No timeout\/retry\/DLQ\/circuit-breaker signal detected in portal-bff/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
