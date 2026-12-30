@@ -57,7 +57,16 @@ const VALID_SIGNAL_TYPES = new Set([
   "ABORTED_RUN",
   "HUMAN_CATCH",
   "REPEATED_HOOK_BLOCK",
+  "REPEATED_HOOK_WARNING",
   "REQUEST_CHANGES_PATTERN",
+]);
+
+const REMINDER_OR_WARNING_GUARDS = new Set([
+  "test-after-edit-stop",
+  "evidence-gate",
+  "evidence-gate-stop",
+  "hygiene-check",
+  "bpmn-check",
 ]);
 
 const VALID_OS = new Set(["windows", "linux", "macos", "other"]);
@@ -288,7 +297,10 @@ export function buildFeedbackPayloads({
     const count = Number(countRaw ?? 0);
     if (count >= t.minHookBlocks) {
       const component = sanitizeComponentName(guard, knownComponents, true);
-      pushCandidate("REPEATED_HOOK_BLOCK", component, { count });
+      const signalType = REMINDER_OR_WARNING_GUARDS.has(guard)
+        ? "REPEATED_HOOK_WARNING"
+        : "REPEATED_HOOK_BLOCK";
+      pushCandidate(signalType, component, { count });
     }
   }
 

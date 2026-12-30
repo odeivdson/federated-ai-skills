@@ -95,7 +95,8 @@ const HYGIENE_CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", "
 const TEST_COMMAND_RE =
   /\b(?:npm\s+(?:run\s+)?test|npm\s+t|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|node\s+--test|dotnet\s+test|pytest|python3?\s+-m\s+(?:pytest|unittest)|go\s+test|mvn\s+(?:[\w:-]+\s+)*test|gradle(?:w)?\s+(?:[\w:-]+\s+)*test|cargo\s+test|rspec|bundle\s+exec\s+rspec|phpunit|vitest|jest|mocha|playwright\s+test)\b/i;
 const DEFAULT_COMPACT_THRESHOLD = 50;
-const DEFAULT_COMPACT_INTERVAL = 25;
+const DEFAULT_COMPACT_INTERVAL = 50;
+const DEFAULT_COMPACT_MAX_PER_SESSION = 3;
 const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
 
 const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
@@ -816,22 +817,28 @@ function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disa
   const compactState = readHookState(compactStatePath);
   const compactPrev = compactState[input.conversationId] ?? {};
   const toolCallCount = (Number(compactPrev.toolCallCount) || 0) + 1;
+  const prevWarnCount = Number(compactPrev.compactWarnCount) || 0;
+  const shouldWarn =
+    prevWarnCount < DEFAULT_COMPACT_MAX_PER_SESSION &&
+    toolCallCount >= compactThreshold &&
+    (toolCallCount - compactThreshold) % DEFAULT_COMPACT_INTERVAL === 0;
   compactState[input.conversationId] = {
     ...compactPrev,
     toolCallCount,
+    compactWarnCount: shouldWarn ? prevWarnCount + 1 : prevWarnCount,
     workspaceRoot: input.workspaceRoot,
     updatedAt: new Date().toISOString(),
   };
   writeHookState(compactStatePath, compactState);
 
-  if (toolCallCount >= compactThreshold && (toolCallCount - compactThreshold) % DEFAULT_COMPACT_INTERVAL === 0) {
+  if (shouldWarn) {
     recordHookEvent(
       { dialect: input.dialect, event: "PostToolUse", guard: "strategic-compact", decision: "warn", repo },
       { telemetryPath, disableTelemetry },
     );
     return formatPostToolWarning(
       input.dialect,
-      `[federated-strategic-compact] ${toolCallCount} tool calls reached in this session. Consider compacting context at a clean phase boundary (e.g., after approving a plan or completing a milestone/debug) after persisting .ai/pipeline-state.md — never mid-edit.`,
+      `[federated-strategic-compact] ${toolCallCount} tool calls reached in this session (${prevWarnCount + 1}/${DEFAULT_COMPACT_MAX_PER_SESSION}). Consider compacting context at a clean phase boundary (e.g., after approving a plan or completing a milestone/debug) after persisting .ai/pipeline-state.md — never mid-edit.`,
     );
   }
   return {};

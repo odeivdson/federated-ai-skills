@@ -29,6 +29,7 @@ const VALID_SIGNALS = new Set([
   "ABORTED_RUN",
   "HUMAN_CATCH",
   "REPEATED_HOOK_BLOCK",
+  "REPEATED_HOOK_WARNING",
   "REQUEST_CHANGES_PATTERN",
 ]);
 const VALID_OS = new Set(["windows", "linux", "macos", "other"]);

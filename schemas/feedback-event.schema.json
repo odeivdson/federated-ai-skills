@@ -31,6 +31,7 @@
         "ABORTED_RUN",
         "HUMAN_CATCH",
         "REPEATED_HOOK_BLOCK",
+        "REPEATED_HOOK_WARNING",
         "REQUEST_CHANGES_PATTERN"
       ]
     },

@@ -1193,6 +1193,24 @@ describe("hook-guard", () => {
         { baseDir: fx.tempBaseDir },
       );
       assert.match(second.systemMessage ?? JSON.stringify(second), /federated-strategic-compact/);
+      assert.match(second.systemMessage ?? JSON.stringify(second), /\(1\/3\)/);
+
+      // Next warnings at toolCallCount=52 (2/3) and 102 (3/3); 152 must be suppressed by cap.
+      let warns = 1;
+      for (let i = 3; i <= 155; i += 1) {
+        const res = handlePostToolUse(
+          {
+            hookEventName: "PostToolUse",
+            conversationId: "conv-compact",
+            cwd: fx.repoDir,
+            artifactDirectoryPath: fx.artifactDir,
+            toolCall: { name: "run_command", args: { CommandLine: "echo hi" } },
+          },
+          { baseDir: fx.tempBaseDir },
+        );
+        if (JSON.stringify(res).includes("federated-strategic-compact")) warns += 1;
+      }
+      assert.equal(warns, 3);
     } finally {
       if (prevThreshold === undefined) {
         delete process.env.FEDERATED_COMPACT_THRESHOLD;

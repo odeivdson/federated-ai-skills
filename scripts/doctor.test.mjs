@@ -429,4 +429,57 @@ describe("checkInstallParity and collectInsights", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("marks repo-copilot N/A in global install, flags pwshTest > 1500ms, and filters stale log timeouts", async () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    const globalRoot = path.join(fakeHome, ".agents");
+    const artifactsDir = path.join(tmp, "artifacts");
+    try {
+      fs.mkdirSync(globalRoot, { recursive: true });
+      fs.mkdirSync(artifactsDir, { recursive: true });
+      writeFile(globalRoot, "catalog.json", JSON.stringify({ catalogVersion: "2.0.0" }));
+
+      const diag = diagnoseHooks({ homeDir: fakeHome, root: globalRoot, scanLogs: false });
+      const repoCopilot = diag.configs.find((c) => c.id === "repo-copilot");
+      assert.ok(repoCopilot);
+      assert.equal(repoCopilot.state, "N/A (global install)");
+
+      const formatted = formatDiagnoseHooks({
+        runtime: { platform: "win32", nodeVersion: "v22.0.0", nodeExecPath: "node.exe", nodeInPath: "node.exe", pwshPath: "pwsh", pwshVersion: "7.4", winPowerShellPath: null, bashPath: "bash" },
+        configs: [
+          {
+            id: "copilot",
+            state: "ACTIVE",
+            file: "hooks.json",
+            version: 1,
+            scriptPath: "hook-guard.mjs",
+            scriptExists: true,
+            missingHelpers: [],
+            powershell: "node hook-guard.mjs",
+            directTest: { status: 0, ms: 300, stdout: "{}", stderr: "" },
+            pwshTest: { status: 0, ms: 2400, stdout: "{}", stderr: "" },
+          },
+        ],
+        logs: [],
+      });
+      assert.match(formatted, /pwshTest:.*\[WARN: slow/);
+
+      const recentTs = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      const staleTs = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+      writeFile(
+        fakeHome,
+        ".copilot/logs/process-1.log",
+        [
+          `${staleTs} [WARNING] [rust:hooks] preToolUse hook timed out`,
+          `${recentTs} [WARNING] [rust:hooks] postToolUse hook timed out`,
+        ].join("\n") + "\n",
+      );
+
+      const ins = await collectInsights({ root: globalRoot, homeDir: fakeHome, baseDir: artifactsDir, cwd: globalRoot });
+      assert.ok(ins.recommendations.some((r) => r.includes("Detected 1 hook timeout warning(s)")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

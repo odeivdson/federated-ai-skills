@@ -111,7 +111,7 @@ test("buildFeedbackPayloads excludes non-blocking compact telemetry guards and i
 
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].component, "evidence-gate");
-  assert.equal(payloads[0].signalType, "REPEATED_HOOK_BLOCK");
+  assert.equal(payloads[0].signalType, "REPEATED_HOOK_WARNING");
   assert.equal(payloads[0].environment.ide, "copilot");
 
   const explicit = buildFeedbackPayloads({

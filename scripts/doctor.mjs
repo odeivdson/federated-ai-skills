@@ -746,9 +746,15 @@ export function diagnoseHooks({
   const payload = JSON.stringify({ toolName: "view", toolArgs: {} });
   const configs = [];
 
+  const isGlobalAgentsRoot = resolve(root) === resolve(join(homeDir, ".agents"));
+
   for (const t of targets) {
     const disabledVariants = [`${t.file}.bak`, `${t.file}.disabled`].filter((p) => existsSync(p));
     if (!existsSync(t.file)) {
+      if (t.id === "repo-copilot" && isGlobalAgentsRoot && disabledVariants.length === 0) {
+        configs.push({ id: t.id, file: t.file, state: "N/A (global install)", disabledVariants });
+        continue;
+      }
       configs.push({ id: t.id, file: t.file, state: disabledVariants.length > 0 ? "DISABLED" : "MISSING", disabledVariants });
       continue;
     }
@@ -832,7 +838,9 @@ export function formatDiagnoseHooks(report) {
         lines.push(`  directTest: exit=${c.directTest.status} (${c.directTest.ms}ms)${slowDirect} out=${c.directTest.stdout || "<empty>"}${c.directTest.stderr ? ` err=${c.directTest.stderr}` : ""}`);
       }
       if (c.pwshTest) {
-        const slowPwsh = c.pwshTest.status === 0 && c.pwshTest.ms > 4000 ? " [WARN: slow]" : "";
+        const slowPwsh = c.pwshTest.status === 0 && c.pwshTest.ms > 1500
+          ? " [WARN: slow — PowerShell startup overhead; prefer Git Bash on Windows when available]"
+          : "";
         lines.push(`  pwshTest:   exit=${c.pwshTest.status} (${c.pwshTest.ms}ms)${slowPwsh} out=${c.pwshTest.stdout || "<empty>"}${c.pwshTest.stderr ? ` err=${c.pwshTest.stderr}` : ""}`);
       }
     } else if (c.error) {
@@ -895,10 +903,13 @@ export async function collectInsights({
     else actionableGuards[guard] = count;
   }
 
-function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards, runs, feedbackCandidates, parity }) {
+function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards, runs, feedbackCandidates, parity, timeoutCount = 0 }) {
   const recs = [];
   if (parity?.drifted) {
     recs.push("Cross-IDE drift detected: run `node ~/.agents/federated-update.mjs --apply --force` to resync global copies.");
+  }
+  if (timeoutCount > 0) {
+    recs.push(`Detected ${timeoutCount} hook timeout warning(s) in Copilot logs — run \`node ~/.agents/scripts/doctor.mjs --diagnose-hooks\`; on Windows, PowerShell startup overhead (~2-3s) can amplify timeouts (prefer Git Bash when available).`);
   }
   const topActionable = Object.entries(actionableGuards).sort((a, b) => b[1] - a[1])[0];
   if (topActionable && topActionable[1] >= 5) {
@@ -924,6 +935,19 @@ function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards,
   return recs;
 }
 
+  const copilotLogs = scanCopilotLogs([join(homeDir, ".copilot")]);
+  const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const timeoutCount = copilotLogs.reduce((sum, l) => {
+    const matches = (l.matches ?? []).filter((m) => {
+      if (!/timed out/i.test(m.line)) return false;
+      const tsMatch = m.line.match(/\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\b/);
+      if (!tsMatch) return true;
+      const ms = Date.parse(tsMatch[1]);
+      return Number.isNaN(ms) || ms >= sevenDaysAgoMs;
+    });
+    return sum + matches.length;
+  }, 0);
+
   const recommendations = buildInsightsRecommendations({
     scope: repo || "all",
     actionableGuards,
@@ -931,6 +955,7 @@ function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards,
     runs: runSummary,
     feedbackCandidates,
     parity,
+    timeoutCount,
   });
 
   return {
