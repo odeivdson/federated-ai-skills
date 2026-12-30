@@ -1514,4 +1514,43 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("skips compact state I/O on reads and per-edit hygiene scans when fastMode is enabled", () => {
+    const fx = makeFixture();
+    try {
+      const statePath = join(fx.artifactDir, "scratch", ".federated-hook-state.json");
+      const readRes = handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-fast",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "view_file", args: { AbsolutePath: join(fx.repoDir, "README.md") } },
+        },
+        { baseDir: fx.tempBaseDir, fastMode: true },
+      );
+      assert.deepEqual(readRes, {});
+      assert.equal(existsSync(statePath), false);
+
+      const dirtyFile = join(fx.repoDir, "noisy.js");
+      writeFileSync(dirtyFile, "console.log('debug leftover');\n", "utf8");
+      const editRes = handlePostToolUse(
+        {
+          hookEventName: "PostToolUse",
+          conversationId: "conv-fast",
+          cwd: fx.repoDir,
+          artifactDirectoryPath: fx.artifactDir,
+          toolCall: { name: "write_to_file", args: { TargetFile: dirtyFile } },
+        },
+        { baseDir: fx.tempBaseDir, fastMode: true },
+      );
+      assert.deepEqual(editRes, {});
+      assert.equal(existsSync(statePath), true);
+      const saved = JSON.parse(readFileSync(statePath, "utf8"));
+      assert.equal(saved["conv-fast"].dirtyCode, true);
+      assert.equal(saved["conv-fast"].toolCallCount, undefined);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });

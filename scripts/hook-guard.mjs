@@ -808,13 +808,46 @@ export function handlePreToolUse(
   return formatPreToolResult(input.dialect, { decision: "allow" });
 }
 
-function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry }) {
+function isFastHookMode(env = process.env) {
+  return String(env.FEDERATED_HOOK_MODE || "").trim().toLowerCase() === "fast";
+}
+
+function createStateContext(input) {
+  const statePath = getStateFilePath(input);
+  let loaded = false;
+  let dirty = false;
+  let state = {};
+  return {
+    get() {
+      if (!loaded) {
+        state = readHookState(statePath);
+        loaded = true;
+      }
+      return state;
+    },
+    markDirty() {
+      dirty = true;
+    },
+    flush() {
+      if (dirty && loaded) {
+        writeHookState(statePath, state);
+        dirty = false;
+      }
+    },
+  };
+}
+
+function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode = false, stateCtx = null }) {
+  if (fastMode) {
+    stateCtx?.flush();
+    return {};
+  }
   const compactThresholdRaw = Number.parseInt(process.env.FEDERATED_COMPACT_THRESHOLD ?? "", 10);
   const compactThreshold = Number.isFinite(compactThresholdRaw) && compactThresholdRaw > 0
     ? compactThresholdRaw
     : DEFAULT_COMPACT_THRESHOLD;
-  const compactStatePath = getStateFilePath(input);
-  const compactState = readHookState(compactStatePath);
+  const ctx = stateCtx || createStateContext(input);
+  const compactState = ctx.get();
   const compactPrev = compactState[input.conversationId] ?? {};
   const toolCallCount = (Number(compactPrev.toolCallCount) || 0) + 1;
   const prevWarnCount = Number(compactPrev.compactWarnCount) || 0;
@@ -829,7 +862,8 @@ function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disa
     workspaceRoot: input.workspaceRoot,
     updatedAt: new Date().toISOString(),
   };
-  writeHookState(compactStatePath, compactState);
+  ctx.markDirty();
+  ctx.flush();
 
   if (shouldWarn) {
     recordHookEvent(
@@ -851,12 +885,14 @@ export function handlePostToolUse(
     dialect: forcedDialect = "auto",
     telemetryPath = getDefaultTelemetryPath(baseDir),
     disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+    fastMode = isFastHookMode(),
   } = {},
 ) {
   const input = normalizeInput(payload, forcedDialect);
   if (input.error) return {};
 
   const repo = inferRepoName(input.workspaceRoot);
+  const stateCtx = createStateContext(input);
 
   if (isCommandTool(input.toolName)) {
     const cmd = getShellCommand(input.args);
@@ -873,8 +909,7 @@ export function handlePostToolUse(
       payload?.is_error === true;
     const succeeded = !resultFailed && (typeof exitCode !== "number" || exitCode === 0);
     if (succeeded && cmd && TEST_COMMAND_RE.test(cmd)) {
-      const statePath = getStateFilePath(input);
-      const state = readHookState(statePath);
+      const state = stateCtx.get();
       const prev = state[input.conversationId];
       if (prev && (prev.dirtyCode || prev.testReminderSent || prev.lastEditedFile)) {
         const next = { ...prev };
@@ -887,14 +922,15 @@ export function handlePostToolUse(
         } else {
           delete state[input.conversationId];
         }
-        writeHookState(statePath, state);
+        stateCtx.markDirty();
       }
     }
-    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
   }
 
   if (isReadTool(input.toolName)) {
-    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+    if (fastMode) return {};
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
   }
 
   const rawTarget = getTargetFile(input.args);
@@ -917,7 +953,7 @@ export function handlePostToolUse(
         `Updated ${targetPath}.\n\n[federated-bpmn-guard] BPMN structural check FAILED (${result.errors.length} error(s)):\n${listed}\nFix these BPMN XML errors before finishing.`,
       );
     }
-    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
   }
 
   if (targetPath.toLowerCase().endsWith(".md") && isPathInside(baseDir, targetPath)) {
@@ -937,12 +973,11 @@ export function handlePostToolUse(
           `Saved ${targetPath}.\n\n[federated-anti-bias] This plan/impact map has no Epistemic Status tags (PROVEN / OBSERVED_INFERENCE / UNVERIFIED). Add an Evidence & Assumptions Ledger citing file:line for As-Is claims and mark unconfirmed assumptions UNVERIFIED to avoid biased specs.`,
         );
       }
-      return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+      return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
     }
 
     const verification = verifyReport(content, input.workspaceRoot);
-    const statePath = getStateFilePath(input);
-    const state = readHookState(statePath);
+    const state = stateCtx.get();
     const prev = state[input.conversationId] ?? {};
     state[input.conversationId] = {
       ...prev,
@@ -951,9 +986,10 @@ export function handlePostToolUse(
       errorCount: verification.errors.length,
       updatedAt: new Date().toISOString(),
     };
-    writeHookState(statePath, state);
+    stateCtx.markDirty();
 
     if (verification.errors.length > 0) {
+      stateCtx.flush();
       recordHookEvent(
         { dialect: input.dialect, event: "PostToolUse", guard: "evidence-gate", decision: "warn", repo },
         { telemetryPath, disableTelemetry },
@@ -964,7 +1000,7 @@ export function handlePostToolUse(
         `Saved report to ${targetPath}.\n\n[federated-evidence-gate] Evidence verification FAILED (${verification.errors.length} error(s), ${verification.checkedCitations} citation(s) checked):\n${listed}\nFix these issues in ${targetPath} before finishing.`,
       );
     }
-    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+    return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
   }
 
   if (
@@ -974,8 +1010,7 @@ export function handlePostToolUse(
     HYGIENE_CODE_EXTS.has(extname(targetPath).toLowerCase())
   ) {
     const relPath = relative(resolve(input.workspaceRoot), resolve(targetPath)).replaceAll("\\", "/");
-    const statePath = getStateFilePath(input);
-    const state = readHookState(statePath);
+    const state = stateCtx.get();
     const prev = state[input.conversationId] ?? {};
     state[input.conversationId] = {
       ...prev,
@@ -985,11 +1020,12 @@ export function handlePostToolUse(
       workspaceRoot: input.workspaceRoot,
       updatedAt: new Date().toISOString(),
     };
-    writeHookState(statePath, state);
+    stateCtx.markDirty();
 
-    if (!HYGIENE_SELF_FILES_RE.test(relPath)) {
+    if (!fastMode && !HYGIENE_SELF_FILES_RE.test(relPath)) {
       const findings = scanBuffer(readFileSync(targetPath), relPath);
       if (findings.length > 0) {
+        stateCtx.flush();
         recordHookEvent(
           { dialect: input.dialect, event: "PostToolUse", guard: "hygiene-check", decision: "warn", repo },
           { telemetryPath, disableTelemetry },
@@ -1006,7 +1042,7 @@ export function handlePostToolUse(
     }
   }
 
-  return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry });
+  return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
 }
 
 function inferPipelineFromReportPath(reportPath) {
