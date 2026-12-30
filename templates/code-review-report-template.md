@@ -6,13 +6,15 @@
 | **Jira Story** | `<PROJ-123 or N/A>` |
 | **Repository / Stack** | `<service-name> (<stack>)` |
 | **Risk Tier** | `LOW` \| `MEDIUM` \| `HIGH` |
+| **Review Strategy** | `FULL_FILES` \| `DIFF_FIRST_SCOPED` *(from `pr-triage.mjs`)* |
+| **Review Mode** | `INITIAL` \| `INCREMENTAL (--base <sha>)` |
 | **Context Isolation** | `BLIND_SUBAGENT` \| `SINGLE_SESSION_FALLBACK` |
 | **Regression Check** | `PASS` \| `FAIL` |
 | **Merge Verdict** | `APPROVE` \| `COMMENT` \| `REQUEST_CHANGES` |
 
 ## Executive Summary
 - **What Changed:** `<1–2 sentences summarizing the observed PR/diff scope and intent>`
-- **Risk & Readiness:** `Risk Tier: <LOW | MEDIUM | HIGH>` | `Regression Check: <PASS | FAIL>` | `Verdict: <APPROVE | COMMENT | REQUEST_CHANGES>`
+- **Risk & Readiness:** `Risk Tier: <LOW | MEDIUM | HIGH>` | `Strategy: <FULL_FILES | DIFF_FIRST_SCOPED>` | `Regression Check: <PASS | FAIL>` | `Verdict: <APPROVE | COMMENT | REQUEST_CHANGES>`
 - **Key Takeaways:**
   - `<critical blocker, regression, or key confirmation grounded in observed evidence>`
 
@@ -25,6 +27,7 @@
 
 ## 2. Risk Triage & Review Depth
 - **Classified Tier:** `LOW` \| `MEDIUM` \| `HIGH`
+- **Review Strategy:** `FULL_FILES` \| `DIFF_FIRST_SCOPED` *(for `>=12` files or `>400` changed lines, inspect `topChangedFiles` hotspots first)*
 - **Observed Trigger Signals:** `<objective facts: file count, touched modules, contracts/, DB/migrations, auth, concurrency, test delta>`
 - **Depth Executed:** `<Fast Sanity Check | Standard Rubric | Deep Dive Beyond the Diff>`
 

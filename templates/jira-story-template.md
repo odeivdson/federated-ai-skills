@@ -2,6 +2,8 @@
 
 ## [Business] Context & Value
 
+- **Story Points:** `<N>` *(must match the sum of subtask Story Points when synced via `jira-sync.mjs`)*
+
 **As a** `<persona / caller>`
 **I want** `<capability>`
 **So that** `<measurable business outcome>`
@@ -23,6 +25,7 @@
 - **Service(s) Affected:** `<e.g., OrderProcessing / InventoryReservation>`
 - **Inputs (HTTP / Topic / Queue):** `<e.g., POST /api/v1/orders>`
 - **Outputs (Events / Calls):** `<e.g., order.created.v1>`
+- **Externalized Config / Secrets:** `<Config repo keys or secret store refs — mark unknown runtime values UNVERIFIED>`
 
 ### Persistence, Idempotency & Resilience
 - **Database Changes:** `<Tables / indexes / migrations>`

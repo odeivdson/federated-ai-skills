@@ -13,14 +13,16 @@ Standardized templates used across `federated-ai-skills` workflows (PRs, Code Re
 - [`security-threat-model-template.md`](security-threat-model-template.md) — Pre-code STRIDE/OWASP Threat Model (entry points, trust boundaries, mitigations) enforced by `security-threat-model`.
 - [`security-audit-report-template.md`](security-audit-report-template.md) — Formal Security Audit Report (`PASS`/`FAIL`, `Context Isolation`, `Epistemic Status`, `file:line`, `Falsification Check`) compatible with `verify-evidence.mjs`, enforced by `security-auditor`.
 - [`legacy-impact-map-template.md`](legacy-impact-map-template.md) — Blast-radius, call graph, side effects, and stored-procedure impact map enforced by `legacy-impact-map`.
+- [`service-flow-report-template.md`](service-flow-report-template.md) — Multi-microservice HTTP/Kafka/RabbitMQ/batch flow report (cycles, orphan topics/queues, OpenAPI/DTO parity, externalized configs) aligned with `trace-service-flow.mjs`.
 - [`oncall-shift-handoff-template.md`](oncall-shift-handoff-template.md) — Auditable On-Call Shift Handoff (active alerts, deploys, DLQs/lag, `UNVERIFIED` sources) enforced by `oncall-shift-handoff`.
 - [`camunda-bpmn-audit-report-template.md`](camunda-bpmn-audit-report-template.md) — Camunda 7/8 BPMN/DMN Audit Report (verdict, version drift, inventories, semantic vs. `BPMNDI` diff, production HITL gate) enforced by `camunda-bpmn-authority`.
 - [`rfc-design-doc-template.md`](rfc-design-doc-template.md) — Standardized RFC / Technical Design Doc enforced by `rfc-design-doc-writer`.
 - [`release-briefing-template.md`](release-briefing-template.md) — Executive Release & Sprint Status Briefing enforced by `release-status-briefing`.
 - [`bluf-star-template.md`](bluf-star-template.md) — Standardized BLUF & STAR communication template enforced by `executive-bluf-star`.
-- [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria** with a **Technical Description** section.
+- [`jira-story-template.md`](jira-story-template.md) — Jira Story combining **Business Context & Acceptance Criteria**, **Story Points**, and **Technical Description** (including externalized config/secrets).
 - [`jira-task-business.md`](jira-task-business.md) — Business/PO/QA validation subtask template.
-- [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template.
+- [`jira-task-technical.md`](jira-task-technical.md) — Engineering implementation & testing subtask template (with Story Points and slow-test hygiene check).
+- [`jira-sync-plan.template.json`](jira-sync-plan.template.json) — Reusable JSON plan template consumed by `scripts/jira-sync.mjs` for dry-run validation and idempotent batch Story/subtask sync.
 - [`xray-test-base.md`](xray-test-base.md) — Xray Test Base / Precondition / Test Plan template.
 - [`xray-test-cases.md`](xray-test-cases.md) — Xray Test Cases (Manual Steps + Gherkin + Edge Cases).
 - [`change-request-template.md`](change-request-template.md) — Freshservice Change / GMUD template (Executive Summary first, component versions, tasks, and rollback).

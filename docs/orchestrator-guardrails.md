@@ -31,6 +31,11 @@ When a selected skill requires external delivery/runtime context (`mcp-jira`, `m
 
 Whenever the user asks to update a Jira card (`jira_update_technical_notes` or any Jira issue update), first fetch and evaluate the remote card (`jira_get_issue`) and compare its structure against the corresponding local template (`templates/jira-story-template.md`, `templates/jira-task-business.md`, `templates/jira-task-technical.md`, `templates/xray-test-base.md`, or `templates/xray-test-cases.md`). If the remote card is not adherent to the local template, **stop and ask the user** whether they want to adapt it to the local template or use the remote card's own structure as the model.
 
+- **Batch Story + Subtask Sync (No Ad-Hoc Inline Scripts):** Never generate inline Python/PowerShell scripts (which waste tokens and hit Windows command-line length limits) to discover `customfield_*` IDs, detect subtask issue types, or bulk-create subtasks. Use the bundled zero-dependency CLI `node ~/.agents/scripts/jira-sync.mjs` (preferring repo `scripts/jira-sync.mjs`):
+  1. `meta --project <KEY> --json` to discover `storyPointsField`, `technicalSpecsField`, and subtask issue types.
+  2. Copy `templates/jira-sync-plan.template.json` into a compact JSON plan file (outside the repo, e.g., via `artifact-path.mjs`) and run `sync --file <plan.json>` (**dry-run default**) to validate `parentKey`, duplicate summaries, Story Points sum parity, and idempotent `CREATE`/`SKIP` actions.
+  3. Show the dry-run preview and ask for explicit human approval before executing `sync --file <plan.json> --apply`.
+
 ## 3. Atomic Commit Discipline
 
 Never bundle unrelated refactors, migrations, and features into a single mega-commit; split into single-responsibility commits via `atomic-commit-hygiene`.

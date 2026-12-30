@@ -1,0 +1,32 @@
+{
+  "parentKey": "PROJ-123",
+  "projectKey": "PROJ",
+  "subtaskIssueType": "Subtask",
+  "fields": {
+    "storyPoints": null,
+    "technicalSpecs": null
+  },
+  "parent": {
+    "summary": "Replace with Story summary (optional — omit to keep existing)",
+    "description": "Replace with Story description (optional — converted to ADF on API v3)",
+    "technicalSpecs": "Architecture, contracts, persistence/idempotency, externalized config/secrets, observability, and rollback.",
+    "storyPoints": 5
+  },
+  "subtasks": [
+    {
+      "summary": "Phase 1: Technical analysis & contract verification",
+      "description": "Verify contracts, blast radius, callers, and externalized config/secrets.",
+      "storyPoints": 1
+    },
+    {
+      "summary": "Phase 2: Implementation",
+      "description": "Implement scoped changes following existing conventions and layering.",
+      "storyPoints": 2
+    },
+    {
+      "summary": "Phase 3: Automated tests & edge cases",
+      "description": "Add unit/edge-case tests with fast isolated fixtures (avoid real delays).",
+      "storyPoints": 2
+    }
+  ]
+}

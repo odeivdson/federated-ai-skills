@@ -3,6 +3,7 @@
 - **PR / Branch:** `<branch-name>`
 - **Jira Story:** `<PROJ-123>`
 - **Risk Tier:** `LOW` | `MEDIUM` | `HIGH`
+- **Review Strategy:** `FULL_FILES` | `DIFF_FIRST_SCOPED` *(incremental re-review: `--base <last-reviewed-sha>`)*
 
 ## 1. Story & Scope Alignment
 - [ ] Every acceptance criterion in `<PROJ-123>` is implemented.
@@ -12,7 +13,7 @@
 - [ ] Respects service boundaries and Clean Architecture / DDD layering.
 - [ ] Contract changes are additive or versioned (`v2` / expand-contract).
 - [ ] Existing callers, downstream consumers, and domain invariants are preserved (no behavioral regression).
-- [ ] On `HIGH` risk PRs: full affected files and blast radius inspected beyond the diff.
+- [ ] On `HIGH` risk PRs: full affected files (or `topChangedFiles` hotspots on `DIFF_FIRST_SCOPED`) and blast radius inspected beyond the diff.
 
 ## 3. Security & Reliability
 - [ ] No hardcoded secrets, tokens, or wildcard IAM (`*`).

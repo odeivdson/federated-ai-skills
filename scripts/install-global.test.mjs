@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { discoverInstalledTools, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
+import { discoverInstalledTools, formatLogTimestamp, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
 import { buildCopilotHooksConfig, buildYamlFrontmatter } from "./install-renderers.mjs";
 
 describe("install-global", () => {
@@ -376,6 +376,21 @@ describe("install-global", () => {
       assert.equal(existsSync(cfgPath), true);
       const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
       assert.match(cfg.mcpServers["mcp-jira"].args[0], /\/\.agents\/mcps\/packages\/mcp-jira\/dist\/index\.js$/);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("copies .json templates and jira-sync.mjs and formats timestamped install logs", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-json-tpl-"));
+    try {
+      installForTool("universal", fakeHome);
+      assert.equal(existsSync(join(fakeHome, ".agents", "templates", "jira-sync-plan.template.json")), true);
+      assert.equal(existsSync(join(fakeHome, ".agents", "templates", "service-flow-report-template.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".agents", "scripts", "jira-sync.mjs")), true);
+
+      const ts = formatLogTimestamp(new Date("2026-12-30T11:56:47Z"));
+      assert.match(ts, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{2}:\d{2}$/);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }

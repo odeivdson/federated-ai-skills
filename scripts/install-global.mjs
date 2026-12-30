@@ -371,7 +371,7 @@ export function installForTool(
   const templatesDir = resolve(root, "templates");
   if (existsSync(templatesDir)) {
     for (const file of readdirSync(templatesDir)) {
-      if (!file.endsWith(".md") && !file.endsWith(".html") && !file.endsWith(".template")) continue;
+      if (!file.endsWith(".md") && !file.endsWith(".html") && !file.endsWith(".template") && !file.endsWith(".json")) continue;
       plannedWrites.push({
         path: join(targetDir, "templates", file),
         content: readFileSync(join(templatesDir, file), "utf8"),
@@ -388,6 +388,7 @@ export function installForTool(
     "diff-bpmn-summary.mjs",
     "doctor.mjs",
     "hook-guard.mjs",
+    "jira-sync.mjs",
     "log-digest.mjs",
     "parse-test-results-xray.mjs",
     "pr-triage.mjs",
@@ -725,6 +726,23 @@ function printUsage() {
   );
 }
 
+export function formatLogTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const offsetMin = -date.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? "+" : "-";
+  const absOffset = Math.abs(offsetMin);
+  const offset = `${sign}${pad(Math.floor(absOffset / 60))}:${pad(absOffset % 60)}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${offset}`;
+}
+
+function logInfo(message) {
+  console.log(`[${formatLogTimestamp()}] ${message}`);
+}
+
+function logError(message) {
+  console.error(`[${formatLogTimestamp()}] ${message}`);
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help") || args.includes("-h")) {
@@ -746,6 +764,7 @@ function main() {
   const skipMcps = args.includes("--no-mcps");
   const buildMcps = args.includes("--build-mcps") || (installAll && !skipMcps);
   const printMcp = args.includes("--print-mcp");
+
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
   const targetsArg = getArg("--targets");
   const ctxFile = getArg("--context");
@@ -754,7 +773,7 @@ function main() {
   if (ctxFile) {
     const resolvedCtx = existsSync(resolve(ctxFile)) ? resolve(ctxFile) : resolve(ROOT, ctxFile);
     if (!existsSync(resolvedCtx)) {
-      console.error(`ERROR: Context file not found: ${ctxFile}`);
+      logError(`ERROR: Context file not found: ${ctxFile}`);
       return 1;
     }
     contextValues = parseContextYaml(resolvedCtx);
@@ -771,13 +790,13 @@ function main() {
       ? allTargetIds
       : discovered.map((d) => d.id);
 
-  console.log(`Home directory: ${homeDir}`);
+  logInfo(`Home directory: ${homeDir}`);
   if (discovered.length === 0) {
-    console.log("Discovered tools: none");
+    logInfo("Discovered tools: none");
   } else {
-    console.log("Discovered tools:");
+    logInfo("Discovered tools:");
     for (const tool of discovered) {
-      console.log(`  - ${tool.id} (${tool.label}) [detected via: ${tool.detectedBy}] -> ${tool.targetDir}`);
+      logInfo(`  - ${tool.id} (${tool.label}) [detected via: ${tool.detectedBy}] -> ${tool.targetDir}`);
     }
   }
 
@@ -785,14 +804,14 @@ function main() {
 
   const effectiveTargets = targetIds.length > 0 ? targetIds : ["universal"];
   if (targetIds.length === 0) {
-    console.log("No IDE-specific directories found; defaulting to 'universal' (~/.agents). Use --targets <a,b> to create specific IDE directories.");
+    logInfo("No IDE-specific directories found; defaulting to 'universal' (~/.agents). Use --targets <a,b> to create specific IDE directories.");
   }
 
   if (statusOnly) {
     for (const toolId of effectiveTargets) {
       const s = getInstallStatus(toolId, homeDir, { root: ROOT });
       const state = !s.installed ? "not-installed" : s.upToDate ? "up-to-date" : "outdated";
-      console.log(
+      logInfo(
         `  [${state}] ${s.toolId}: installed=${s.installedCatalogVersion ?? "none"} source=${s.sourceCatalogVersion ?? "unknown"} managed=${s.managedCount} missing=${s.missingCount} (${s.targetDir})`,
       );
     }
@@ -803,7 +822,7 @@ function main() {
     for (const toolId of effectiveTargets) {
       const res = uninstallForTool(toolId, homeDir, { dryRun });
       const modeLabel = dryRun ? "[dry-run] Would remove" : "Removed";
-      console.log(`${modeLabel} ${res.removed.length} managed file(s) for '${res.toolId}' from ${res.targetDir}.`);
+      logInfo(`${modeLabel} ${res.removed.length} managed file(s) for '${res.toolId}' from ${res.targetDir}.`);
     }
     return 0;
   }
@@ -811,16 +830,16 @@ function main() {
   for (const toolId of effectiveTargets) {
     const res = installForTool(toolId, homeDir, { root: ROOT, contextValues, dryRun, clean });
     const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
-    console.log(`${modeLabel} ${res.written.length} file(s) for '${res.toolId}' into ${res.targetDir} (removed stale: ${res.removed.length}).`);
+    logInfo(`${modeLabel} ${res.written.length} file(s) for '${res.toolId}' into ${res.targetDir} (removed stale: ${res.removed.length}).`);
   }
 
   if (!skipMcps) {
     const mcpRes = installMcps(homeDir, { root: ROOT, dryRun, buildMcps });
     if (mcpRes.copied) {
       const modeLabel = dryRun ? "[dry-run] Would install" : "Installed";
-      console.log(`${modeLabel} bundled MCP servers into ${mcpRes.targetDir}${mcpRes.configPath ? ` (config: ${mcpRes.configPath})` : ""}.`);
+      logInfo(`${modeLabel} bundled MCP servers into ${mcpRes.targetDir}${mcpRes.configPath ? ` (config: ${mcpRes.configPath})` : ""}.`);
       if (!dryRun) {
-        console.log(`Next: configure credentials in ${join(mcpRes.targetDir, ".env")} (see .env.example if present) and run: node ${join(homeDir, ".agents", "scripts", "doctor.mjs")}`);
+        logInfo(`Next: configure credentials in ${join(mcpRes.targetDir, ".env")} (see .env.example if present) and run: node ${join(homeDir, ".agents", "scripts", "doctor.mjs")}`);
         if (printMcp && mcpRes.configPath && existsSync(mcpRes.configPath)) {
           console.log(readFileSync(mcpRes.configPath, "utf8"));
         }
@@ -832,9 +851,9 @@ function main() {
     const hookHealth = checkIdeHooksHealth({ homeDir, root: ROOT });
     if (hookHealth.inspectedCount > 0) {
       if (hookHealth.ok) {
-        console.log(`Hooks health: [OK] (${hookHealth.checked.join(", ")})`);
+        logInfo(`Hooks health: [OK] (${hookHealth.checked.join(", ")})`);
       } else {
-        console.log(`Hooks health: [FAIL] ${hookHealth.errors.join("; ")}`);
+        logInfo(`Hooks health: [FAIL] ${hookHealth.errors.join("; ")}`);
       }
     }
   }
