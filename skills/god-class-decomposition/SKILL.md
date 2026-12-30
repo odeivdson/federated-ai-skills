@@ -37,6 +37,7 @@ Safely break down 1,000–2,000+ line God Classes and patchwork services into co
 ## Execution Steps
 
 1. **Cluster Responsibilities & Hidden Side Effects (Read-Only):**
+   - Run `node ~/.agents/scripts/scan-god-classes.mjs [dir] --summary` (preferring repo `scripts/scan-god-classes.mjs`) first to rank oversized files (>400/700/1,000 lines), class/method counts, and constructor dependency fan-in before opening multi-thousand-line files into context.
    - Map the file into concrete responsibility clusters (e.g., validation, domain calculation, DB persistence, external HTTP calls, event publishing) and shared mutable fields (`file:line` ranges).
    - Flag mixed concerns (I/O inside domain logic, silent `catch` blocks, hidden state mutations).
    - Propose an ordered extraction sequence starting with **pure/leaf logic** or **isolated I/O adapters** (lowest coupling first).

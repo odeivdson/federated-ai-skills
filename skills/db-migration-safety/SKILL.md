@@ -35,6 +35,7 @@ Ensure database schema migrations and DDL/DML scripts are zero-downtime, backwar
 ## Execution Steps
 
 1. **Lock & Availability Audit:**
+   - Run `node ~/.agents/scripts/check-db-migration.mjs <file-or-dir> --summary` (preferring repo `scripts/check-db-migration.mjs`) first to deterministically catch destructive DDL (`DROP TABLE/COLUMN`, `TRUNCATE`), blocking locks, missing `CONCURRENTLY`, missing `WHERE`, and missing `Down()`/`down()` rollbacks.
    - Flag operations that acquire long-lived table/metadata locks (e.g., `ALTER TABLE ... ADD COLUMN ... NOT NULL` without default, unindexed `UPDATE`/`DELETE` batches, blocking `CREATE INDEX` without `CONCURRENTLY` / online DDL where supported).
    - Check large-table backfills for batching and throttling.
 2. **Expand-Contract Compatibility:**

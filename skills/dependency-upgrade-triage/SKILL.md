@@ -35,6 +35,7 @@ Safely evaluate and apply package/runtime upgrades (e.g., Renovate/Dependabot PR
 ## Execution Steps
 
 1. **Impact & Security Classification (`{{POL_SECURITY_CHECKLIST}}`):**
+   - Run `node ~/.agents/scripts/check-deps.mjs --repo <dir>... --summary` (preferring repo `scripts/check-deps.mjs`) first to flag floating versions (`*`, `latest`) and cross-service version drift across `package.json`, `*.csproj`, and `pom.xml`.
    - Distinguish `patch`/`minor` vs `major` upgrades and flag transitive lockfile churn.
    - Locate all import/call sites of the upgraded library in the repository.
 2. **Breaking Change Adaptation:**

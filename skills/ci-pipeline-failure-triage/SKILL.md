@@ -35,6 +35,7 @@ Diagnose failed CI/CD build, lint, test, or packaging steps from observed logs a
 ## Execution Steps
 
 1. **Isolate First Failing Step:**
+   - Compact verbose CI logs first via `node ~/.agents/scripts/log-digest.mjs <log-file>` (preferring repo `scripts/log-digest.mjs`) to isolate deduplicated errors without flooding context.
    - Extract the exact failing command, exit code, stack trace, or assertion from the CI log.
    - Classify the failure: `Compile/Type`, `Lint/Format`, `Unit/Integration Test`, `Dependency/Lockfile`, `Env/Secret`, or `Flaky/Timeout`.
 2. **Reproduce Locally:**

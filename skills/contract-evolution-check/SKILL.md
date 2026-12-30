@@ -44,7 +44,7 @@ Inspect diffs in `{{CTX_CONTRACTS_DIR}}` (e.g., `OrderProcessing` or `InventoryR
 
 ## Execution Steps
 
-1. Classify every contract change as **Additive (Safe)** or **Breaking**.
+1. Run `node ~/.agents/scripts/diff-contracts.mjs` (preferring repo `scripts/diff-contracts.mjs` with `--before <old> --after <new>` or `--file <path> --base <git-ref> --summary`) to deterministically classify OpenAPI/Swagger and JSON Schema changes as **Additive (Safe)** or **Breaking** before reading full specs into context.
 2. For any breaking change:
    - Require a new major version (`v2`), dual-publishing/expand-contract plan, and an ADR in `{{CTX_ADR_DIR}}`.
    - Flag all impacted producers and consumers per `{{POL_PR_CHECKLIST}}`.

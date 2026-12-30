@@ -33,6 +33,7 @@ Review Dockerfiles, Kubernetes manifests, Helm charts, and Terraform/Bicep chang
 ## Execution Steps
 
 1. **Container & Supply-Chain Hardening:**
+   - Run `node ~/.agents/scripts/check-iac.mjs [dir-or-file] --summary` (preferring repo `scripts/check-iac.mjs`) first to deterministically scan Dockerfiles, K8s/Helm YAML, and Terraform `.tf` files for root execution, `:latest` tags, `privileged: true`, plaintext secrets, missing limits/probes, and open `0.0.0.0/0` CIDRs.
    - Flag `:latest` image tags, root `USER`, leaked build-time secrets in `ARG`/`ENV`, and missing multi-stage builds.
 2. **Kubernetes & Helm Reliability:**
    - Verify `readinessProbe`/`livenessProbe`, `resources.requests`/`limits`, `PodDisruptionBudget`, and graceful shutdown (`terminationGracePeriodSeconds` / `preStop`).
