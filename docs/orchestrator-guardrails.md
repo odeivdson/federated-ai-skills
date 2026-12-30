@@ -119,3 +119,32 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 - **Management-Ready Reporting Standard (Dual Audience — Leadership + Engineering):** Assume every generated report, audit, impact map, or implementation plan may be forwarded directly to managers, POs, or directors. Always open with a concise **Executive Summary (BLUF)** in plain business language covering: (1) **Business / Operational Impact** (customer/revenue/SLA risk of doing nothing vs. acting), (2) **Recommendation / Verdict** (`GO` / `GO WITH CONDITIONS` / `NO-GO` or `BLOCKED`), (3) **Top P0/P1 Blockers**, (4) **Management Decisions / Cross-Team Dependencies Needed** (scope, window, external approvals), and (5) **Next Milestone** — keeping deep technical evidence (`file:line`, `PROVEN`/`OBSERVED_INFERENCE`/`UNVERIFIED`, SVGs, diffs) structured cleanly underneath.
 - **Dual-Format Delivery (`.md` + Companion `.html`):** Always write the canonical **Markdown (`.md`)** report for engineering review, diffs, and `verify-evidence.mjs`. For executive/shareable reports (audits, legacy impact maps, postmortems, threat models, release briefings, or major implementation plans), **also generate a companion offline interactive HTML (`.html`)** from `templates/interactive-report-template.html` via `artifact-path.mjs` (unless the user explicitly requests Markdown-only) and return **both** clickable `file://` paths (`Markdown` for engineering + `HTML` for management). For routine **PR / code reviews**, default to **`.md` only** and generate `.html` **on demand** (when requested or escalated for executive/release sharing) to keep review latency low.
 - **Deterministic Enforcement:** `scripts/hook-guard.mjs` denies report writes inside IDE-internal or repo directories on `PreToolUse` / `BeforeTool` and runs `verify-evidence.mjs` on `PostToolUse` / `Stop` (`AfterTool` / `AfterAgent`).
+
+## 13. Windows `node.exe` Fallback & Optional `prove-change.mjs`
+
+- On Windows, if `node` is not in the IDE's `PATH`, resolve `node.exe` automatically before skipping helper scripts: check `$env:NVM_SYMLINK\node.exe`, newest `$env:LOCALAPPDATA\nvm\*\node.exe`, `$env:ProgramFiles\nodejs\node.exe`, or the `node.exe` fallback path recorded in `~/.copilot/hooks/federated-ai-skills.json` (and invoke `& $node ...`).
+- Optionally use `prove-change.mjs` (Red→Green check in a temp detached worktree) **only** for bugfixes, regressions, `HIGH`-risk changes, or when explicitly requested — never as a blanket gate on heavy `.NET`/Maven builds.
+- For lower hook latency on restricted Windows disks (antivirus/EDR), set `FEDERATED_HOOK_MODE=fast` to skip per-read `strategic-compact` disk writes and per-edit hygiene scans while keeping `PreToolUse` safety/HITL gates and `Stop` checks active.
+
+## 14. Session-Aware Isolation, Batch Handoff & Worktree Modes
+
+- **Pure review session (no edits made):** Run `pr-reviewer` directly in `SINGLE_SESSION_FALLBACK` with batched `git diff` and dispatch `security-auditor` as `BLIND_SUBAGENT` strictly on `securityFiles` when present.
+- **Self-review session (code edited in current chat) or explicit blind request:** Emit a brief status message, then dispatch **only** `recommendedSubagents` from `pr-triage.mjs` (`pr-reviewer`, plus `security-auditor` scoped strictly to `securityFiles`, `jira-story-alignment` when applicable) in parallel.
+- **Large diffs (`DIFF_FIRST_SCOPED`, >=12 files or >400 lines):** Run `check-repo-hygiene.mjs --diff --base <ref>` upfront and use `topChangedFiles` for production hotspots. On follow-up rounds, pass `--base <last-reviewed-sha>` to both `pr-triage.mjs` and `check-repo-hygiene.mjs --diff`.
+- **Raw-Artifact Batch Handoff:** Pass raw artifacts only (never author rationale or hypotheses) and instruct each subagent to read hunks via **one** batched `git diff --unified=3 <base>...HEAD -- <files>` call and parallel hotspot reads (hard cap ~15 tool calls).
+- **Anomaly Circuit Breaker:** In hosts without timers, note briefly that the user can type *"status"* after ~5–8 min; if a subagent exceeds **~20 tool calls or ~8 min** without converging, synthesize already-proven findings, complete the remaining delta in `SINGLE_SESSION_FALLBACK`, record `SINGLE_SESSION_FALLBACK (blind subagent timed out)`, and mark uninspected paths `UNVERIFIED (not observed)`.
+- **Parallel write tasks:** Delegate physical isolation to `orca-worktree-orchestration` (`ORCA_WORKTREE` when active, `GIT_WORKTREE_ISOLATED` via `git worktree` otherwise, or `SINGLE_WORKSPACE_FALLBACK`). Always report `Context Isolation` (`BLIND_SUBAGENT`/`SINGLE_SESSION_FALLBACK`) distinctly from write-workspace isolation.
+
+## 15. Two-Stage Test Execution & Slow-Suite Optimization
+
+- **Stage 1 (iterative edits/fixes):** Run **only** the affected test project or filtered subset (e.g., `dotnet test <proj> --no-restore --filter "FullyQualifiedName~<Class>"` or `--no-build` when already built; equivalent targeted filter in Node/Python/Java/Go).
+- **Stage 2 (final gate before commit/PR):** Execute the **full** test suite **once** (digesting noisy output via `log-digest.mjs`), and reuse that passing result if no source/test files changed afterward.
+- **Slow suites (>60s):** Proactively flag and fix slow-test anti-patterns in touched files (`Task.Delay`/`Thread.Sleep` → `TimeProvider`/fake clock, per-test `WebApplicationFactory`/containers → shared fixture, `DisableParallelization = true`, mixed integration tests lacking a category trait, or unnecessary coverage collection in local loops).
+
+## 16. Anonymous Feedback Protocol (Opt-In Prompt Gate)
+
+1. When `FEDERATED_FEEDBACK_ENDPOINT` is configured (or after a repeated failure/abort/high-round workflow), run `node ~/.agents/scripts/feedback-reporter.mjs preview --json` (preferring repo `scripts/feedback-reporter.mjs`).
+2. If any candidate payload crosses threshold, **always ask the user explicitly in the prompt** before sending, showing the exact sanitized JSON (`signalType`, `component`, `metrics`, `environment`, `fingerprint` — zero free-form text, prompts, paths, repo names, or PII).
+3. **Never** run `send` silently. Only after explicit user approval, offer:
+   - **Relay (no GitHub login needed):** `node ~/.agents/scripts/feedback-reporter.mjs send --fingerprint <hex16> --confirm`
+   - **GitHub login (OSS / internet users):** share the sanitized `issueUrl` returned by `preview --json`.
