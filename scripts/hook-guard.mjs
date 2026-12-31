@@ -646,14 +646,24 @@ function isSecretFilePath(targetPath) {
   return SECRET_FILE_BASENAME_RE.test(base) || SECRET_FILE_EXT_RE.test(base);
 }
 
+const SAFE_ENV_NAMES_ONLY_RE =
+  /^\s*(?:get-childitem|gci|dir|ls)\s+env:\s*(?:\|\s*where-object\s*\{\s*\$_\.name\s+-(?:i?match|i?like|i?eq|i?ne)\s+['"][^'"]+['"]\s*\}\s*)?\|\s*(?:select-object|select)\s+(?:-expandproperty\s+name|name)(?:\s*\|\s*(?:sort-object|sort|measure-object|measure))?\s*$/i;
+
 function checkCommandSafety(command) {
   if (!command) return null;
   for (const rule of SECRET_COMMAND_RULES) {
     if (rule.re.test(command)) {
+      if (rule.label === "dumping environment variables" && SAFE_ENV_NAMES_ONLY_RE.test(command)) {
+        continue;
+      }
+      const hint =
+        rule.label === "dumping environment variables"
+          ? " To check variable names only (no values), use 'Get-ChildItem Env: | Select-Object -ExpandProperty Name' or run 'node ~/.agents/scripts/doctor.mjs'."
+          : "";
       return {
         guard: "secret-read-blocker",
         decision: "deny",
-        reason: `BLOCKED by federated-safety-guard: Potential secret exfiltration (${rule.label}). Never print .env files, private keys, or full environment variables into agent output.`,
+        reason: `BLOCKED by federated-safety-guard: Potential secret exfiltration (${rule.label}). Never print .env files, private keys, or full environment variables into agent output.${hint}`,
       };
     }
   }

@@ -1553,4 +1553,41 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("allows names-only PowerShell Env: listing while blocking value access or chained commands", () => {
+    const fx = makeFixture();
+    try {
+      const checkCmd = (cmd) =>
+        handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            artifactDirectoryPath: fx.artifactDir,
+            toolCall: { name: "run_command", args: { CommandLine: cmd } },
+          },
+          { baseDir: fx.tempBaseDir },
+        );
+
+      const allowed = checkCmd(
+        "Get-ChildItem Env: | Where-Object { $_.Name -match 'JIRA|ATLASSIAN|CONFLUENCE' } | Select-Object -ExpandProperty Name",
+      );
+      assert.equal(allowed.decision ?? "allow", "allow");
+
+      const blockedValues = checkCmd("Get-ChildItem Env: | Select-Object Name, Value");
+      assert.equal(blockedValues.decision, "deny");
+      assert.match(blockedValues.reason, /Select-Object -ExpandProperty Name/);
+
+      const blockedFilterVal = checkCmd(
+        "Get-ChildItem Env: | Where-Object { $_.Value -match 'secret' } | Select-Object -ExpandProperty Name",
+      );
+      assert.equal(blockedFilterVal.decision, "deny");
+
+      const blockedChain = checkCmd(
+        "Get-ChildItem Env: | Select-Object -ExpandProperty Name; env",
+      );
+      assert.equal(blockedChain.decision, "deny");
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });
