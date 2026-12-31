@@ -24,3 +24,5 @@
 - [ ] Structured logs include `correlationId` and `errorCode` without PII.
 - [ ] `README.md` updated if meaningful features, commands, or setup changed.
 - [ ] Edge cases (null/zero, duplicates, timeouts, poison pills) have automated tests.
+- [ ] **Bugfixes:** include a regression test that reproduces the original defect (avoiding repeated fixes for the same class of bug).
+- [ ] **Real-Path Smoke Check:** modified endpoint/CLI/handler was exercised once with valid and invalid input when runnable locally (otherwise marked `UNVERIFIED (deferred: environment evidence)`).

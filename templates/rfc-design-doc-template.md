@@ -24,6 +24,8 @@
 - **Contract / Schema Changes (`contracts/`):** `<additive or versioned API/event/DB changes>`
 - **Alternatives Considered & Rejected:**
   - `<Option B — rejected because ...>`
+- **Fragile Premises (Attack the Premise):**
+  - `<Premise that would invalidate this design if false + cheapest check to disprove it>`
 
 ## 3. Security, Resilience & FinOps
 - **Security & PII:** `<authn/authz, input validation, data protection>`

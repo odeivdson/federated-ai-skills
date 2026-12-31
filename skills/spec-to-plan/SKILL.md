@@ -42,6 +42,7 @@ Transform a feature specification, RFC, or contract change into an incremental, 
 1. **Anti-Bias & Evidence Gate (for *As-Is* Claims):**
    - When planning over existing code, legacy services, or stored procedures, load `critical-evidence-gate` and **never** treat assumptions in the user's prompt as proven facts without `file:line` evidence.
    - Separate strictly: **Observed *As-Is* Facts** (`PROVEN` with `file:line`), **Inferences** (`OBSERVED_INFERENCE`), **Requester Assumptions / Biases to Confirm**, and **Proposed *To-Be*** — never base a `To-Be` contract, migration, or cutover on `UNVERIFIED` behavior without flagging it as an open blocker.
+   - **Attack the Premise (Steelman Check):** Name the 1–2 most fragile premises behind the proposed plan — if either proved false, explain what would break or force a simpler/different approach before editing code.
 2. **Scope, Boundaries & Non-Goals:**
    - Identify what `{{PROJECT_NAME}}` owns vs. what upstream/downstream services own (e.g., in an `OrderProcessing` or `InventoryReservation` flow).
    - Explicitly list **exact target files/modules** and **Non-Goals** (what will intentionally *not* be changed) to prevent scope creep.

@@ -40,8 +40,9 @@ Diagnose failed CI/CD build, lint, test, or packaging steps from observed logs a
    - Classify the failure: `Compile/Type`, `Lint/Format`, `Unit/Integration Test`, `Dependency/Lockfile`, `Env/Secret`, or `Flaky/Timeout`.
 2. **Reproduce Locally:**
    - Run the matching local command (`{{CMD_BUILD}}`, `{{CMD_LINT}}`, or `{{CMD_TEST}}`) to confirm reproduction before editing.
-3. **Minimal Fix & Verification:**
+3. **Minimal Fix, Regression Test & Verification:**
    - Apply the smallest targeted fix without relaxing assertions, disabling lint rules, or skipping tests.
+   - **Every Fix Becomes a Regression Test:** For code/logic bugs, ensure a focused automated test reproduces the failure before (or with) the fix — optionally verified Red→Green via `scripts/prove-change.mjs` when practical.
    - Re-run the failing check locally and report exact pass/fail output.
 
 ## Anti-Bias & Evidence Gate

@@ -77,6 +77,7 @@
 ## 6. Rollback & Open Risks
 
 - **Rollback Strategy:** `<How to revert safely; note schema/migration compatibility if applicable>`
+- **Fragile Premises (Attack the Premise):** `<1–2 premises that, if false, would invalidate this plan + cheapest check to disprove them>`
 - **Open Questions / `UNVERIFIED` Items:** `<Anything requiring confirmation before or during implementation, or "None">`
 
 ## 7. Approval Gate

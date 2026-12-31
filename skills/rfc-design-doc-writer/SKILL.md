@@ -40,8 +40,9 @@ Author or review comprehensive, shareable RFCs / Technical Design Docs before im
 
 1. **Frame Problem & Non-Goals:**
    - Clearly state the problem, constraints, and explicit **Non-Goals** to prevent scope creep across squads.
-2. **Design & Alternatives:**
+2. **Design, Alternatives & Premise Attack:**
    - Describe the proposed architecture/flow (`{{PROJECT_STACK}}`), contract changes (`{{CTX_CONTRACTS_DIR}}`), and at least one rejected alternative with trade-offs.
+   - **Attack the Premise:** Explicitly list the 1–2 most fragile premises or constraints that, if false, would invalidate the RFC — and the cheapest test or data check to disprove them.
 3. **Operational, Security & Rollout Readiness:**
    - Cover `{{POL_SECURITY_CHECKLIST}}`, `{{POL_OBSERVABILITY}}`, FinOps cost drivers, backward-compatible rollout order, and concrete rollback strategy.
 4. **Standardized Output:**
