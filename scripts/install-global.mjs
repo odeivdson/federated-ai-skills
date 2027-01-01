@@ -417,6 +417,7 @@ export function installForTool(
     "spec-followup.mjs",
     "trace-service-flow.mjs",
     "trace-service-flow-format.mjs",
+    "trace-service-flow-scanners.mjs",
     "validate-repo.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",

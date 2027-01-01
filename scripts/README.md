@@ -51,6 +51,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `hook-stop.mjs` | Extracted Stop-hook evidence/test gate, outcome inference, and auto `_runs.jsonl` recording for `hook-guard.mjs` |
 | `analyze-sql-proc-format.mjs` | Extracted Markdown summary formatters for `analyze-sql-proc.mjs` |
 | `trace-service-flow-format.mjs` | Extracted cycle detection, OpenAPI/DTO parity, and Markdown summary formatters for `trace-service-flow.mjs` |
+| `trace-service-flow-scanners.mjs` | Extracted config, manifest, Compose, OpenAPI, DTO, and signal scanners for `trace-service-flow.mjs` |
 | `check-updates.mjs` | Checks installed catalog version drift and update guidance |
 | `check-context.mjs` | Validates `.ai/context.yaml` readiness against `schemas/context-contract.schema.json` |
 | `validate-repo.mjs` | Validates skills, agents, placeholders, catalog sync, and sanitization invariants |
