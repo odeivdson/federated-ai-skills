@@ -1,0 +1,52 @@
+# Skills Catalog (`skills/`)
+
+46 domain-agnostic, lazy-loaded engineering skills (`skills/*/SKILL.md`). Each skill follows `schemas/context-contract.schema.json` and separates reusable mechanics from local repository policy via the `{{NAMESPACE_KEY}}` placeholder taxonomy (`PROJECT_*`, `CMD_*`, `CTX_*`, `POL_*`).
+
+| Skill | Purpose | Status |
+| :--- | :--- | :--- |
+| [`spec-to-plan`](spec-to-plan/SKILL.md) | Transforms requirements and contracts into an incremental, verifiable engineering plan (with premise attack) | `stable` |
+| [`contract-driven-implementation`](contract-driven-implementation/SKILL.md) | Implements changes strictly guided by input/output contracts, real-path smoke check, and automated verification | `stable` |
+| [`test-edge-cases`](test-edge-cases/SKILL.md) | Generates unit and integration tests targeting failures, concurrency, idempotency, and boundaries | `stable` |
+| [`legacy-impact-map`](legacy-impact-map/SKILL.md) | Maps dependencies, couplings, side effects, and regression risks before refactoring | `stable` |
+| [`skill-scaffolder`](skill-scaffolder/SKILL.md) | Scaffolds new skills and agents compliant with `context-contract.schema.json` | `stable` |
+| [`dlq-incident-triage`](dlq-incident-triage/SKILL.md) | Diagnoses Dead-Letter Queue incidents, isolates poison pills, and checks idempotency before redrive | `stable` |
+| [`adr-writer`](adr-writer/SKILL.md) | Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps | `stable` |
+| [`contract-evolution-check`](contract-evolution-check/SKILL.md) | Detects breaking vs. additive API/event schema changes before merge (`diff-contracts.mjs`) | `stable` |
+| [`observability-instrumentation`](observability-instrumentation/SKILL.md) | Adds structured logs, `correlationId` propagation, and metrics without PII leaks | `stable` |
+| [`jira-story-alignment`](jira-story-alignment/SKILL.md) | Validates branch/PR alignment against Jira Story criteria and Xray test coverage (`jira-sync.mjs`) | `stable` |
+| [`feature-kickoff`](feature-kickoff/SKILL.md) | Reads Jira Epic/Story and drafts technical notes, subtasks, and Xray test cases (`jira-sync.mjs`) | `stable` |
+| [`incident-root-cause`](incident-root-cause/SKILL.md) | Correlates Grafana, Dynatrace, Kibana, and read-only DB state for root-cause analysis | `stable` |
+| [`change-request-prep`](change-request-prep/SKILL.md) | Prepares concise Freshservice Change Requests (Executive Summary, versions, tasks, rollback) | `stable` |
+| [`db-migration-safety`](db-migration-safety/SKILL.md) | Validates database migrations for lock safety, expand-contract compatibility, and rollback (`check-db-migration.mjs`) | `stable` |
+| [`api-client-resilience`](api-client-resilience/SKILL.md) | Hardens outbound HTTP/gRPC clients with timeouts, idempotent retries, and circuit breakers | `stable` |
+| [`security-threat-model`](security-threat-model/SKILL.md) | Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before coding | `stable` |
+| [`ci-pipeline-failure-triage`](ci-pipeline-failure-triage/SKILL.md) | Diagnoses failed CI/CD pipeline steps from observed logs (`log-digest.mjs`) and enforces regression tests | `stable` |
+| [`postmortem-blameless-writer`](postmortem-blameless-writer/SKILL.md) | Drafts blameless postmortems from incident evidence into `postmortem-template.md` | `stable` |
+| [`kafka-broker-lag-triage`](kafka-broker-lag-triage/SKILL.md) | Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure | `stable` |
+| [`rollback-playbook-exec`](rollback-playbook-exec/SKILL.md) | Guides safe, schema-checked rollback execution and post-rollback verification | `stable` |
+| [`finops-cost-guardrail`](finops-cost-guardrail/SKILL.md) | Detects cloud, database, and observability cost anti-patterns in code and manifests | `stable` |
+| [`dependency-upgrade-triage`](dependency-upgrade-triage/SKILL.md) | Evaluates dependency updates for breaking changes, drift (`check-deps.mjs`), call-site impact, and tests | `stable` |
+| [`performance-profiling-opt`](performance-profiling-opt/SKILL.md) | Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks | `stable` |
+| [`concurrency-race-audit`](concurrency-race-audit/SKILL.md) | Audits concurrent handlers and persistence layers for race conditions and deadlocks | `stable` |
+| [`iac-terraform-helm-review`](iac-terraform-helm-review/SKILL.md) | Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep (`check-iac.mjs`) | `stable` |
+| [`repo-bootstrap`](repo-bootstrap/SKILL.md) | Inspects repositories to generate `.ai/context.yaml` and `AGENTS.md` from observed files | `stable` |
+| [`god-class-decomposition`](god-class-decomposition/SKILL.md) | Incrementally decomposes 2k+ line God Classes and patchwork services (`scan-god-classes.mjs`) | `stable` |
+| [`atomic-commit-hygiene`](atomic-commit-hygiene/SKILL.md) | Splits mixed-responsibility changes into cohesive, single-responsibility commits | `stable` |
+| [`proactive-app-audit`](proactive-app-audit/SKILL.md) | Performs exploratory, evidence-based health audits across architecture, resilience, and security | `stable` |
+| [`rfc-design-doc-writer`](rfc-design-doc-writer/SKILL.md) | Authors RFCs / Technical Design Docs with non-goals, premise attack, contracts, security, and rollback | `stable` |
+| [`tech-debt-business-case`](tech-debt-business-case/SKILL.md) | Translates technical debt into impact-ranked business cases and sprint-ready proposals | `stable` |
+| [`cross-team-dependency-map`](cross-team-dependency-map/SKILL.md) | Maps cross-squad dependencies, shared contracts, and safe multi-team deploy sequences | `stable` |
+| [`release-status-briefing`](release-status-briefing/SKILL.md) | Consolidates PRs, Jira, Xray, alerts, and GMUDs into an executive release briefing | `stable` |
+| [`service-onboarding-guide`](service-onboarding-guide/SKILL.md) | Generates an evidence-based onboarding guide with entry points, pitfalls, and setup | `stable` |
+| [`executive-bluf-star`](executive-bluf-star/SKILL.md) | Drafts evidence-based BLUF executive updates and STAR impact narratives | `stable` |
+| [`frontend-a11y-perf-audit`](frontend-a11y-perf-audit/SKILL.md) | Audits frontend apps for WCAG accessibility, web performance, and UI contracts | `stable` |
+| [`oncall-shift-handoff`](oncall-shift-handoff/SKILL.md) | Generates an evidence-based on-call shift handoff for alerts, deploys, and DLQs | `stable` |
+| [`tl-mentoring-feedback`](tl-mentoring-feedback/SKILL.md) | Turns recurring PR patterns into constructive SBI mentoring feedback and growth plans | `stable` |
+| [`critical-evidence-gate`](critical-evidence-gate/SKILL.md) | Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status | `stable` |
+| [`design-pattern-guide`](design-pattern-guide/SKILL.md) | Guides pragmatic GoF pattern selection pre-code and blocks over-engineering or wrong assumptions in PRs | `stable` |
+| [`immutable-data-compliance`](immutable-data-compliance/SKILL.md) | Separates systems of record from derived data; checks deletion and reversibility on immutable logs | `stable` |
+| [`storage-engine-diff`](storage-engine-diff/SKILL.md) | Compares OLTP/OLAP, B-Tree vs. LSM-Tree, compaction, and schema strategies from observed workloads | `stable` |
+| [`overload-resilience-check`](overload-resilience-check/SKILL.md) | Audits `p50/p95/p99` tail amplification, backpressure, load shedding, and SPOFs | `stable` |
+| [`local-evidence-pack`](local-evidence-pack/SKILL.md) | Collects local verification evidence out-of-repo with real-path smoke check, Xray mapping, and gated Jira updates | `stable` |
+| [`camunda-bpmn-authority`](camunda-bpmn-authority/SKILL.md) | Audits, hardens, refactors, and BPMNDI-aligns Camunda 7/8 BPMN, DMN, and Form workflows | `stable` |
+| [`orca-worktree-orchestration`](orca-worktree-orchestration/SKILL.md) | Optional Orca (`orca.dev`) integration to isolate parallel write tasks in Git worktrees with graceful fallback | `stable` |

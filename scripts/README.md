@@ -1,0 +1,48 @@
+# Deterministic Scripts & Lifecycle Hooks (`scripts/`)
+
+Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.agents/scripts/` and invoked by agents before reading raw bulk data.
+
+## Analysis & Token-Saving Helpers
+
+| Script | Purpose |
+| :--- | :--- |
+| `pr-triage.mjs` | Computes `LOW`/`MEDIUM`/`HIGH` risk tier, `reviewStrategy` (`FULL_FILES` vs. `DIFF_FIRST_SCOPED`), `securityFiles` (excluding `CancellationToken` false positives), `topChangedFiles` (top 8 production hotspots), triggers, and `ignoredGeneratedFiles` from `git diff` |
+| `prove-change.mjs` | Optional on-demand Red→Green prover (for bugfixes/regressions/`HIGH` risk): verifies a test fails on base and passes on current code via a temp detached worktree |
+| `log-digest.mjs` | Compacts verbose build/test/CI logs into summary lines and deduplicated errors |
+| `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |
+| `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with repeatable multi-repo `--repo`, multi-proc-per-file splitting, recursive `--trace` (default depth 12 + ancestor cycle detection), `--find-callers` reverse-caller sweep (SQL + dynamic SQL + VB6/VB.NET/C#), compact `--summary`, `tablesRead`/`tablesWritten`, shared `#temp` contracts, ANSI fallback, and sibling variant discovery |
+| `trace-service-flow.mjs` | Multi-repo deterministic service flow tracer (NestJS, Node, .NET 8/10 Controllers & Minimal APIs with `MapGroup`, `appsettings` `configUrls`, `launchSettings.json` ports, `docker-compose` aliases, Refit, Kafka, RabbitMQ, MassTransit `IConsumer<T>`/`Publish<T>`, and Batch/Worker jobs) with OpenAPI/DTO parity (`--openapi`), cycles, orphan topics/queues, and mixed `.NET` TargetFrameworks |
+| `jira-sync.mjs` | Zero-dependency Jira metadata, plan validator, and idempotent batch sync CLI (`meta`, `validate`, `sync --file <plan.json>` with `dryRun` default and `--apply`): auto-detects Story Points / Technical Specs fields and subtask types, checks SP sum parity, converts rich text to ADF (v3) or string (v2), and skips existing subtasks |
+| `diff-contracts.mjs` | Compares OpenAPI/Swagger and JSON Schema contracts (`--before`/`--after` or `--file --base <ref>`) and classifies `BREAKING` vs. `ADDITIVE` changes |
+| `check-db-migration.mjs` | Scans SQL, EF Core (`.cs`), and JS/TS migrations for destructive DDL, blocking locks, `CREATE INDEX` without `CONCURRENTLY`, `UPDATE/DELETE` without `WHERE`, and missing `Down()`/`down()` rollbacks |
+| `check-iac.mjs` | Scans Dockerfiles, K8s/Helm YAML, and Terraform (`.tf`) for root execution, `:latest` tags, `privileged: true`, plaintext secrets in `ENV`, missing `resources.limits`/probes, `encrypted = false`, and open `0.0.0.0/0` CIDRs |
+| `scan-god-classes.mjs` | Ranks oversized source files (>400/700/1,000 lines) across C#/VB/TS/JS/Java/Python/Go with class/method counts and constructor dependency fan-in |
+| `check-deps.mjs` | Scans `package.json`, `*.csproj`, and `pom.xml` across one or multiple repos for floating/wildcard versions (`*`, `latest`) and cross-service version drift |
+| `check-bpmn.mjs` | Validates Camunda 7/8 BPMN namespaces, IDs, `sourceRef`/`targetRef`, `BPMNDI` links, and default flows |
+| `diff-bpmn-summary.mjs` | Separates BPMN execution/rule changes from visual-only `BPMNDI` layout noise |
+| `check-repo-hygiene.mjs` | Scans target repos (full or `--diff [--base <ref>]`) for UTF-8 BOM, invalid UTF-8 (`U+FFFD`), filename whitespace, sibling singular/plural duplicate test suites, secrets, coverage suppressions, theater tests, `slow-test` bottlenecks, `DateTime.Now`, and `debug-leftover` warnings |
+| `artifact-path.mjs` | Generates deterministic timestamped report paths outside target Git repos and IDE internal storage (`<SystemDrive>\temp\federated-ai-skills\<repo>\` / `/tmp/...`) |
+| `hook-guard.mjs` | Cross-IDE lifecycle hook handler with single-pass `stateCtx` I/O, optional `FEDERATED_HOOK_MODE=fast`, names-only PowerShell `Env:` allowlist, `AbsolutePath` support, report destination, secret/env-dump & theater-test blocks, HITL gates, `verify-evidence.mjs`, `check-bpmn.mjs`, single-file hygiene, `plan-evidence-reminder`, one-time `test-after-edit` Stop reminder, Stop auto-recording, capped `strategic-compact` (max 3/session), 7-day repo-scoped `SessionStart` signals (`--ack-signals`), and `--stats [--repo <name>]` |
+| `hook-large-read.mjs` | O(1)-memory sibling helper for `hook-guard.mjs` blocking unranged full-file reads and unpiped raw shell dumps above `FEDERATED_READ_MAX_LINES` (default `500`, `0` disables, skipped in `FEDERATED_HOOK_MODE=fast`), redirecting with workspace-relative `--summary` hints |
+| `run-log.mjs` | Records and summarizes local pipeline verdicts/rounds (`record` / `summary`, optional `--repo <name>`) out-of-repo under `<artifactsBaseDir>/_runs.jsonl` (or `<cwd>/.ai/runs.jsonl` if present) |
+| `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](../schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats`; requires explicit `--confirm` after user consent |
+
+## Lifecycle Hooks Matrix
+
+`hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, `sync-parity`, `--diagnose-hooks`, `--insights [--repo <name>]`, `--ack-signals [--repo <name>]`):
+
+| Harness / Surface | Global Config | Repo Export (`--include-hooks`) | Notes |
+| :--- | :--- | :--- | :--- |
+| **Antigravity** | `~/.gemini/config/hooks.json` | `.agent/hooks.json` | Separates `federated-report-guard` & `federated-safety-guard`; blocks `brain/` report writes (`30s` timeout) |
+| **Gemini CLI** | `~/.gemini/settings.json` | `.gemini/settings.json` | `BeforeTool`/`AfterTool`/`AfterAgent`/`SessionStart` (`30000ms` timeout); auto-discovered only if file exists |
+| **Claude Code** | `~/.claude/settings.json` | `.claude/settings.json` | `PreToolUse` (`Write\|Edit\|Bash\|Read`), `PostToolUse`, `Stop`, `SessionStart`, `PreCompact` (`30s` timeout) |
+| **OpenAI Codex** | `~/.codex/hooks.json` | `.codex/hooks.json` | Strict root schema (`hooks` only); maps HITL `ask` → `deny` (`30s` timeout) |
+| **Cursor** | `~/.cursor/hooks.json` | `.cursor/hooks.json` | Schema `version: 1` (`beforeShellExecution`, `afterFileEdit`) |
+| **GitHub Copilot** (VS Code, VS 2026, Rider, CLI, Cloud Agent) | `~/.copilot/hooks/federated-ai-skills.json` | `.github/hooks/federated-ai-skills.json` | `version: 1` with `bash` + `powershell` (`30s` timeout, dynamic `node.exe` fallback on Windows) |
+| **Visual Studio 2022 & CI Merge Gates** | — | [`templates/pre-commit-hygiene.template`](../templates/pre-commit-hygiene.template) | Non-bypassable PR gates: [`GitHub Actions`](../templates/ci-hygiene-gate-github.yml.template) & [`Azure DevOps`](../templates/ci-hygiene-gate-azure-devops.yml.template) |
+
+## Opt-In Anonymous Feedback
+
+- **Option A — Relay (no GitHub login needed):** Host [`examples/feedback-relay/worker.mjs`](../examples/feedback-relay/worker.mjs) and set `FEDERATED_FEEDBACK_ENDPOINT=https://<your-relay>/feedback`.
+- **Option B — GitHub login:** `feedback-reporter.mjs preview --json` generates a sanitized pre-filled `issueUrl` for `odeivdson/federated-ai-skills`.
+- **Consent gate:** Always asks the user explicitly before running `send --fingerprint <hex16> --confirm` or sharing an `issueUrl`.

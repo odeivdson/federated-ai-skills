@@ -453,10 +453,22 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
 
   if (existsSync(readmePath) && existsSync(catalogPath)) {
     const readmeText = readFileSync(readmePath, "utf8");
+    const skillsReadmePath = resolve(root, "skills", "README.md");
+    const skillsReadmeText = existsSync(skillsReadmePath) ? readFileSync(skillsReadmePath, "utf8") : "";
     const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
     for (const group of ["skills", "agents"]) {
       for (const entry of catalog[group] ?? []) {
-        if (entry?.path && !readmeText.includes(entry.path)) {
+        if (!entry?.path) continue;
+        if (group === "skills") {
+          const relSkillPath = entry.path.replace(/^skills\//, "");
+          const documented =
+            readmeText.includes(entry.path) ||
+            skillsReadmeText.includes(entry.path) ||
+            skillsReadmeText.includes(relSkillPath);
+          if (!documented) {
+            errors.push(`README.md / skills/README.md is missing reference to skills entry '${entry.name}' (${entry.path}).`);
+          }
+        } else if (!readmeText.includes(entry.path)) {
           errors.push(`README.md is missing reference to ${group} entry '${entry.name}' (${entry.path}).`);
         }
       }
