@@ -30,6 +30,42 @@ import {
   isFileReadTool,
 } from "./hook-large-read.mjs";
 import { detectPurposeBuiltToolHint } from "./hook-remediation.mjs";
+import {
+  DEFAULT_SIGNAL_WINDOW_MS,
+  NON_BLOCKING_TELEMETRY_GUARDS,
+  acknowledgeSignals,
+  getDefaultArtifactsBaseDir,
+  getDefaultSignalAckPath,
+  getDefaultTelemetryPath,
+  readSignalAckTimestamp,
+  recordHookEvent,
+  summarizeHookEvents,
+} from "./hook-telemetry.mjs";
+import {
+  COPILOT_EVENTS,
+  CURSOR_EVENTS,
+  GEMINI_CLI_EVENTS,
+  formatPostToolWarning,
+  formatPreToolResult,
+  formatSessionNotice,
+  formatStopContinue,
+} from "./hook-protocols.mjs";
+import {
+  checkCommandSafety,
+  checkFileSafety as checkFileSafetyCore,
+  isReadTool,
+  isSecretFilePath,
+} from "./hook-safety.mjs";
+
+export {
+  DEFAULT_SIGNAL_WINDOW_MS,
+  NON_BLOCKING_TELEMETRY_GUARDS,
+  acknowledgeSignals,
+  getDefaultSignalAckPath,
+  getDefaultTelemetryPath,
+  readSignalAckTimestamp,
+  summarizeHookEvents,
+};
 const isMain = (() => {
   if (!process.argv[1]) return false;
   const entry = resolve(process.argv[1]);
@@ -106,66 +142,6 @@ const TEST_COMMAND_RE =
 const DEFAULT_COMPACT_THRESHOLD = 50;
 const DEFAULT_COMPACT_INTERVAL = 50;
 const DEFAULT_COMPACT_MAX_PER_SESSION = 3;
-const TEST_OR_EXAMPLE_PATH_RE = /(?:^|\/)(?:tests?|__tests__|examples|templates|fixtures)\/|\.(?:test|spec)\.[a-z0-9]+$/i;
-
-const CURSOR_EVENTS = new Set(["beforeShellExecution", "afterFileEdit", "stop"]);
-const COPILOT_EVENTS = new Set(["sessionStart", "preToolUse", "postToolUse", "agentStop"]);
-const GEMINI_CLI_EVENTS = new Set(["BeforeTool", "AfterTool", "AfterAgent"]);
-
-const HIGH_RISK_FILE_RULES = [
-  {
-    domain: "Shared Contract / Schema",
-    match: (rel) =>
-      /(?:^|\/)contracts\//i.test(rel) ||
-      /\.(?:proto|avsc)$/i.test(rel) ||
-      /(?:^|\/)(?:openapi|swagger|asyncapi)[^/]*\.(?:ya?ml|json)$/i.test(rel),
-  },
-  {
-    domain: "Database DDL / Migration",
-    match: (rel) =>
-      /(?:^|\/)migrations\//i.test(rel) ||
-      /(?:migration|alter|ddl)[^/]*\.sql$/i.test(rel) ||
-      /\.(?:up|down)\.sql$/i.test(rel),
-  },
-  {
-    domain: "Camunda BPMN / DMN Workflow",
-    match: (rel) => /\.(?:bpmn|dmn)$/i.test(rel),
-  },
-  {
-    domain: "Production IaC / Infrastructure",
-    match: (rel) =>
-      /(?:^|\/)values[.-]prod(?:uction)?\.ya?ml$/i.test(rel) ||
-      /\.tf$/i.test(rel),
-  },
-];
-
-const DESTRUCTIVE_COMMAND_RULES = [
-  { label: "force git push", re: /\bgit\s+push\b[^\n]*(?:--force(?:-with-lease)?|\s-f(?:\s|$))/i },
-  { label: "destructive git reset/clean", re: /\bgit\s+(?:reset\s+--hard|clean\s+-[a-z]*f[a-z]*d|clean\s+-[a-z]*d[a-z]*f)/i },
-  { label: "destructive SQL DDL", re: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i },
-  { label: "cluster/IaC mutation or destroy", re: /\b(?:kubectl\s+(?:delete|apply)|helm\s+(?:uninstall|delete|upgrade)|terraform\s+(?:destroy|apply))\b/i },
-  { label: "recursive root/home delete", re: /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))|\brm\s+-[a-z]*f[a-z]*r[a-z]*\s+(?:\/(?:\s|$)|~|\.\.?\/?(?:\s|$))/i },
-];
-
-const SECRET_FILE_BASENAME_RE =
-  /^(?:\.env(?:\.(?!example$|sample$|template$|dist$)[A-Za-z0-9._-]+)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|credentials\.json|\.npmrc|\.pypirc)$/i;
-
-const SECRET_FILE_EXT_RE = /\.(?:pem|key|pfx|p12)$/i;
-
-const SECRET_COMMAND_RULES = [
-  {
-    label: "reading .env secrets file",
-    re: /\b(?:cat|type|more|less|head|tail|bat|get-content|gc|sed|awk)\b[^\n|;&]*?(?:^|[\s"'/\\])\.env(?:\.(?!example\b|sample\b|template\b|dist\b)[A-Za-z0-9._-]+)?(?=[\s"'|;&]|$)/i,
-  },
-  {
-    label: "reading private key or credential file",
-    re: /\b(?:cat|type|more|less|head|tail|bat|get-content|gc)\b[^\n|;&]*?(?:id_rsa|id_ed25519|id_ecdsa|id_dsa|credentials\.json|\.npmrc|\.pypirc|\.(?:pem|key|pfx|p12))(?=[\s"'|;&]|$)/i,
-  },
-  {
-    label: "dumping environment variables",
-    re: /(?:^|[;&|]\s*)(?:printenv(?:\s|$|[;&|])|env\s*(?:$|[;&|])|(?:get-childitem|gci|dir|ls)\s+env:)/i,
-  },
-];
 
 function normalizePath(p) {
   return resolve(String(p)).replaceAll("\\", "/");
@@ -175,15 +151,6 @@ function isPathInside(parentDir, targetPath) {
   if (!parentDir || !targetPath) return false;
   const rel = relative(resolve(parentDir), resolve(targetPath));
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-function getDefaultArtifactsBaseDir() {
-  return (
-    process.env.FEDERATED_ARTIFACTS_DIR?.trim() ||
-    (process.platform === "win32"
-      ? join(`${process.env.SystemDrive || "C:"}\\`, "temp", "federated-ai-skills")
-      : "/tmp/federated-ai-skills")
-  );
 }
 
 function isIdeInternalPath(targetPath, artifactDirectoryPath) {
@@ -414,320 +381,11 @@ function writeHookState(statePath, state) {
   }
 }
 
-export function getDefaultTelemetryPath(baseDir = getDefaultArtifactsBaseDir()) {
-  return join(baseDir, "_hook-events.jsonl");
-}
-
-function recordHookEvent(
-  { dialect, event, guard, decision, repo },
-  { telemetryPath = getDefaultTelemetryPath(), disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0" } = {},
-) {
-  if (disableTelemetry || !telemetryPath) return;
-  try {
-    mkdirSync(dirname(telemetryPath), { recursive: true });
-    const entry = {
-      ts: new Date().toISOString(),
-      dialect,
-      event,
-      guard,
-      decision,
-      repo: String(repo || "unknown").slice(0, 64),
-    };
-    appendFileSync(telemetryPath, `${JSON.stringify(entry)}\n`, "utf8");
-  } catch {
-    // Never break a hook call on telemetry I/O errors.
-  }
-}
-
-export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
-export const DEFAULT_SIGNAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-
-export function getDefaultSignalAckPath(baseDir = getDefaultArtifactsBaseDir()) {
-  return join(baseDir, "_signal-ack.json");
-}
-
-export function readSignalAckTimestamp(baseDir = getDefaultArtifactsBaseDir(), repo = null) {
-  const ackPath = getDefaultSignalAckPath(baseDir);
-  if (!existsSync(ackPath)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(ackPath, "utf8"));
-    const globalIso = typeof parsed?.global === "string" ? parsed.global : null;
-    const repoKey = repo ? String(repo).trim().toLowerCase() : null;
-    const repoIso = repoKey && typeof parsed?.repos?.[repoKey] === "string" ? parsed.repos[repoKey] : null;
-    if (globalIso && repoIso) {
-      return Date.parse(repoIso) >= Date.parse(globalIso) ? repoIso : globalIso;
-    }
-    return repoIso || globalIso || null;
-  } catch {
-    return null;
-  }
-}
-
-export function acknowledgeSignals({
-  baseDir = getDefaultArtifactsBaseDir(),
-  repo = null,
-  now = new Date().toISOString(),
-} = {}) {
-  const ackPath = getDefaultSignalAckPath(baseDir);
-  let state = { repos: {} };
-  if (existsSync(ackPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(ackPath, "utf8"));
-      if (parsed && typeof parsed === "object") {
-        state = {
-          ...(typeof parsed.global === "string" ? { global: parsed.global } : {}),
-          repos: parsed.repos && typeof parsed.repos === "object" ? { ...parsed.repos } : {},
-        };
-      }
-    } catch {
-      state = { repos: {} };
-    }
-  }
-  const repoKey = repo ? String(repo).trim().toLowerCase() : null;
-  if (repoKey) {
-    state.repos[repoKey] = now;
-  } else {
-    state.global = now;
-  }
-  mkdirSync(dirname(ackPath), { recursive: true });
-  writeFileSync(ackPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-  return { ackPath, scope: repo || "all", acknowledgedAt: now };
-}
-
-export function summarizeHookEvents(
-  telemetryPath = getDefaultTelemetryPath(),
-  { repo = null, since = null, strictSince = false } = {},
-) {
-  if (!telemetryPath || !existsSync(telemetryPath)) {
-    return { totalInterventions: 0, byGuard: {}, byDecision: {}, byRepo: {}, byDialect: {} };
-  }
-  const repoFilter = repo ? String(repo).trim().toLowerCase() : null;
-  const sinceMs = since ? Date.parse(since) : Number.NaN;
-  const hasSince = Number.isFinite(sinceMs);
-  const lines = readFileSync(telemetryPath, "utf8").split(/\r?\n/).filter((l) => l.trim());
-  const byGuard = {};
-  const byDecision = {};
-  const byRepo = {};
-  const byDialect = {};
-  let totalInterventions = 0;
-
-  for (const line of lines) {
-    let row;
-    try {
-      row = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!row?.guard) continue;
-    if (repoFilter && String(row.repo ?? "").trim().toLowerCase() !== repoFilter) {
-      continue;
-    }
-    if (hasSince) {
-      const rowMs = row.ts ? Date.parse(row.ts) : Number.NaN;
-      if (Number.isFinite(rowMs)) {
-        if (rowMs <= sinceMs) continue;
-      } else if (strictSince) {
-        continue;
-      }
-    }
-    totalInterventions++;
-    byGuard[row.guard] = (byGuard[row.guard] ?? 0) + 1;
-    if (row.decision) byDecision[row.decision] = (byDecision[row.decision] ?? 0) + 1;
-    if (row.repo) byRepo[row.repo] = (byRepo[row.repo] ?? 0) + 1;
-    if (row.dialect) byDialect[row.dialect] = (byDialect[row.dialect] ?? 0) + 1;
-  }
-
-  return { totalInterventions, byGuard, byDecision, byRepo, byDialect };
-}
-
-function formatPreToolResult(dialect, { decision, reason }) {
-  if (dialect === "gemini-cli") {
-    if (decision === "allow") return {};
-    // Gemini CLI BeforeTool supports allow/deny (no ask); map HITL force_ask safely to "deny".
-    return {
-      decision: "deny",
-      reason,
-    };
-  }
-  if (dialect === "copilot") {
-    if (decision === "allow") return {};
-    const mapped = decision === "force_ask" ? "ask" : decision;
-    return {
-      permissionDecision: mapped,
-      permissionDecisionReason: reason,
-    };
-  }
-  if (dialect === "cursor") {
-    const permission = decision === "force_ask" ? "ask" : decision;
-    if (permission === "allow") return { permission: "allow" };
-    return { permission, user_message: reason, agent_message: reason };
-  }
-  if (dialect === "codex") {
-    if (decision === "allow") return {};
-    // Codex PreToolUse rejects permissionDecision "ask"; map HITL ask safely to "deny".
-    return {
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "deny",
-        permissionDecisionReason: reason,
-      },
-    };
-  }
-  if (dialect === "claude") {
-    if (decision === "allow") return {};
-    const mapped = decision === "force_ask" ? "ask" : decision;
-    return {
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: mapped,
-        permissionDecisionReason: reason,
-      },
-    };
-  }
-  return reason ? { decision, reason } : { decision };
-}
-
-function formatPostToolWarning(dialect, message) {
-  if (dialect === "gemini-cli") {
-    return { hookSpecificOutput: { additionalContext: message } };
-  }
-  if (dialect === "copilot") {
-    return { additionalContext: message };
-  }
-  if (dialect === "claude" || dialect === "codex") {
-    return { decision: "block", reason: message };
-  }
-  if (dialect === "cursor") {
-    return { agent_message: message };
-  }
-  return { overwriteResult: message };
-}
-
-function formatStopContinue(dialect, reason) {
-  if (dialect === "gemini-cli") {
-    return { decision: "deny", reason };
-  }
-  if (dialect === "claude" || dialect === "codex" || dialect === "copilot") {
-    return { decision: "block", reason };
-  }
-  if (dialect === "cursor") {
-    return { followup_message: reason };
-  }
-  return { decision: "continue", reason };
-}
-
-function formatSessionNotice(dialect, message) {
-  if (dialect === "gemini-cli") {
-    return { hookSpecificOutput: { additionalContext: message } };
-  }
-  if (dialect === "copilot") {
-    return { additionalContext: message };
-  }
-  if (dialect === "claude" || dialect === "codex") {
-    return {
-      hookSpecificOutput: {
-        hookEventName: "SessionStart",
-        additionalContext: message,
-      },
-    };
-  }
-  if (dialect === "cursor") {
-    return { additional_context: message };
-  }
-  return {
-    injectSteps: [
-      {
-        systemMessage: {
-          systemMessage: message,
-        },
-      },
-    ],
-  };
-}
-
-function isReadTool(toolName) {
-  return /^(?:view_file|view_file_outline|view_code_item|read_file|get_file|get_file_contents|read|view|list_dir|find_by_name|grep|grep_search|ripgrep|glob|file_search|text_search|semantic_search)$/i.test(
-    toolName,
-  );
-}
-
-function isSecretFilePath(targetPath) {
-  const base = basename(String(targetPath ?? ""));
-  if (!base) return false;
-  return SECRET_FILE_BASENAME_RE.test(base) || SECRET_FILE_EXT_RE.test(base);
-}
-
-const SAFE_ENV_NAMES_ONLY_RE =
-  /^\s*(?:get-childitem|gci|dir|ls)\s+env:\s*(?:\|\s*where-object\s*\{\s*\$_\.name\s+-(?:i?match|i?like|i?eq|i?ne)\s+['"][^'"]+['"]\s*\}\s*)?\|\s*(?:select-object|select)\s+(?:-expandproperty\s+name|name)(?:\s*\|\s*(?:sort-object|sort|measure-object|measure))?\s*$/i;
-
-function checkCommandSafety(command) {
-  if (!command) return null;
-  for (const rule of SECRET_COMMAND_RULES) {
-    if (rule.re.test(command)) {
-      if (rule.label === "dumping environment variables" && SAFE_ENV_NAMES_ONLY_RE.test(command)) {
-        continue;
-      }
-      const hint =
-        rule.label === "dumping environment variables"
-          ? " To check variable names only (no values), use 'Get-ChildItem Env: | Select-Object -ExpandProperty Name' or run 'node ~/.agents/scripts/doctor.mjs'."
-          : "";
-      return {
-        guard: "secret-read-blocker",
-        decision: "deny",
-        reason: `BLOCKED by federated-safety-guard: Potential secret exfiltration (${rule.label}). Never print .env files, private keys, or full environment variables into agent output.${hint}`,
-      };
-    }
-  }
-  for (const rule of DESTRUCTIVE_COMMAND_RULES) {
-    if (rule.re.test(command)) {
-      return {
-        guard: "hitl-command",
-        decision: "force_ask",
-        reason: `[federated-safety-guard] High-risk command detected (${rule.label}). Explicit human confirmation is required before running: ${command.slice(0, 160)}`,
-      };
-    }
-  }
-  return null;
-}
-
 function checkFileSafety(targetPath, content, workspaceRoot) {
-  const relPath = isPathInside(workspaceRoot, targetPath)
-    ? relative(resolve(workspaceRoot), resolve(targetPath)).replaceAll("\\", "/")
-    : basename(targetPath);
-
-  if (content && !HYGIENE_SELF_FILES_RE.test(relPath)) {
-    const findings = scanBuffer(Buffer.from(content, "utf8"), relPath);
-    const secret = findings.find((f) => f.category === "secret");
-    if (secret) {
-      return {
-        guard: "secret-blocker",
-        decision: "deny",
-        reason: `BLOCKED by federated-safety-guard: ${secret.message} in ${relPath}:${secret.line}. Never write hardcoded credentials or private keys; use environment variables or secret stores.`,
-      };
-    }
-    const theater = findings.find((f) => f.category === "theater-test");
-    if (theater) {
-      return {
-        guard: "theater-test-blocker",
-        decision: "deny",
-        reason: `BLOCKED by federated-safety-guard: ${theater.message} in ${relPath}:${theater.line}. Replace tautological theater tests with real behavioral/edge-case assertions.`,
-      };
-    }
-  }
-
-  if (isPathInside(workspaceRoot, targetPath) && !TEST_OR_EXAMPLE_PATH_RE.test(relPath)) {
-    for (const rule of HIGH_RISK_FILE_RULES) {
-      if (rule.match(relPath)) {
-        return {
-          guard: "hitl-file",
-          decision: "force_ask",
-          reason: `[federated-safety-guard] High-risk domain edit (${rule.domain}): ${relPath}. Confirm scope, backward compatibility, and rollback plan before modifying.`,
-        };
-      }
-    }
-  }
-
-  return null;
+  return checkFileSafetyCore(targetPath, content, workspaceRoot, {
+    isPathInsideFn: isPathInside,
+    scanBufferFn: scanBuffer,
+  });
 }
 
 export function handlePreToolUse(
