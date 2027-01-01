@@ -37,8 +37,11 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 - [x] **v2.1.0 — Multi-Provider Issue Previews & JSON Contract Gate**
   - Published GitHub Release [`v2.1.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.1.0); added read-only `spec-followup.mjs issue-preview --provider github|gitlab|ado` and CI-enforced `scripts/check-json-contract.mjs --strict-json`.
 - [x] **v2.2.0 — Expanded Contract Probes, CI Tarball Hygiene & Hook Stability**
-  - Expanded `scripts/check-json-contract.mjs` from 5 → **12 probes** (10 scripts: `spec-context`, `spec-drift`, `spec-followup`, `check-drift`, `pr-triage`, `repo-snapshot`, `doctor`, `analyze-sql-proc`, `trace-service-flow`, `jira-sync validate`), added automated `npm pack --dry-run` tarball hygiene gate to `.github/workflows/ci-validate.yml`, and stabilized `.githooks/pre-commit` with `--test-concurrency=4`.
+  - Published GitHub Release [`v2.2.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.2.0); expanded `scripts/check-json-contract.mjs` from 5 → **12 probes** (10 scripts: `spec-context`, `spec-drift`, `spec-followup`, `check-drift`, `pr-triage`, `repo-snapshot`, `doctor`, `analyze-sql-proc`, `trace-service-flow`, `jira-sync validate`), added automated `npm pack --dry-run` tarball hygiene gate to `.github/workflows/ci-validate.yml`, and stabilized `.githooks/pre-commit` with `--test-concurrency=4`.
 
 ## Next Milestones
 
-- *All planned productization milestones (Phases 1–7, `v1.6.0`–`v2.2.0`) are complete.* Future items will be prioritized from real-world squad feedback and `doctor.mjs --insights`.
+> Day-to-day execution and checklists live in **GitHub Milestones & Issues**; this file stays macro and release-focused.
+
+- **Now (`v2.3.0` milestone):** Collect real-world squad adoption metrics (`doctor.mjs --insights`, `run-log.mjs summary`) and prepare **Registry Publishing (`npm` / GitHub Packages)** via trusted publishing / OIDC.
+- **Later:** Additional probes or workflow tweaks prioritized strictly from observed usage and open Issues.
