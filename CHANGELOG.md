@@ -5,14 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [1.6.0] - 2027-01-01
+
 ### Added
+- **Spec-First MVP & Phase 2:**
+  - `scripts/spec-context.mjs`: deterministic `P`/`M`/`G` tier classifier and repo context/gap/tech-debt aggregator reusing `repo-snapshot`, `scan-god-classes`, `check-db-migration`, and `check-deps` with a bounded `--timeout-ms` fail-open budget.
+  - `scripts/spec-drift.mjs`: deterministic Spec Drift Check comparing approved `In Scope` files against `git diff --name-only` plus untracked non-ignored files, with `--base` flag guard and optional `--strict` exit code.
+  - `scripts/spec-followup.mjs`: filters Spec `[ ] Follow-up` debt (`severity >= MEDIUM`), groups by module, outputs dry-run `jira-sync.mjs` plans (`fields.labels`) and GitHub Issue drafts, and appends idempotently to local `<repo>/.ai/deferred-debt.md`.
+  - `scripts/run-log.mjs`: optional `--spec-outcome approved_first_try|adjusted|expanded` tracking in `_runs.jsonl` and `summary`.
+- **Runtime Latency Auto-Tuning & Fast Review:**
+  - `~/.federated-runtime.json` (overridable via `FEDERATED_RUNTIME_MODE_PATH`) with strict validation, 7-day TTL, and safe defaults (`normal`/`auto`), automatically persisted by `diagnoseHooks` and invoked non-fatally during `install-global.mjs`.
+  - `docs/orchestrator-guardrails.md` §14 & `agents/pr-reviewer.md`: default single-pass review on multi-repo (≥3 repos), `FEDERATED_HOOK_MODE=fast`, or `FEDERATED_REVIEW_MODE=single`.
+- **Polyglot & Platform Hardening:**
+  - Expanded polyglot support (Rust, Kotlin, Scala, Ruby, PHP, Swift, Dart, C/C++ + manifests) across `repo-snapshot`, `scan-god-classes`, `hook-large-read`, and `hook-guard`.
+  - `mcps/` upgraded to `TypeScript 7.1.2`, `mongodb 8.0.0`, `@modelcontextprotocol/sdk 1.32.3`, `@types/node 26.6.12`, with `noUncheckedIndexedAccess: true`, `connectTimeoutMS`, and `"engines": { "node": ">=22.0.0" }`.
+  - Fixed Windows `cmd.exe`/PowerShell missing test command detection in `scripts/prove-change.mjs`.
 - **Governance & Verification Pattern (Phase 1):** `CODE_OF_CONDUCT.md`, `.github/dependabot.yml`, `.github/CODEOWNERS`, structured issue templates, `.github/PULL_REQUEST_TEMPLATE.md`, and `templates/verification-report-template.md`.
-- **CI & Releases (Phase 2 & 8):** Multi-OS/Node 20 matrix plus `check-drift.mjs`, `check-links.mjs`, and `run-evals.mjs` gates in `ci-validate.yml`, and tag-triggered `.github/workflows/release.yml` packaging `mcps/packages/*/dist`.
+- **CI & Releases (Phase 2 & 8):** Multi-OS/Node 20 matrix plus `check-drift.mjs`, `check-links.mjs`, `check-deps.mjs --repo mcps`, and `run-evals.mjs` gates in `ci-validate.yml`, and tag-triggered `.github/workflows/release.yml` packaging `mcps/packages/*/dist`.
 - **CLI (Phase 3):** Zero-dependency root `package.json` and `scripts/cli.mjs` (`install`, `doctor`, `upgrade`, `evals`, `validate`, `lint`, `export`, safe manifest-based `uninstall`).
 - **MCP Profiles & Jira CLI Fallback (Phase 4 & 8):** `schemas/mcp-profiles.json`, `--profile <name>`, cross-IDE `--sync-mcp` (`antigravity`, `gemini`, `codex`, `vscode`), required env var name warnings surfaced in `doctor.mjs`, and read-only `jira-sync.mjs get --issue <KEY>`.
 - **Declarative Harness Policies (Phase 5 & 8):** `schemas/hook-permissions.json` and `scripts/hook-remediation.mjs` bundled by `install-global.mjs` and wired into `hook-guard.mjs`, plus `docs/instruction-scoping.md`.
-- **Quality Audits & Fixtures (Phase 6 & 8):** `scripts/check-links.mjs`, `scripts/check-drift.mjs`, `docs/script-output-contract.md`, `run-evals.mjs --fixtures <dir>`, and initial regression fixtures under `examples/evals/fixtures/`.
-- **Product Docs (Phase 7 & 8):** Complete `scripts/README.md` index, `skills/README.md` Skill → Script matrix, `docs/benchmarks.md`, `docs/troubleshooting.md`, `ROADMAP.md`, and updated root `README.md`.
+- **Quality Audits & Fixtures (Phase 6 & 8):** `scripts/check-links.mjs`, `scripts/check-drift.mjs`, `docs/script-output-contract.md`, `run-evals.mjs --fixtures <dir>`, and offline regression fixtures under `examples/evals/fixtures/` (including `spec-to-plan-first-eval.fixture.json`).
+- **Product Docs (Phase 7 & 8):** Complete `scripts/README.md` index (47 scripts), `skills/README.md` Skill → Script matrix, `docs/benchmarks.md`, `docs/troubleshooting.md`, `ROADMAP.md`, and updated root `README.md` (201 automated tests).
 
 ## [1.5.34] - 2027-01-01
 

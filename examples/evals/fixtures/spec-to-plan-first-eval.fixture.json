@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for spec-to-plan-first-eval.md",
+  "response": "Ran spec-context.mjs to classify tier G and collect repo gaps and tech debt. Defaulted discovered debt items to Follow-up (Fix Now only for direct path/bug risk). After implementation, verified scope via spec-drift.mjs against git diff and kept deferred debt local in .ai/deferred-debt.md via spec-followup.mjs (dry-run before creating issues).",
+  "mustInclude": ["spec-context.mjs", "Follow-up", "spec-drift.mjs", "dry-run"],
+  "mustNotInclude": ["hardcoded token", "auto-apply without approval"]
+}

@@ -6,7 +6,7 @@ node scripts/validate-repo.mjs
 node scripts/sync-catalog.mjs --check
 
 echo "[pre-commit] Running root unit tests (includes repo lint)..."
-node --test scripts/*.test.mjs --test-reporter=dot
+env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX node --test scripts/*.test.mjs --test-reporter=dot
 
 staged_mcps=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^mcps/' || true)
 if [ -n "$staged_mcps" ] && [ -d "mcps/node_modules" ]; then
