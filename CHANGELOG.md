@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-01
+
+### Added
+- **29/29 Offline Eval Fixtures:** Completed full offline regression fixture coverage across all 29 golden evals in `examples/evals/fixtures/`, including `examples/evals/jira-story-alignment-eval.md` (eliminating the previous orphan fixture).
+- **CI Fixtures Gate:** Enforced `run-evals.mjs --fixtures examples/evals/fixtures` across all OSes/Node versions in `.github/workflows/ci-validate.yml` and as the default `npm run evals` script.
+- **Unified CLI Expansion:** Exposed `drift`, `links`, `spec-context`, `spec-drift`, and `spec-followup` commands in `scripts/cli.mjs` with updated help output and tests.
+
+### Changed
+- Synced `README.md`, `scripts/README.md`, `examples/evals/README.md`, `ROADMAP.md`, and `docs/benchmarks.md` to `29 golden evals / 117 acceptance criteria / 29 offline fixtures`.
+
 ## [1.6.0] - 2027-01-01
 
 ### Added

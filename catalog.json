@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.6.0",
+  "catalogVersion": "1.7.0",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
