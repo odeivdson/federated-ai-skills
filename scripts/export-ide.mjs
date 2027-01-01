@@ -252,6 +252,7 @@ const HOOK_SUPPORT_SCRIPTS = [
   "check-bpmn.mjs",
   "check-repo-hygiene.mjs",
   "hook-guard.mjs",
+  "hook-large-read.mjs",
   "run-log.mjs",
   "verify-evidence.mjs",
 ];

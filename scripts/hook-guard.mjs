@@ -21,6 +21,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  buildLargeReadHint,
+  checkLargeShellRead,
+  exceedsLineThreshold,
+  getReadMaxLines,
+  hasReadRange,
+  isFileReadTool,
+} from "./hook-large-read.mjs";
 const isMain = (() => {
   if (!process.argv[1]) return false;
   const entry = resolve(process.argv[1]);
@@ -301,6 +309,8 @@ function getTargetFile(args) {
   const raw =
     args.TargetFile ??
     args.targetFile ??
+    args.AbsolutePath ??
+    args.absolutePath ??
     args.file_path ??
     args.filePath ??
     args.path ??
@@ -728,6 +738,8 @@ export function handlePreToolUse(
     dialect: forcedDialect = "auto",
     telemetryPath = getDefaultTelemetryPath(baseDir),
     disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
+    fastMode = isFastHookMode(),
+    readMaxLines = getReadMaxLines(),
   } = {},
 ) {
   const input = normalizeInput(payload, forcedDialect);
@@ -736,13 +748,24 @@ export function handlePreToolUse(
   const repo = inferRepoName(input.workspaceRoot);
 
   if (runSafety && isCommandTool(input.toolName)) {
-    const cmdVerdict = checkCommandSafety(getShellCommand(input.args));
+    const cmd = getShellCommand(input.args);
+    const cmdVerdict = checkCommandSafety(cmd);
     if (cmdVerdict) {
       recordHookEvent(
         { dialect: input.dialect, event: "PreToolUse", guard: cmdVerdict.guard, decision: cmdVerdict.decision, repo },
         { telemetryPath, disableTelemetry },
       );
       return formatPreToolResult(input.dialect, cmdVerdict);
+    }
+    if (!fastMode && readMaxLines > 0) {
+      const largeReadVerdict = checkLargeShellRead(cmd, input.workspaceRoot, readMaxLines);
+      if (largeReadVerdict) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PreToolUse", guard: largeReadVerdict.guard, decision: largeReadVerdict.decision, repo },
+          { telemetryPath, disableTelemetry },
+        );
+        return formatPreToolResult(input.dialect, largeReadVerdict);
+      }
     }
     return formatPreToolResult(input.dialect, { decision: "allow" });
   }
@@ -761,6 +784,23 @@ export function handlePreToolUse(
       return formatPreToolResult(input.dialect, {
         decision: "deny",
         reason: `BLOCKED by federated-safety-guard: Reading secret file '${basename(targetPath)}' is forbidden. Use .env.example or ask the user to verify required env var names without exposing values.`,
+      });
+    }
+    if (
+      !fastMode &&
+      readMaxLines > 0 &&
+      isFileReadTool(input.toolName) &&
+      !hasReadRange(input.args) &&
+      !isInsideScratch(targetPath, input.artifactDirectoryPath) &&
+      exceedsLineThreshold(targetPath, readMaxLines)
+    ) {
+      recordHookEvent(
+        { dialect: input.dialect, event: "PreToolUse", guard: "large-read-guard", decision: "deny", repo },
+        { telemetryPath, disableTelemetry },
+      );
+      return formatPreToolResult(input.dialect, {
+        decision: "deny",
+        reason: buildLargeReadHint(targetPath, readMaxLines, input.workspaceRoot),
       });
     }
     return formatPreToolResult(input.dialect, { decision: "allow" });

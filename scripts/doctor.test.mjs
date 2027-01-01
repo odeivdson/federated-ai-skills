@@ -219,7 +219,7 @@ describe("checkIdeHooksHealth", () => {
       assert.equal(degradedResult.ok, false);
       assert.ok(degradedResult.errors.some((e) => e.includes("hook-guard helper(s) missing") && e.includes("check-repo-hygiene.mjs")));
 
-      for (const h of ["artifact-path.mjs", "check-bpmn.mjs", "check-repo-hygiene.mjs", "run-log.mjs", "verify-evidence.mjs"]) {
+      for (const h of ["artifact-path.mjs", "check-bpmn.mjs", "check-repo-hygiene.mjs", "hook-large-read.mjs", "run-log.mjs", "verify-evidence.mjs"]) {
         writeFile(fakeHome, `.copilot/scripts/${h}`, "// ok\n");
       }
       const completeResult = checkIdeHooksHealth({
@@ -327,7 +327,7 @@ describe("diagnoseHooks", () => {
       assert.equal(copilot.state, "ACTIVE");
       assert.equal(copilot.directTest.status, 0);
       assert.equal(copilot.directTest.stdout, "{}");
-      assert.equal(copilot.missingHelpers.length, 5);
+      assert.equal(copilot.missingHelpers.length, 6);
       assert.equal(vs.state, "DISABLED");
 
       const text = formatDiagnoseHooks(report);

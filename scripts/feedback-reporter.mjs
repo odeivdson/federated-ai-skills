@@ -67,6 +67,7 @@ const REMINDER_OR_WARNING_GUARDS = new Set([
   "evidence-gate-stop",
   "hygiene-check",
   "bpmn-check",
+  "large-read-guard",
 ]);
 
 const VALID_OS = new Set(["windows", "linux", "macos", "other"]);

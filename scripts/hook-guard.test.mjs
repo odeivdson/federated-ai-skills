@@ -1590,4 +1590,56 @@ describe("hook-guard", () => {
       rmSync(fx.root, { recursive: true, force: true });
     }
   });
+
+  it("blocks unranged reads and raw shell dumps of >500-line files while allowing ranged, piped, fastMode, and opt-out reads", () => {
+    const fx = makeFixture();
+    try {
+      const bigCode = join(fx.repoDir, "BigService.cs");
+      const sqlDir = join(fx.repoDir, "src", "db");
+      mkdirSync(sqlDir, { recursive: true });
+      const bigSql = join(sqlDir, "sp_big.sql");
+      const bigLog = join(fx.repoDir, "build.log");
+      writeFileSync(bigCode, "// line\n".repeat(520), "utf8");
+      writeFileSync(bigSql, "SELECT 1;\n".repeat(520), "utf8");
+      writeFileSync(bigLog, "INFO ok\n".repeat(520), "utf8");
+
+      const call = (toolName, args, opts = {}) =>
+        handlePreToolUse(
+          {
+            hookEventName: "PreToolUse",
+            cwd: fx.repoDir,
+            artifactDirectoryPath: fx.artifactDir,
+            toolCall: { name: toolName, args },
+          },
+          { baseDir: fx.tempBaseDir, ...opts },
+        );
+
+      // Unranged reads blocked with type-specific actionable hints (including relative path)
+      const codeDeny = call("view_file", { AbsolutePath: bigCode });
+      assert.equal(codeDeny.decision, "deny");
+      assert.match(codeDeny.reason, /scan-god-classes\.mjs/);
+
+      const sqlDeny = call("read_file", { filePath: bigSql });
+      assert.equal(sqlDeny.decision, "deny");
+      assert.match(sqlDeny.reason, /analyze-sql-proc\.mjs "src\/db\/sp_big\.sql"/);
+
+      const logDeny = call("read_file", { filePath: bigLog });
+      assert.equal(logDeny.decision, "deny");
+      assert.match(logDeny.reason, /log-digest\.mjs/);
+
+      // Ranged read passes
+      assert.equal(call("view_file", { AbsolutePath: bigCode, StartLine: 1, EndLine: 120 }).decision ?? "allow", "allow");
+      assert.equal(call("read_file", { filePath: bigCode, offset: 1, limit: 80 }).decision ?? "allow", "allow");
+
+      // Raw shell dump blocked; piped grep allowed
+      assert.equal(call("run_command", { CommandLine: `cat "${bigCode}"` }).decision, "deny");
+      assert.equal(call("run_command", { CommandLine: `cat "${bigCode}" | grep foo` }).decision ?? "allow", "allow");
+
+      // Opt-out and fastMode pass
+      assert.equal(call("view_file", { AbsolutePath: bigCode }, { readMaxLines: 0 }).decision ?? "allow", "allow");
+      assert.equal(call("view_file", { AbsolutePath: bigCode }, { fastMode: true }).decision ?? "allow", "allow");
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
 });

@@ -323,6 +323,7 @@ export function checkIdeHooksHealth({
         "artifact-path.mjs",
         "check-bpmn.mjs",
         "check-repo-hygiene.mjs",
+        "hook-large-read.mjs",
         "run-log.mjs",
         "verify-evidence.mjs",
       ];
@@ -791,6 +792,7 @@ export function diagnoseHooks({
         "artifact-path.mjs",
         "check-bpmn.mjs",
         "check-repo-hygiene.mjs",
+        "hook-large-read.mjs",
         "run-log.mjs",
         "verify-evidence.mjs",
       ];

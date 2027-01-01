@@ -392,6 +392,7 @@ export function installForTool(
     "diff-contracts.mjs",
     "doctor.mjs",
     "hook-guard.mjs",
+    "hook-large-read.mjs",
     "jira-sync.mjs",
     "log-digest.mjs",
     "parse-test-results-xray.mjs",

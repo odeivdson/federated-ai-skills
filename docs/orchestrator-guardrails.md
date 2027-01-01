@@ -124,11 +124,13 @@ Whenever drafting or updating a Pull Request description, use `templates/pull_re
 
 - On Windows, if `node` is not in the IDE's `PATH`, resolve `node.exe` automatically before skipping helper scripts: check `$env:NVM_SYMLINK\node.exe`, newest `$env:LOCALAPPDATA\nvm\*\node.exe`, `$env:ProgramFiles\nodejs\node.exe`, or the `node.exe` fallback path recorded in `~/.copilot/hooks/federated-ai-skills.json` (and invoke `& $node ...`).
 - Optionally use `prove-change.mjs` (Red→Green check in a temp detached worktree) **only** for bugfixes, regressions, `HIGH`-risk changes, or when explicitly requested — never as a blanket gate on heavy `.NET`/Maven builds.
-- For lower hook latency on restricted Windows disks (antivirus/EDR), set `FEDERATED_HOOK_MODE=fast` to skip per-read `strategic-compact` disk writes and per-edit hygiene scans while keeping `PreToolUse` safety/HITL gates and `Stop` checks active.
+- For lower hook latency on restricted Windows disks (antivirus/EDR), set `FEDERATED_HOOK_MODE=fast` to skip per-read `strategic-compact` disk writes, per-edit hygiene scans, and `large-read-guard` while keeping `PreToolUse` safety/HITL gates and `Stop` checks active.
+- **Large Read Guard (`FEDERATED_READ_MAX_LINES`, default `500`):** Blocks unranged full-file reads and raw unpiped `cat`/`type`/`Get-Content` dumps of files >500 lines and redirects to ranged reads or deterministic `--summary` scripts (`analyze-sql-proc.mjs`, `log-digest.mjs`, `scan-god-classes.mjs`, `diff-contracts.mjs`). Set `FEDERATED_READ_MAX_LINES=0` to disable.
 
 ## 14. Session-Aware Isolation, Batch Handoff & Worktree Modes
 
 - **Pure review session (no edits made):** Run `pr-reviewer` directly in `SINGLE_SESSION_FALLBACK` with batched `git diff` and dispatch `security-auditor` as `BLIND_SUBAGENT` strictly on `securityFiles` when present.
+- **Optional Fast-Model Routing:** When the host allows per-subagent model selection, reserve frontier models for reasoning, security, and edits; use a faster/cheaper model only for pure read-only scouting or summarization subagents.
 - **Self-review session (code edited in current chat) or explicit blind request:** Emit a brief status message, then dispatch **only** `recommendedSubagents` from `pr-triage.mjs` (`pr-reviewer`, plus `security-auditor` scoped strictly to `securityFiles`, `jira-story-alignment` when applicable) in parallel.
 - **Large diffs (`DIFF_FIRST_SCOPED`, >=12 files or >400 lines):** Run `check-repo-hygiene.mjs --diff --base <ref>` upfront and use `topChangedFiles` for production hotspots. On follow-up rounds, pass `--base <last-reviewed-sha>` to both `pr-triage.mjs` and `check-repo-hygiene.mjs --diff`.
 - **Raw-Artifact Batch Handoff:** Pass raw artifacts only (never author rationale or hypotheses) and instruct each subagent to read hunks via **one** batched `git diff --unified=3 <base>...HEAD -- <files>` call and parallel hotspot reads (hard cap ~15 tool calls).
