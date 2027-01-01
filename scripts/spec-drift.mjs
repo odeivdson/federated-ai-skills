@@ -5,7 +5,7 @@
  * against `git diff --name-only` (or an explicit --changed list) with zero LLM tokens.
  *
  * Usage:
- *   node scripts/spec-drift.mjs --spec <plan.md> [--repo <dir>] [--base <git-ref>] [--changed a,b] [--json]
+ *   node scripts/spec-drift.mjs --spec <plan.md> [--repo <dir>] [--base <git-ref>] [--changed a,b] [--strict] [--json]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -92,9 +92,13 @@ export function diffSpecScope({ inScope = [], changedFiles = [] } = {}) {
 }
 
 function readGitChangedFiles(repoDir, baseRef = null) {
+  if (baseRef && String(baseRef).startsWith("-")) {
+    throw new Error(`Invalid --base ref (cannot start with '-'): ${baseRef}`);
+  }
   const args = baseRef
     ? ["diff", "--name-only", baseRef]
     : ["diff", "--name-only", "HEAD"];
+  let tracked = [];
   try {
     const out = execFileSync("git", args, {
       cwd: repoDir,
@@ -102,7 +106,7 @@ function readGitChangedFiles(repoDir, baseRef = null) {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 5000,
     });
-    return out
+    tracked = out
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
@@ -114,13 +118,36 @@ function readGitChangedFiles(repoDir, baseRef = null) {
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 5000,
       });
-      return out
+      tracked = out
         .split(/\r?\n/)
         .map((l) => l.trim())
         .filter(Boolean);
+    } else {
+      throw new Error(`Failed to run git diff --name-only ${baseRef}`);
     }
-    throw new Error(`Failed to run git diff --name-only ${baseRef}`);
   }
+
+  if (baseRef) {
+    return tracked;
+  }
+
+  let untracked = [];
+  try {
+    const out = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+      cwd: repoDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 5000,
+    });
+    untracked = out
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+  } catch {
+    untracked = [];
+  }
+
+  return [...new Set([...tracked, ...untracked])];
 }
 
 export function checkSpecDrift({
@@ -128,6 +155,7 @@ export function checkSpecDrift({
   repo = ".",
   base = null,
   changedFiles = null,
+  strict = false,
 } = {}) {
   const start = Date.now();
   const warnings = [];
@@ -205,12 +233,13 @@ export function checkSpecDrift({
     );
   }
 
+  const exitCode = errors.length > 0 || (strict && diff.drifted) ? 1 : 0;
   return {
     ok: errors.length === 0,
     warnings,
     errors,
     durationMs: Date.now() - start,
-    exitCode: errors.length === 0 ? 0 : 1,
+    exitCode,
     specPath: absSpec,
     ...diff,
   };
@@ -244,13 +273,14 @@ function main(argv = process.argv.slice(2)) {
   const specPath = getFlag(argv, "--spec");
   const repo = getFlag(argv, "--repo") ?? ".";
   const base = getFlag(argv, "--base");
+  const strict = argv.includes("--strict");
   const changedArg = getFlag(argv, "--changed");
   const changedFiles = changedArg
     ? changedArg.split(",").map((s) => s.trim()).filter(Boolean)
     : null;
   const asJson = argv.includes("--json");
 
-  const res = checkSpecDrift({ specPath, repo, base, changedFiles });
+  const res = checkSpecDrift({ specPath, repo, base, changedFiles, strict });
   if (asJson) {
     console.log(JSON.stringify(res, null, 2));
   } else {

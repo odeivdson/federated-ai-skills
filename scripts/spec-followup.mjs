@@ -28,15 +28,20 @@ function normalizeKey(text) {
 }
 
 function detectSeverity(text) {
-  const match = text.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/i);
-  return match ? match[1].toUpperCase() : "LOW";
+  const explicit = text.match(/\bseverity\s*[:=]\s*(CRITICAL|HIGH|MEDIUM|LOW)\b/i);
+  if (explicit) return explicit[1].toUpperCase();
+  const bracketed = text.match(/(?:\[|\*\*|\()\s*(CRITICAL|HIGH|MEDIUM|LOW)\s*(?:\]|\*\*|\))/i);
+  if (bracketed) return bracketed[1].toUpperCase();
+  const upperToken = text.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/);
+  return upperToken ? upperToken[1] : "LOW";
 }
 
 function detectModule(text) {
-  const explicit = text.match(/\bmodule\s*[:=]\s*([a-zA-Z0-9_.-]+)/i);
+  const normalized = String(text || "").replaceAll("\\", "/");
+  const explicit = normalized.match(/\bmodule\s*[:=]\s*([a-zA-Z0-9_.-]+)/i);
   if (explicit) return explicit[1];
 
-  const pathMatch = text.match(/(?:^|\s|`)((?:[a-zA-Z0-9_.-]+\/)+[a-zA-Z0-9_.-]+)(?::\d+)?/);
+  const pathMatch = normalized.match(/(?:^|\s|`)((?:[a-zA-Z0-9_.-]+\/)+[a-zA-Z0-9_.-]+)(?::\d+)?/);
   if (pathMatch) {
     const parts = pathMatch[1].split("/").filter(Boolean);
     if (parts.length >= 2) {
@@ -108,7 +113,9 @@ export function buildJiraFollowUpPlan({ parentKey, groups = {}, specSource = "sp
         `Dry-run follow-up batch from Spec (${specSource}).`,
         ...list.map((it) => `- [${it.severity}] ${it.text}`),
       ].join("\n"),
-      labels: ["tech-debt", "spec-followup"],
+      fields: {
+        labels: ["tech-debt", "spec-followup"],
+      },
     };
   });
 

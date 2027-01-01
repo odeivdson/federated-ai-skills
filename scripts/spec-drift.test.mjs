@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,7 +49,7 @@ describe("spec-drift.mjs", () => {
     assert.deepEqual(diff.missingFiles, ["src/b.ts"]);
   });
 
-  it("checkSpecDrift returns standard contract JSON and handles missing spec file", () => {
+  it("checkSpecDrift returns standard contract JSON, supports --strict, and guards --base", () => {
     const missing = checkSpecDrift({ specPath: "/nonexistent/plan.md", changedFiles: [] });
     assert.equal(missing.ok, false);
     assert.equal(missing.exitCode, 1);
@@ -67,6 +68,46 @@ describe("spec-drift.mjs", () => {
       assert.equal(res.drifted, true);
       assert.deepEqual(res.extraFiles, ["src/extra/file.ts"]);
       assert.ok(res.warnings.length > 0);
+
+      const strictRes = checkSpecDrift({
+        specPath: specFile,
+        changedFiles: ["src/orders/service.ts", "src/extra/file.ts"],
+        strict: true,
+      });
+      assert.equal(strictRes.drifted, true);
+      assert.equal(strictRes.exitCode, 1);
+
+      const badBase = checkSpecDrift({ specPath: specFile, repo: tmp, base: "--output=/tmp/x" });
+      assert.equal(badBase.ok, false);
+      assert.equal(badBase.exitCode, 1);
+      assert.match(badBase.errors[0], /cannot start with '-'/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("includes untracked non-ignored files when checking a git working tree without --base", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "spec-drift-git-"));
+    try {
+      execFileSync("git", ["init"], { cwd: tmp, stdio: "ignore" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: tmp, stdio: "ignore" });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: tmp, stdio: "ignore" });
+      writeFileSync(join(tmp, "a.ts"), "export const a = 1;\n", "utf8");
+      execFileSync("git", ["add", "a.ts"], { cwd: tmp, stdio: "ignore" });
+      execFileSync("git", ["commit", "-m", "init"], { cwd: tmp, stdio: "ignore" });
+
+      writeFileSync(join(tmp, "extra.ts"), "export const extra = true;\n", "utf8");
+      const specFile = join(tmp, "plan.md");
+      writeFileSync(
+        specFile,
+        "### In Scope\n| File | Action | Purpose |\n| :--- | :--- | :--- |\n| `a.ts` | `Update` | Core |\n",
+        "utf8",
+      );
+
+      const res = checkSpecDrift({ specPath: specFile, repo: tmp });
+      assert.equal(res.ok, true);
+      assert.equal(res.drifted, true);
+      assert.ok(res.extraFiles.includes("extra.ts"));
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

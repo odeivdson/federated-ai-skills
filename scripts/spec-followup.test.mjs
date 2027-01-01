@@ -41,7 +41,7 @@ describe("spec-followup.mjs", () => {
     assert.equal(groups.orders.length, 2);
   });
 
-  it("builds a dry-run Jira plan that passes jira-sync validateJiraPlan", () => {
+  it("builds a dry-run Jira plan that passes jira-sync validateJiraPlan and keeps labels in fields", () => {
     const items = parseFollowUpItems(SAMPLE_SPEC);
     const { groups } = filterAndGroupFollowUps(items);
     const plan = buildJiraFollowUpPlan({ parentKey: "PROJ-123", groups, specSource: "plan.md" });
@@ -49,6 +49,21 @@ describe("spec-followup.mjs", () => {
     assert.equal(validation.ok, true);
     assert.equal(plan.subtasks.length, 1);
     assert.match(plan.subtasks[0].summary, /orders/);
+    assert.deepEqual(plan.subtasks[0].fields.labels, ["tech-debt", "spec-followup"]);
+    assert.equal("labels" in plan.subtasks[0], false);
+  });
+
+  it("avoids false severity from lowercase prose and normalizes Windows paths for module detection", () => {
+    const md = [
+      "- [ ] **Follow-up (out of scope):** `src\\orders\\parser.ts:12` refactor low-level helper to cut high latency",
+      "- [ ] **Follow-up (out of scope):** `src\\billing\\calc.ts:5` severity: MEDIUM — deduplicate tax logic",
+    ].join("\n");
+    const items = parseFollowUpItems(md);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].severity, "LOW");
+    assert.equal(items[0].module, "orders");
+    assert.equal(items[1].severity, "MEDIUM");
+    assert.equal(items[1].module, "billing");
   });
 
   it("builds GitHub issue drafts grouped by module", () => {
