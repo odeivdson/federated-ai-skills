@@ -52,4 +52,26 @@ describe("cli.mjs", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("supports canonical .federated-ai-skills-manifest.json with managedFiles and rejects corrupted JSON", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fed-cli-canon-"));
+    try {
+      const managed = path.join(tmp, "skill.md");
+      fs.writeFileSync(managed, "# skill");
+      fs.writeFileSync(
+        path.join(tmp, ".federated-ai-skills-manifest.json"),
+        JSON.stringify({ managedFiles: [managed] }),
+      );
+      const ok = runUninstall(["--dir", tmp]);
+      assert.equal(ok.ok, true);
+      assert.equal(fs.existsSync(managed), false);
+
+      fs.writeFileSync(path.join(tmp, ".federated-ai-skills-manifest.json"), "{broken");
+      const bad = runUninstall(["--dir", tmp]);
+      assert.equal(bad.ok, false);
+      assert.match(bad.message, /Corrupted manifest/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 37 scripts · 32 templates · 28 golden evals · 182+ automated tests**
+**46 skills · 4 agents · 8 MCP servers · 45 scripts · 32 templates · 28 golden evals · 187 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills, Agents, MCP Servers, and deterministic hooks** for software engineering workflows—usable **100% standalone** in any repository or composed with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), with zero vendor lock-in or internal company leakage.
 
@@ -36,9 +36,9 @@ flowchart LR
 | :--- | :--- | :--- |
 | **`skills/`** | 46 lazy-loaded engineering skills (planning, implementation, testing, legacy/SQL, Camunda BPMN, SRE/DLQ, audits, RFCs) | [`skills/README.md`](skills/README.md) |
 | **`agents/`** | 4 specialized agents: [`engineering-orchestrator`](agents/engineering-orchestrator.md), [`pr-reviewer`](agents/pr-reviewer.md), [`security-auditor`](agents/security-auditor.md), [`context-curator`](agents/context-curator.md) | `agents/*.md` |
-| **`scripts/`** | 32 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
+| **`scripts/`** | 45 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
 | **`mcps/`** | 8 modular TypeScript MCP servers (Jira/Xray, Observability, MongoDB/Sybase, Freshservice, Git hosting, Confluence, Kafka/RabbitMQ, Postgres/Redis) | [`mcps/README.md`](mcps/README.md) |
-| **`templates/`** | 31 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
+| **`templates/`** | 32 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
 | **`docs/`** | [Squad 5-min guide](docs/getting-started-squad.md), [on-demand guardrails §1–§16](docs/orchestrator-guardrails.md), [design & data trade-offs](docs/design-and-data-tradeoffs-guide.md), and [ADRs](docs/adr/README.md) | `docs/` |
 | **`examples/evals/`** | 28 golden behavioral regression evals across agents and critical skills | [`examples/evals/README.md`](examples/evals/README.md) |
 | **`schemas/`** | JSON Schemas for `context-contract` and privacy-safe `feedback-event` payloads | `schemas/` |
