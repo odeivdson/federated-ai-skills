@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "1.5.33",
+  "catalogVersion": "1.5.34",
   "layer": "public-core",
   "compatibleWith": [
     "federated-ai-workspace"
@@ -316,7 +316,7 @@
     {
       "name": "camunda-bpmn-authority",
       "path": "skills/camunda-bpmn-authority/SKILL.md",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "status": "stable",
       "summary": "Primary technical authority for auditing, hardening, refactoring, and BPMNDI-aligning Camunda 7/8 BPMN, DMN, and Form workflows."
     },
@@ -332,7 +332,7 @@
     {
       "name": "pr-reviewer",
       "path": "agents/pr-reviewer.md",
-      "version": "1.2.6",
+      "version": "1.2.7",
       "status": "stable",
       "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
     },

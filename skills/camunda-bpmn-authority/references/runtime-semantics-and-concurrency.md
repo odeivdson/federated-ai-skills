@@ -32,3 +32,9 @@ Load this reference when auditing **execution paths**, **event handling**, **con
 
 ## 8. `User Task` Operational Governance
 - Verify every `User Task` defines valid `candidateGroups` / dynamic assignment (no hardcoded individual user IDs) and has a **boundary timer/escalation path** to prevent orphaned queues.
+
+## 9. Platform-Specific Transactions, DMN, FinOps & Script Safeguards
+- **Camunda 7 Transactions & Concurrency:** verify `asyncBefore`/`asyncAfter` around external calls, `exclusive="true"` on parallel joins/multi-instance steps (`OptimisticLockingException` mitigation), and `failedJobRetryTimeCycle`.
+- **DMN Audit:** flag overlapping/shadowed rules, missing fallback/default rule, `FIRST` masking conflicts where `UNIQUE` is safer, and `FEEL` null-safety / `BigDecimal` precision.
+- **History, TTL & FinOps:** C7 requires `historyTimeToLive` and avoid `historyLevel=FULL` on loops/large payloads; C8 flags unbounded payload retention (`UNVERIFIED` if exporter config not observed).
+- **Scripts / Expressions / API Returns:** before editing `scriptTask`, listeners, `ioMapping`, `FEEL`, or `JUEL`, inventory variables read/written/scope and classify `[PRESERVE]`, `[ENCAPSULATE]`, or `[MIGRATE WITH CONTRACT]`. Separate transport failures (`408`/`429`/`5xx`/timeout) from domain failures (`200 OK` business error / `4xx`). Flag raw PII/tokens, script injection risks, and missing timeouts/auth.

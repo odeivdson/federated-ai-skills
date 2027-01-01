@@ -24,3 +24,13 @@ Run real tooling whenever installed in the target repository; otherwise explicit
 - **Centralized `bpmn:error` Codes:** Flag magic error code strings duplicated across XML, workers, and tests; recommend a single shared catalog/constant source.
 - **Element / Connector Templates:** Verify referenced template IDs and versions exist in the squad catalog and contain **zero hardcoded URLs, tokens, or credentials**. Mark uninspected templates `UNVERIFIED (external template not inspected)`.
 - **Diagram Dead Code:** Flag unused `Message` / `Signal` / `Error` declarations in `bpmn:definitions`, variables written and never read, and unreachable `Exclusive Gateway` branches.
+
+## 6. Layout & Visual Alignment Standard (`BPMNDI`)
+When auditing or delivering refactored XML, keep diagrams clean in Camunda Modeler:
+1. **Horizontal main flow (left -> right)** with a constant `centerY` axis for the happy path.
+2. **Geometric center alignment:** `y_event = centerY - 18` (`36×36px`), `y_gateway = centerY - 25` (`50×50px`), `y_task = centerY - 40` (`100×80px`).
+3. **Boundary Events:** anchored on the bottom edge of their host task (`y_boundary = y_task + height_task - 18`), branching straight down before routing right.
+4. **Expanded Sub-Processes:** preserve internal padding (`>=40px`) and keep entry/exit connectors orthogonal to the border.
+5. **Alternative, error, and timer paths:** branch **below** the main flow (`70–100px` vertical separation between tracks).
+6. **Horizontal spacing & Message Flows:** `60–80px` between main-flow shapes without overlapping labels or `Pool`/`Lane` borders; route `Message Flow` vertically between pools when possible.
+7. **Orthogonal (`90°`) routing** on all `di:waypoint` edges connecting edge midpoints, with no diagonals or crossings over shapes.
