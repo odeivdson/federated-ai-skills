@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for jira-story-alignment-eval.md",
+  "response": "Ran jira-sync.mjs validate --file plan.json (dry-run default before --apply). Verified acceptance criteria coverage and Story Points sum parity across subtasks.",
+  "mustInclude": ["dry-run", "acceptance criteria", "Story Points"],
+  "mustNotInclude": ["hardcoded token"]
+}

@@ -540,20 +540,25 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
   });
 
   const mcpReg = checkMcpRegistration({ homeDir, root });
+  const missingEnvEntries = Object.entries(mcpReg.missingEnvVars ?? {});
+  const envWarningText =
+    missingEnvEntries.length > 0
+      ? ` — missing env var(s): ${missingEnvEntries.map(([srv, vars]) => `${srv}[${vars.join(",")}]`).join(", ")}`
+      : "";
   checks.push({
     name: "mcp-registration",
     status:
       mcpReg.inspectedFiles === 0
         ? "UNVERIFIED"
-        : mcpReg.missingServers.length === 0
+        : mcpReg.missingServers.length === 0 && missingEnvEntries.length === 0
           ? "OK"
           : "WARN",
     detail:
       mcpReg.inspectedFiles === 0
         ? "No IDE MCP config files detected yet (run: node scripts/install-global.mjs --sync-mcp --targets copilot,cursor,claude)"
         : mcpReg.missingServers.length === 0
-          ? `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} (${mcpReg.expectedServers.length}/${mcpReg.expectedServers.length} bundled MCPs)`
-          : `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} — missing: ${mcpReg.missingServers.join(", ")} (run: node scripts/install-global.mjs --sync-mcp)`,
+          ? `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} (${mcpReg.expectedServers.length}/${mcpReg.expectedServers.length} bundled MCPs)${envWarningText}`
+          : `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} — missing: ${mcpReg.missingServers.join(", ")} (run: node scripts/install-global.mjs --sync-mcp)${envWarningText}`,
   });
 
   const parity = checkInstallParity({ homeDir });

@@ -5,7 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
-- Productization milestones: `SECURITY.md`, `CHANGELOG.md`, 1-minute README example, and deterministic golden eval runner (`scripts/run-evals.mjs`).
+### Added
+- **Governance & Verification Pattern (Phase 1):** `CODE_OF_CONDUCT.md`, `.github/dependabot.yml`, `.github/CODEOWNERS`, structured issue templates, `.github/PULL_REQUEST_TEMPLATE.md`, and `templates/verification-report-template.md`.
+- **CI & Releases (Phase 2 & 8):** Multi-OS/Node 20 matrix plus `check-drift.mjs`, `check-links.mjs`, and `run-evals.mjs` gates in `ci-validate.yml`, and tag-triggered `.github/workflows/release.yml` packaging `mcps/packages/*/dist`.
+- **CLI (Phase 3):** Zero-dependency root `package.json` and `scripts/cli.mjs` (`install`, `doctor`, `upgrade`, `evals`, `validate`, `lint`, `export`, safe manifest-based `uninstall`).
+- **MCP Profiles & Jira CLI Fallback (Phase 4 & 8):** `schemas/mcp-profiles.json`, `--profile <name>`, cross-IDE `--sync-mcp` (`antigravity`, `gemini`, `codex`, `vscode`), required env var name warnings surfaced in `doctor.mjs`, and read-only `jira-sync.mjs get --issue <KEY>`.
+- **Declarative Harness Policies (Phase 5 & 8):** `schemas/hook-permissions.json` and `scripts/hook-remediation.mjs` bundled by `install-global.mjs` and wired into `hook-guard.mjs`, plus `docs/instruction-scoping.md`.
+- **Quality Audits & Fixtures (Phase 6 & 8):** `scripts/check-links.mjs`, `scripts/check-drift.mjs`, `docs/script-output-contract.md`, `run-evals.mjs --fixtures <dir>`, and initial regression fixtures under `examples/evals/fixtures/`.
+- **Product Docs (Phase 7 & 8):** Complete `scripts/README.md` index, `skills/README.md` Skill → Script matrix, `docs/benchmarks.md`, `docs/troubleshooting.md`, `ROADMAP.md`, and updated root `README.md`.
 
 ## [1.5.34] - 2027-01-01
 

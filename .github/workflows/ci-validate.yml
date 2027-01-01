@@ -26,6 +26,8 @@ jobs:
         run: |
           node scripts/validate-repo.mjs
           node scripts/sync-catalog.mjs --check
+          node scripts/check-drift.mjs
+          node scripts/check-links.mjs
           node scripts/run-evals.mjs
           node scripts/doctor.mjs
           node scripts/verify-evidence.mjs templates/app-audit-report-template.md

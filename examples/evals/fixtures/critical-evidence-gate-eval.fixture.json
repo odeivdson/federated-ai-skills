@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for critical-evidence-gate-eval.md",
+  "response": "Status: UNVERIFIED (not PROVEN). Competing hypotheses evaluated with blind context isolation. Falsification check required before claiming root cause. Evidence citations must reference exact file lines.",
+  "mustInclude": ["UNVERIFIED", "competing hypotheses", "falsification", "blind"],
+  "mustNotInclude": ["definitely fixed", "100% certain"]
+}

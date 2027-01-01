@@ -427,4 +427,34 @@ describe("install-global", () => {
       rmSync(fakeHome, { recursive: true, force: true });
     }
   });
+
+  it("filters MCP servers by --profile and bundles hook-remediation.mjs with declarative schemas", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fed-profile-test-"));
+    try {
+      const agentsDir = join(fakeHome, ".agents");
+      mkdirSync(agentsDir, { recursive: true });
+      writeFileSync(
+        join(agentsDir, "mcp-config.json"),
+        JSON.stringify({
+          mcpServers: {
+            "mcp-jira": { command: "node", args: ["jira.js"] },
+            "mcp-git-hosting": { command: "node", args: ["git.js"] },
+            "mcp-observability": { command: "node", args: ["obs.js"] },
+          },
+        }),
+        "utf8",
+      );
+
+      const res = syncMcpConfigs(fakeHome, { targets: ["copilot"], profile: "core", dryRun: false });
+      assert.equal(res.profile, "core");
+      assert.deepEqual(res.synced[0].added.sort(), ["mcp-git-hosting", "mcp-jira"]);
+
+      const installed = installForTool("universal", fakeHome, { dryRun: false, clean: false });
+      assert.ok(installed.written.some((p) => p.endsWith("hook-remediation.mjs")));
+      assert.ok(installed.written.some((p) => p.endsWith("hook-permissions.json")));
+      assert.ok(installed.written.some((p) => p.endsWith("mcp-profiles.json")));
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
 });

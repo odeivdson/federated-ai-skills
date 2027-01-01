@@ -29,6 +29,7 @@ import {
   hasReadRange,
   isFileReadTool,
 } from "./hook-large-read.mjs";
+import { detectPurposeBuiltToolHint } from "./hook-remediation.mjs";
 const isMain = (() => {
   if (!process.argv[1]) return false;
   const entry = resolve(process.argv[1]);
@@ -765,6 +766,13 @@ export function handlePreToolUse(
           { telemetryPath, disableTelemetry },
         );
         return formatPreToolResult(input.dialect, largeReadVerdict);
+      }
+      const toolHint = detectPurposeBuiltToolHint(cmd);
+      if (toolHint) {
+        recordHookEvent(
+          { dialect: input.dialect, event: "PreToolUse", guard: "purpose-built-tool", decision: "warn", repo },
+          { telemetryPath, disableTelemetry },
+        );
       }
     }
     return formatPreToolResult(input.dialect, { decision: "allow" });

@@ -393,6 +393,7 @@ export function installForTool(
     "doctor.mjs",
     "hook-guard.mjs",
     "hook-large-read.mjs",
+    "hook-remediation.mjs",
     "jira-sync.mjs",
     "log-digest.mjs",
     "parse-test-results-xray.mjs",
@@ -417,12 +418,14 @@ export function installForTool(
     }
   }
 
-  const feedbackSchemaSrc = resolve(root, "schemas", "feedback-event.schema.json");
-  if (existsSync(feedbackSchemaSrc)) {
-    plannedWrites.push({
-      path: join(targetDir, "schemas", "feedback-event.schema.json"),
-      content: readFileSync(feedbackSchemaSrc, "utf8"),
-    });
+  for (const schemaName of ["feedback-event.schema.json", "hook-permissions.json", "mcp-profiles.json"]) {
+    const schemaSrc = resolve(root, "schemas", schemaName);
+    if (existsSync(schemaSrc)) {
+      plannedWrites.push({
+        path: join(targetDir, "schemas", schemaName),
+        content: readFileSync(schemaSrc, "utf8"),
+      });
+    }
   }
 
   const updaterSrc = resolve(root, "scripts", "check-updates.mjs");
@@ -811,7 +814,8 @@ function printUsage() {
       "  --no-clean            Keep previously installed managed files not in current catalog",
       "  --no-mcps             Skip copying mcps/ into ~/.agents/mcps",
       "  --build-mcps          Run npm ci/install && npm run build inside ~/.agents/mcps",
-      "  --sync-mcp            Merge missing bundled MCP servers into IDE configs (copilot, cursor, claude)",
+      "  --sync-mcp            Merge missing bundled MCP servers into IDE configs (copilot, cursor, claude, antigravity, gemini, codex, vscode)",
+      "  --profile <name>      Optional MCP profile for --sync-mcp (core, jira, backend, data, ops, full)",
       "  --print-mcp           Print generated ~/.agents/mcp-config.json to stdout",
       "  -h, --help            Show this help",
     ].join("\n"),
