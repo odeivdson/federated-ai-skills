@@ -46,6 +46,9 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `export-ide.mjs` | Exports repository-scoped instructions, agents, templates, hooks, and MCP configs for a target IDE |
 | `doctor.mjs` | Diagnoses catalog, context, MCP registration + required env var names, hook health/latency, cross-IDE parity, and `--insights` |
 | `doctor-diagnose.mjs` | Extracted hook diagnostics, shell smoke-testing, and Copilot log scanning helpers |
+| `hook-input.mjs` | Extracted dialect detection, payload/event normalization, path guards, and report classifiers for `hook-guard.mjs` |
+| `hook-state.mjs` | Extracted session state persistence and strategic-compact counter helpers for `hook-guard.mjs` |
+| `hook-stop.mjs` | Extracted Stop-hook evidence/test gate, outcome inference, and auto `_runs.jsonl` recording for `hook-guard.mjs` |
 | `analyze-sql-proc-format.mjs` | Extracted Markdown summary formatters for `analyze-sql-proc.mjs` |
 | `trace-service-flow-format.mjs` | Extracted cycle detection, OpenAPI/DTO parity, and Markdown summary formatters for `trace-service-flow.mjs` |
 | `check-updates.mjs` | Checks installed catalog version drift and update guidance |

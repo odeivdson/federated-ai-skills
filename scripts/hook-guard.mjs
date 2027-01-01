@@ -17,10 +17,25 @@
  *   node scripts/hook-guard.mjs --stats [--json] [--dir <base>]
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  detectHookDialect,
+  getShellCommand,
+  getTargetFile,
+  getWrittenContent,
+  isAllowedRepoFile,
+  isCommandTool,
+  isCriticalEvidenceReport,
+  isIdeInternalPath,
+  isInsideScratch,
+  isLikelyGeneratedReport,
+  isPathInside,
+  normalizeEventName,
+  normalizeInput,
+} from "./hook-input.mjs";
 import {
   buildLargeReadHint,
   checkLargeShellRead,
@@ -31,6 +46,15 @@ import {
 } from "./hook-large-read.mjs";
 import { detectPurposeBuiltToolHint } from "./hook-remediation.mjs";
 import {
+  createStateContext,
+  getStateFilePath,
+  isFastHookMode,
+  readHookState,
+  recordToolCallAndMaybeSuggestCompact,
+  writeHookState,
+} from "./hook-state.mjs";
+import { handleStopCore } from "./hook-stop.mjs";
+import {
   DEFAULT_SIGNAL_WINDOW_MS,
   NON_BLOCKING_TELEMETRY_GUARDS,
   acknowledgeSignals,
@@ -39,17 +63,12 @@ import {
   getDefaultTelemetryPath,
   readSignalAckTimestamp,
   recordHookEvent,
-  resolveEffectiveHookMode,
   summarizeHookEvents,
 } from "./hook-telemetry.mjs";
 import {
-  COPILOT_EVENTS,
-  CURSOR_EVENTS,
-  GEMINI_CLI_EVENTS,
   formatPostToolWarning,
   formatPreToolResult,
   formatSessionNotice,
-  formatStopContinue,
 } from "./hook-protocols.mjs";
 import {
   checkCommandSafety,
@@ -57,6 +76,8 @@ import {
   isReadTool,
   isSecretFilePath,
 } from "./hook-safety.mjs";
+
+export { detectHookDialect };
 
 export {
   DEFAULT_SIGNAL_WINDOW_MS,
@@ -111,275 +132,13 @@ if (!isMain) {
   await ensureHelpersLoaded();
 }
 
-const REPORT_FILENAME_RE =
-  /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|implementation-plan|postmortem|release-briefing|shift-handoff|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;
-
-const CRITICAL_REPORT_FILENAME_RE =
-  /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report)(?=[-_.])(?:.*)\.md$/i;
-
-const REPORT_CONTENT_RE =
-  /(?:#\s*(?:Proactive Application Audit Report|Code Review Report|Relat[oó]rio de Auditoria|Auditoria Proativa)|##\s*(?:\d+\.\s*)?(?:Health Scorecard|Scorecard de Sa[uú]de)|\|\s*Epistemic Status\s*\||\|\s*Falsification Check\s*\||\b(?:BLIND_SUBAGENT|SINGLE_SESSION_FALLBACK)\b)/i;
-
-const ALLOWED_IDE_ARTIFACT_BASENAMES = new Set([
-  "task.md",
-  "implementation_plan.md",
-  "walkthrough.md",
-]);
-
-const ALLOWED_REPO_SUBDIRS = [
-  "templates/",
-  "examples/",
-  "skills/",
-  "agents/",
-  "docs/",
-  ".ai/",
-  ".github/",
-];
-
 const HYGIENE_SELF_FILES_RE = /(?:^|\/)(?:check-repo-hygiene|validate-repo|hook-guard)(?:\.test)?\.mjs$/i;
 const HYGIENE_CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".kt", ".kts", ".scala", ".go", ".rs", ".rb", ".php", ".swift", ".dart", ".c", ".cpp", ".cc"]);
 const TEST_COMMAND_RE =
   /\b(?:npm\s+(?:run\s+)?test|npm\s+t|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|node\s+--test|dotnet\s+test|pytest|python3?\s+-m\s+(?:pytest|unittest)|go\s+test|mvn\s+(?:[\w:-]+\s+)*test|gradle(?:w)?\s+(?:[\w:-]+\s+)*test|cargo\s+test|rspec|bundle\s+exec\s+rspec|phpunit|vitest|jest|mocha|playwright\s+test)\b/i;
-const DEFAULT_COMPACT_THRESHOLD = 50;
-const DEFAULT_COMPACT_INTERVAL = 50;
-const DEFAULT_COMPACT_MAX_PER_SESSION = 3;
-
-function normalizePath(p) {
-  return resolve(String(p)).replaceAll("\\", "/");
-}
-
-function isPathInside(parentDir, targetPath) {
-  if (!parentDir || !targetPath) return false;
-  const rel = relative(resolve(parentDir), resolve(targetPath));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-function isIdeInternalPath(targetPath, artifactDirectoryPath) {
-  if (artifactDirectoryPath && isPathInside(artifactDirectoryPath, targetPath)) {
-    return true;
-  }
-  const normalized = normalizePath(targetPath).toLowerCase();
-  return (
-    normalized.includes("/.gemini/antigravity/") ||
-    normalized.includes("/.gemini/jetski/brain/") ||
-    normalized.includes("/.gemini/brain/") ||
-    normalized.includes("/.claude/projects/")
-  );
-}
-
-function parseMaybeJsonObject(value) {
-  if (!value) return null;
-  if (typeof value === "object" && !Array.isArray(value)) return value;
-  if (typeof value === "string") {
-    try {
-      const parsed = JSON.parse(value);
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-export function detectHookDialect(payload, forcedDialect = "auto") {
-  if (forcedDialect && forcedDialect !== "auto") return forcedDialect;
-  if (!payload || typeof payload !== "object") return "antigravity";
-  if (typeof payload.toolName === "string" || payload.toolArgs !== undefined) {
-    return "copilot";
-  }
-  if (typeof payload.hook_event_name === "string") {
-    if (GEMINI_CLI_EVENTS.has(payload.hook_event_name)) {
-      return "gemini-cli";
-    }
-    if (CURSOR_EVENTS.has(payload.hook_event_name) || Array.isArray(payload.workspace_roots)) {
-      return "cursor";
-    }
-    if (COPILOT_EVENTS.has(payload.hook_event_name)) {
-      return "copilot";
-    }
-    if (!payload.hookEventName) return "claude";
-  }
-  return "antigravity";
-}
-
-function normalizeEventName(rawEvent, payload) {
-  switch (rawEvent) {
-    case "BeforeTool":
-    case "beforeShellExecution":
-    case "preToolUse":
-      return "PreToolUse";
-    case "AfterTool":
-    case "afterFileEdit":
-    case "postToolUse":
-      return "PostToolUse";
-    case "sessionStart":
-      return "SessionStart";
-    case "AfterAgent":
-    case "agentStop":
-    case "stop":
-      return "Stop";
-    default:
-      if (!rawEvent && (typeof payload?.toolName === "string" || payload?.toolArgs !== undefined)) {
-        return payload?.toolResult !== undefined ? "PostToolUse" : "PreToolUse";
-      }
-      return rawEvent;
-  }
-}
-
-function normalizeInput(payload, forcedDialect = "auto") {
-  const dialect = detectHookDialect(payload, forcedDialect);
-  const rawEvent = String(payload?.hookEventName ?? payload?.hook_event_name ?? "");
-  const event = normalizeEventName(rawEvent, payload);
-  const toolName =
-    rawEvent === "beforeShellExecution"
-      ? "Bash"
-      : rawEvent === "afterFileEdit"
-        ? "Edit"
-        : String(payload?.toolCall?.name ?? payload?.tool_name ?? payload?.toolName ?? "");
-  const args =
-    parseMaybeJsonObject(payload?.toolCall?.args) ??
-    parseMaybeJsonObject(payload?.tool_input) ??
-    parseMaybeJsonObject(payload?.toolArgs) ?? {
-      ...(typeof payload?.command === "string" ? { command: payload.command } : {}),
-      ...(typeof payload?.file_path === "string" ? { file_path: payload.file_path } : {}),
-    };
-  const conversationId = String(
-    payload?.conversationId ?? payload?.conversation_id ?? payload?.sessionId ?? payload?.session_id ?? "default",
-  );
-  const continuationActive = Boolean(payload?.continuationActive ?? payload?.stop_hook_active ?? false);
-  const terminationReason = String(payload?.terminationReason ?? "");
-  const artifactDirectoryPath =
-    typeof payload?.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : "";
-  const cwd =
-    typeof payload?.cwd === "string" && payload.cwd.trim()
-      ? resolve(payload.cwd.trim())
-      : Array.isArray(payload?.workspacePaths) && payload.workspacePaths.length > 0
-        ? resolve(String(payload.workspacePaths[0]))
-        : Array.isArray(payload?.workspace_roots) && payload.workspace_roots.length > 0
-          ? resolve(String(payload.workspace_roots[0]))
-          : process.cwd();
-
-  return {
-    dialect,
-    rawEvent,
-    event,
-    toolName,
-    args,
-    conversationId,
-    continuationActive,
-    terminationReason,
-    artifactDirectoryPath,
-    workspaceRoot: cwd,
-    error: payload?.error ?? null,
-  };
-}
-
-function getTargetFile(args) {
-  const raw =
-    args.TargetFile ??
-    args.targetFile ??
-    args.AbsolutePath ??
-    args.absolutePath ??
-    args.file_path ??
-    args.filePath ??
-    args.path ??
-    args.file ??
-    "";
-  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
-}
-
-function getWrittenContent(args) {
-  const raw =
-    args.CodeContent ??
-    args.codeContent ??
-    args.ReplacementContent ??
-    args.replacementContent ??
-    args.content ??
-    args.new_string ??
-    args.new_str ??
-    args.file_text ??
-    "";
-  return typeof raw === "string" ? raw : "";
-}
-
-function getShellCommand(args) {
-  const raw = args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd ?? args.script ?? "";
-  return typeof raw === "string" ? raw : "";
-}
-
-function isCommandTool(toolName) {
-  return /^(?:run_command|run_shell_command|run_in_terminal|bash|shell|powershell|pwsh|execute)$/i.test(toolName);
-}
 
 function inferRepoName(workspaceRoot) {
   return detectRepoName(workspaceRoot) || "repo";
-}
-
-function isLikelyGeneratedReport(targetPath, content) {
-  const base = basename(targetPath);
-  const lowerBase = base.toLowerCase();
-  if (lowerBase.endsWith(".url.json") || ALLOWED_IDE_ARTIFACT_BASENAMES.has(lowerBase)) {
-    return false;
-  }
-  if (!lowerBase.endsWith(".md") && !lowerBase.endsWith(".html")) {
-    return false;
-  }
-  if (REPORT_FILENAME_RE.test(base)) {
-    return true;
-  }
-  const head = content.slice(0, 2000);
-  return REPORT_CONTENT_RE.test(head);
-}
-
-function isCriticalEvidenceReport(targetPath, content) {
-  const base = basename(targetPath);
-  const lowerBase = base.toLowerCase();
-  if (!lowerBase.endsWith(".md")) return false;
-  if (CRITICAL_REPORT_FILENAME_RE.test(base)) return true;
-  if (lowerBase.includes("implementation-plan") || lowerBase.includes("impact-map")) return false;
-  const head = content.slice(0, 2000);
-  return REPORT_CONTENT_RE.test(head);
-}
-
-function isAllowedRepoFile(targetPath, workspaceRoot) {
-  if (!workspaceRoot || !isPathInside(workspaceRoot, targetPath)) return false;
-  const rel = relative(resolve(workspaceRoot), resolve(targetPath)).replaceAll("\\", "/");
-  if (rel === "README.md" || rel === "CONTRIBUTING.md" || rel === "AGENTS.md" || rel === "GEMINI.md") {
-    return true;
-  }
-  return ALLOWED_REPO_SUBDIRS.some((prefix) => rel.startsWith(prefix));
-}
-
-function isInsideScratch(targetPath, artifactDirectoryPath) {
-  if (!artifactDirectoryPath) return false;
-  return isPathInside(join(artifactDirectoryPath, "scratch"), targetPath);
-}
-
-function getStateFilePath(input) {
-  if (input.artifactDirectoryPath) {
-    return join(resolve(input.artifactDirectoryPath), "scratch", ".federated-hook-state.json");
-  }
-  return join(tmpdir(), "federated-ai-skills-hooks", ".federated-hook-state.json");
-}
-
-function readHookState(statePath) {
-  if (!statePath || !existsSync(statePath)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(statePath, "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeHookState(statePath, state) {
-  if (!statePath) return;
-  try {
-    mkdirSync(dirname(statePath), { recursive: true });
-    writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-  } catch {
-    // Non-fatal: hooks must remain resilient if scratch dir is unavailable.
-  }
 }
 
 function checkFileSafety(targetPath, content, workspaceRoot) {
@@ -523,76 +282,6 @@ export function handlePreToolUse(
   }
 
   return formatPreToolResult(input.dialect, { decision: "allow" });
-}
-
-function isFastHookMode(env = process.env) {
-  return resolveEffectiveHookMode({ env }).hookMode === "fast";
-}
-
-function createStateContext(input) {
-  const statePath = getStateFilePath(input);
-  let loaded = false;
-  let dirty = false;
-  let state = {};
-  return {
-    get() {
-      if (!loaded) {
-        state = readHookState(statePath);
-        loaded = true;
-      }
-      return state;
-    },
-    markDirty() {
-      dirty = true;
-    },
-    flush() {
-      if (dirty && loaded) {
-        writeHookState(statePath, state);
-        dirty = false;
-      }
-    },
-  };
-}
-
-function recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode = false, stateCtx = null }) {
-  if (fastMode) {
-    stateCtx?.flush();
-    return {};
-  }
-  const compactThresholdRaw = Number.parseInt(process.env.FEDERATED_COMPACT_THRESHOLD ?? "", 10);
-  const compactThreshold = Number.isFinite(compactThresholdRaw) && compactThresholdRaw > 0
-    ? compactThresholdRaw
-    : DEFAULT_COMPACT_THRESHOLD;
-  const ctx = stateCtx || createStateContext(input);
-  const compactState = ctx.get();
-  const compactPrev = compactState[input.conversationId] ?? {};
-  const toolCallCount = (Number(compactPrev.toolCallCount) || 0) + 1;
-  const prevWarnCount = Number(compactPrev.compactWarnCount) || 0;
-  const shouldWarn =
-    prevWarnCount < DEFAULT_COMPACT_MAX_PER_SESSION &&
-    toolCallCount >= compactThreshold &&
-    (toolCallCount - compactThreshold) % DEFAULT_COMPACT_INTERVAL === 0;
-  compactState[input.conversationId] = {
-    ...compactPrev,
-    toolCallCount,
-    compactWarnCount: shouldWarn ? prevWarnCount + 1 : prevWarnCount,
-    workspaceRoot: input.workspaceRoot,
-    updatedAt: new Date().toISOString(),
-  };
-  ctx.markDirty();
-  ctx.flush();
-
-  if (shouldWarn) {
-    recordHookEvent(
-      { dialect: input.dialect, event: "PostToolUse", guard: "strategic-compact", decision: "warn", repo },
-      { telemetryPath, disableTelemetry },
-    );
-    return formatPostToolWarning(
-      input.dialect,
-      `[federated-strategic-compact] ${toolCallCount} tool calls reached in this session (${prevWarnCount + 1}/${DEFAULT_COMPACT_MAX_PER_SESSION}). Consider compacting context at a clean phase boundary (e.g., after approving a plan or completing a milestone/debug) after persisting .ai/pipeline-state.md — never mid-edit.`,
-    );
-  }
-  return {};
 }
 
 export function handlePostToolUse(
@@ -762,192 +451,13 @@ export function handlePostToolUse(
   return recordToolCallAndMaybeSuggestCompact(input, repo, { telemetryPath, disableTelemetry, fastMode, stateCtx });
 }
 
-function inferPipelineFromReportPath(reportPath) {
-  const slug = basename(String(reportPath ?? ""))
-    .toLowerCase()
-    .replace(/^\d{8}-\d{6}-/, "")
-    .replace(/\.[^.]+$/, "");
-  if (/(?:code-review|review-report|pr-review)/.test(slug)) return "pr-reviewer";
-  if (/(?:security-audit|threat-model)/.test(slug)) return "security-auditor";
-  if (/(?:app-audit|proactive-audit)/.test(slug)) return "proactive-app-audit";
-  if (/(?:impact-map|legacy-impact)/.test(slug)) return "legacy-impact-map";
-  if (/context-curator/.test(slug)) return "context-curator";
-  if (/implementation-plan/.test(slug)) return "spec-to-plan";
-  if (/postmortem/.test(slug)) return "postmortem-blameless-writer";
-  if (/release-briefing/.test(slug)) return "release-status-briefing";
-  if (/shift-handoff/.test(slug)) return "oncall-shift-handoff";
-  if (/frontend-audit/.test(slug)) return "frontend-a11y-perf-audit";
-  if (/concurrency-audit/.test(slug)) return "concurrency-race-audit";
-  return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(slug) ? slug : "custom";
-}
-
-function inferReportOutcome(content) {
-  const head = String(content ?? "").slice(0, 4000);
-  let verdict = "PASS";
-  if (/\bREQUEST_CHANGES\b/.test(head)) verdict = "REQUEST_CHANGES";
-  else if (/\bAPPROVE\b/.test(head)) verdict = "APPROVE";
-  else if (/\b(?:NO-GO|BLOCKED)\b/.test(head)) verdict = "FAIL";
-
-  let risk = "MEDIUM";
-  if (/\b(?:CRITICAL|P0\s+Critical|HIGH)\b/.test(head)) risk = "HIGH";
-  else if (/\bLOW\b/.test(head)) risk = "LOW";
-
-  return { verdict, risk };
-}
-
-function recordAutoStopRun({ reportPath, content, rootDir, rounds, telemetryPath, disableTelemetry }) {
-  if (disableTelemetry || typeof appendRunEntry !== "function") return;
-  try {
-    const repoRuns = join(rootDir, ".ai", "runs.jsonl");
-    const runsLogPath = existsSync(repoRuns)
-      ? repoRuns
-      : telemetryPath
-        ? join(dirname(telemetryPath), "_runs.jsonl")
-        : null;
-    if (!runsLogPath) return;
-    const { verdict, risk } = inferReportOutcome(content);
-    appendRunEntry(
-      {
-        pipeline: inferPipelineFromReportPath(reportPath),
-        risk,
-        verdict,
-        rounds: Math.max(1, Number(rounds) || 1),
-        repo: inferRepoName(rootDir),
-        note: "auto:stop-report",
-      },
-      runsLogPath,
-    );
-  } catch {
-    // Never block Stop hook on run-log I/O errors.
-  }
-}
-
-const MAX_REPORT_STOP_ROUNDS = 2;
-
-export function handleStop(
-  payload,
-  {
-    baseDir = getDefaultArtifactsBaseDir(),
-    dialect: forcedDialect = "auto",
-    telemetryPath = getDefaultTelemetryPath(baseDir),
-    disableTelemetry = process.env.FEDERATED_HOOK_TELEMETRY === "0",
-  } = {},
-) {
-  const input = normalizeInput(payload, forcedDialect);
-  if (input.continuationActive) return {};
-  if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
-
-  const statePath = getStateFilePath(input);
-  const state = readHookState(statePath);
-  const entry = state[input.conversationId];
-
-  if (!entry) {
-    return {};
-  }
-
-  const rootDir = entry.workspaceRoot || input.workspaceRoot;
-
-  if (entry.lastReportPath && existsSync(entry.lastReportPath)) {
-    const content = readFileSync(entry.lastReportPath, "utf8");
-    const verification = verifyReport(content, rootDir);
-
-    if (verification.errors.length > 0) {
-      const nextRound = Number(entry.reportRounds ?? 0) + 1;
-      if (nextRound <= MAX_REPORT_STOP_ROUNDS) {
-        entry.reportRounds = nextRound;
-        state[input.conversationId] = entry;
-        writeHookState(statePath, state);
-        recordHookEvent(
-          {
-            dialect: input.dialect,
-            event: "Stop",
-            guard: "evidence-gate-stop",
-            decision: "continue",
-            repo: inferRepoName(rootDir),
-          },
-          { telemetryPath, disableTelemetry },
-        );
-        const sample = verification.errors.slice(0, 4).join(" | ");
-        const attemptTag = ` (attempt ${nextRound}/${MAX_REPORT_STOP_ROUNDS})`;
-        return formatStopContinue(
-          input.dialect,
-          `[federated-evidence-gate]${attemptTag} Report ${entry.lastReportPath} still has ${verification.errors.length} evidence verification error(s): ${sample}. Fix these issues in the report before concluding.`,
-        );
-      }
-
-      // Circuit breaker: avoid infinite Stop loops when report errors persist.
-      recordHookEvent(
-        {
-          dialect: input.dialect,
-          event: "Stop",
-          guard: "evidence-gate-stop-max-rounds",
-          decision: "allow",
-          repo: inferRepoName(rootDir),
-        },
-        { telemetryPath, disableTelemetry },
-      );
-      recordAutoStopRun({
-        reportPath: entry.lastReportPath,
-        content,
-        rootDir,
-        rounds: nextRound,
-        telemetryPath,
-        disableTelemetry,
-      });
-      delete entry.lastReportPath;
-      delete entry.errorCount;
-      delete entry.reportRounds;
-    } else {
-      recordAutoStopRun({
-        reportPath: entry.lastReportPath,
-        content,
-        rootDir,
-        rounds: Number(entry.reportRounds ?? 0) + 1,
-        telemetryPath,
-        disableTelemetry,
-      });
-      delete entry.lastReportPath;
-      delete entry.errorCount;
-      delete entry.reportRounds;
-    }
-  }
-
-  if (entry.dirtyCode && !entry.testReminderSent) {
-    const edited = entry.lastEditedFile || "source/test file(s)";
-    const preserved = entry.toolCallCount ? { toolCallCount: entry.toolCallCount, workspaceRoot: rootDir, updatedAt: new Date().toISOString() } : null;
-    if (preserved) {
-      state[input.conversationId] = preserved;
-    } else {
-      delete state[input.conversationId];
-    }
-    writeHookState(statePath, state);
-    recordHookEvent(
-      {
-        dialect: input.dialect,
-        event: "Stop",
-        guard: "test-after-edit-stop",
-        decision: "continue",
-        repo: inferRepoName(rootDir),
-      },
-      { telemetryPath, disableTelemetry },
-    );
-    return formatStopContinue(
-      input.dialect,
-      `[federated-test-gate] Code was modified (${edited}) without running automated tests afterward. Run the repository's test suite ({{CMD_TEST}}, e.g., npm test, dotnet test, pytest, go test) before concluding, or explicitly state if no automated tests exist.`,
-    );
-  }
-
-  if (entry.toolCallCount) {
-    state[input.conversationId] = {
-      toolCallCount: entry.toolCallCount,
-      workspaceRoot: rootDir,
-      updatedAt: new Date().toISOString(),
-    };
-  } else {
-    delete state[input.conversationId];
-  }
-  writeHookState(statePath, state);
-  return {};
+export function handleStop(payload, options = {}) {
+  return handleStopCore(payload, {
+    ...options,
+    verifyReportFn: verifyReport,
+    appendRunEntryFn: appendRunEntry,
+    inferRepoNameFn: inferRepoName,
+  });
 }
 
 export function handlePreCompact(
