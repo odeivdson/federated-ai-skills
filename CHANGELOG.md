@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [2.2.0] - 2027-01-01
+
+### Added
+- **Expanded JSON Contract Probes (5 → 12 probes across 10 scripts):** Added strict envelope probe for `check-drift.mjs --json` plus non-breaking domain JSON probes for `pr-triage.mjs`, `repo-snapshot.mjs`, `doctor.mjs --json`, `analyze-sql-proc.mjs`, `trace-service-flow.mjs`, and `jira-sync.mjs validate` in `scripts/check-json-contract.mjs`.
+- **CI Tarball Hygiene Gate:** Added automated `npm pack --dry-run` check in `.github/workflows/ci-validate.yml` ensuring no `*.test.mjs` or `hook-guard-fixtures.mjs` leaks into the published npm tarball.
+
+### Fixed
+- **Pre-Commit Test Stability:** Added `--test-concurrency=4` to `.githooks/pre-commit` to prevent rare parallel I/O contention flakes on slower laptops.
+
 ## [2.1.0] - 2027-01-01
 
 ### Added

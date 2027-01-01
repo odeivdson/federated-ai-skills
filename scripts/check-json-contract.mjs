@@ -57,6 +57,10 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
       "utf8",
     );
     writeFileSync(join(tmp, "a.js"), "export const a = 1;\n", "utf8");
+    const sqlPath = join(tmp, "sp_demo.sql");
+    writeFileSync(sqlPath, "CREATE PROCEDURE dbo.sp_demo AS SELECT 1 FROM dbo.orders;\n", "utf8");
+    const jiraPlanPath = join(tmp, "plan.json");
+    writeFileSync(jiraPlanPath, JSON.stringify({ parentKey: "PROJ-1", subtasks: [{ summary: "Task 1", storyPoints: 1 }] }), "utf8");
 
     const probes = [
       {
@@ -80,6 +84,47 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
         args: [join(scriptsDir, "spec-followup.mjs"), "issue-preview", "--spec", join(tmp, "missing.md"), "--json"],
         expectExitCode: 1,
       },
+      {
+        name: "check-drift.mjs",
+        args: [join(scriptsDir, "check-drift.mjs"), "--json"],
+      },
+      {
+        name: "pr-triage.mjs (domain JSON)",
+        args: [join(scriptsDir, "pr-triage.mjs"), "--base", "HEAD", "--json"],
+        requiredKeys: ["riskTier", "reviewStrategy", "fileCount", "changedLines"],
+        skipEnvelope: true,
+      },
+      {
+        name: "repo-snapshot.mjs (domain JSON)",
+        args: [join(scriptsDir, "repo-snapshot.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["root", "totalFiles", "manifests", "conventions"],
+        skipEnvelope: true,
+      },
+      {
+        name: "doctor.mjs (domain JSON)",
+        args: [join(scriptsDir, "doctor.mjs"), "--json"],
+        requiredKeys: ["ok", "checks"],
+        skipEnvelope: true,
+        allowNonZeroExit: true,
+      },
+      {
+        name: "analyze-sql-proc.mjs (domain JSON)",
+        args: [join(scriptsDir, "analyze-sql-proc.mjs"), sqlPath, "--json"],
+        requiredKeys: ["dialect", "declaredProcs", "tablesRead", "tablesWritten", "warnings"],
+        skipEnvelope: true,
+      },
+      {
+        name: "trace-service-flow.mjs (domain JSON)",
+        args: [join(scriptsDir, "trace-service-flow.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["services", "edges", "cycles", "orphanChannels"],
+        skipEnvelope: true,
+      },
+      {
+        name: "jira-sync.mjs validate (domain JSON)",
+        args: [join(scriptsDir, "jira-sync.mjs"), "validate", "--file", jiraPlanPath, "--json"],
+        requiredKeys: ["ok", "errors", "warnings", "stats"],
+        skipEnvelope: true,
+      },
     ];
 
     for (const probe of probes) {
@@ -92,14 +137,28 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
       let probeErrors = [];
       try {
         parsed = JSON.parse(String(rawOut || "").trim());
-        probeErrors = validateJsonContractEnvelope(parsed);
+        if (probe.skipEnvelope) {
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            probeErrors.push("Output must be a JSON object.");
+          } else {
+            for (const key of probe.requiredKeys || []) {
+              if (!(key in parsed)) {
+                probeErrors.push(`Missing required domain key: ${key}`);
+              }
+            }
+          }
+        } else {
+          probeErrors = validateJsonContractEnvelope(parsed);
+        }
       } catch (err) {
         probeErrors = [`Invalid JSON output: ${err instanceof Error ? err.message : String(err)}`];
       }
-      if (probe.expectExitCode !== undefined && proc.status !== probe.expectExitCode) {
-        probeErrors.push(`Expected exit code ${probe.expectExitCode}, got ${proc.status}`);
-      } else if (probe.expectExitCode === undefined && proc.status !== 0) {
-        probeErrors.push(`Expected exit code 0, got ${proc.status}`);
+      if (!probe.allowNonZeroExit) {
+        if (probe.expectExitCode !== undefined && proc.status !== probe.expectExitCode) {
+          probeErrors.push(`Expected exit code ${probe.expectExitCode}, got ${proc.status}`);
+        } else if (probe.expectExitCode === undefined && proc.status !== 0) {
+          probeErrors.push(`Expected exit code 0, got ${proc.status}`);
+        }
       }
       results.push({ name: probe.name, ok: probeErrors.length === 0, errors: probeErrors });
       for (const e of probeErrors) allErrors.push(`${probe.name}: ${e}`);

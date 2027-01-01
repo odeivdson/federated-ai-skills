@@ -16,6 +16,6 @@ describe("check-json-contract.mjs", () => {
     const res = runJsonContractChecks();
     assert.equal(res.ok, true, res.errors.join("\n"));
     assert.equal(res.exitCode, 0);
-    assert.equal(res.checkedCount, 5);
+    assert.equal(res.checkedCount, 12);
   });
 });

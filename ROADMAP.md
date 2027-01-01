@@ -35,8 +35,10 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 - [x] **v2.0.0 — Full Harness & Core Script Modularization**
   - Published GitHub Release [`v2.0.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.0.0); extracted `hook-input.mjs`, `hook-state.mjs`, `hook-stop.mjs` (`hook-guard.mjs`: 1,182 → 691 lines), centralized `HOOK_GUARD_HELPERS` (13 helpers), extracted `trace-service-flow-scanners.mjs`, `doctor-checks.mjs`, `analyze-sql-proc-callers.mjs`, and split `hook-guard.test.mjs` into focused core + lifecycle suites.
 - [x] **v2.1.0 — Multi-Provider Issue Previews & JSON Contract Gate**
-  - Added read-only `spec-followup.mjs issue-preview --provider github|gitlab|ado` (dry-run CLI command previews) and CI-enforced `scripts/check-json-contract.mjs --strict-json` aligned with `docs/script-output-contract.md`.
+  - Published GitHub Release [`v2.1.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.1.0); added read-only `spec-followup.mjs issue-preview --provider github|gitlab|ado` and CI-enforced `scripts/check-json-contract.mjs --strict-json`.
+- [x] **v2.2.0 — Expanded Contract Probes, CI Tarball Hygiene & Hook Stability**
+  - Expanded `scripts/check-json-contract.mjs` from 5 → **12 probes** (10 scripts: `spec-context`, `spec-drift`, `spec-followup`, `check-drift`, `pr-triage`, `repo-snapshot`, `doctor`, `analyze-sql-proc`, `trace-service-flow`, `jira-sync validate`), added automated `npm pack --dry-run` tarball hygiene gate to `.github/workflows/ci-validate.yml`, and stabilized `.githooks/pre-commit` with `--test-concurrency=4`.
 
 ## Next Milestones
 
-- **v2.2.0** — Expand `check-json-contract.mjs` probes to cover `pr-triage.mjs`, `repo-snapshot.mjs`, and `doctor.mjs --json`, plus optional automated `npm pack --dry-run` tarball check in CI.
+- *All planned productization milestones (Phases 1–7, `v1.6.0`–`v2.2.0`) are complete.* Future items will be prioritized from real-world squad feedback and `doctor.mjs --insights`.

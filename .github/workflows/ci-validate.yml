@@ -41,6 +41,15 @@ jobs:
         run: |
           node scripts/install-global.mjs --dry-run --targets codex,antigravity
           node scripts/check-updates.mjs --help
+      - name: Verify npm tarball excludes tests and fixtures
+        run: |
+          PACK_OUT="$(npm pack --dry-run 2>&1)"
+          if echo "$PACK_OUT" | grep -qE '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'; then
+            echo "ERROR: test or fixture file leaked into npm tarball!"
+            echo "$PACK_OUT" | grep -E '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'
+            exit 1
+          fi
+          echo "TARBALL HYGIENE OK"
 
   cross-platform-compat:
     name: Cross-OS & Node Compat (${{ matrix.os }} / Node ${{ matrix.node }})
