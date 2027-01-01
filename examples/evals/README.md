@@ -1,6 +1,6 @@
 # Behavioral Golden Evals (`examples/evals`)
 
-Golden input/expectation scenarios for regression-testing `pr-reviewer` and core skills whenever prompts or rubrics evolve:
+Golden input/expectation scenarios for regression-testing `pr-reviewer` and core skills whenever prompts or rubrics evolve. Validate all eval files structurally with `node scripts/run-evals.mjs` (or `--json`).
 
 - [`pr-reviewer-security-eval.md`](pr-reviewer-security-eval.md) — Verifies `CRITICAL` detection for wildcard IAM and missing idempotency.
 - [`pr-reviewer-regression-eval.md`](pr-reviewer-regression-eval.md) — Verifies `HIGH` risk triage, invariant-regression detection, and mandatory `REQUEST_CHANGES` verdict.
