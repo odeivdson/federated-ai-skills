@@ -328,7 +328,11 @@ describe("diagnoseHooks", () => {
       assert.equal(copilot.state, "ACTIVE");
       assert.equal(copilot.directTest.status, 0);
       assert.equal(copilot.directTest.stdout, "{}");
-      assert.equal(copilot.missingHelpers.length, 6);
+      assert.equal(copilot.missingHelpers.length, 10);
+      assert.ok(copilot.missingHelpers.includes("hook-protocols.mjs"));
+      assert.ok(copilot.missingHelpers.includes("hook-remediation.mjs"));
+      assert.ok(copilot.missingHelpers.includes("hook-safety.mjs"));
+      assert.ok(copilot.missingHelpers.includes("hook-telemetry.mjs"));
       assert.equal(vs.state, "DISABLED");
 
       const text = formatDiagnoseHooks(report);

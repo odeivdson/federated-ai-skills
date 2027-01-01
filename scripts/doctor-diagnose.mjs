@@ -1,0 +1,322 @@
+/**
+ * Hook diagnostics, shell smoke-testing, and Copilot log scanning helpers
+ * extracted from scripts/doctor.mjs (zero external dependencies).
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+
+export function whichBin(name, platform = process.platform) {
+  try {
+    const cmd = platform === "win32" ? "where.exe" : "which";
+    const res = spawnSync(cmd, [name], { encoding: "utf8", timeout: 3000 });
+    if (res.error || res.status !== 0) return null;
+    return String(res.stdout || "").trim().split(/\r?\n/)[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+export function detectGitBash(platform = process.platform, homeDir = homedir(), localAppData = undefined) {
+  const fromPath = whichBin("bash", platform);
+  if (fromPath) return fromPath;
+  if (platform !== "win32") return null;
+  const candidates = [];
+  if (process.env.ProgramFiles?.trim()) {
+    candidates.push(join(process.env.ProgramFiles.trim(), "Git", "bin", "bash.exe"));
+  }
+  if (process.env["ProgramFiles(x86)"]?.trim()) {
+    candidates.push(join(process.env["ProgramFiles(x86)"].trim(), "Git", "bin", "bash.exe"));
+  }
+  const appData =
+    typeof localAppData === "string" && localAppData.trim()
+      ? localAppData.trim()
+      : process.env.LOCALAPPDATA?.trim() || join(homeDir, "AppData", "Local");
+  candidates.push(join(appData, "Programs", "Git", "bin", "bash.exe"));
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
+export function getToolVersion(bin, args = ["--version"]) {
+  try {
+    const res = spawnSync(bin, args, { encoding: "utf8", timeout: 3000 });
+    if (res.error || res.status !== 0) return null;
+    return String(res.stdout || res.stderr || "").trim().split(/\r?\n/)[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+export function runShellSmokeTest(shellBin, shellArgs, inputJson) {
+  const start = Date.now();
+  try {
+    const res = spawnSync(shellBin, shellArgs, {
+      input: inputJson,
+      encoding: "utf8",
+      timeout: 7000,
+    });
+    const ms = Date.now() - start;
+    return {
+      status: res.error ? `ERR:${res.error.code || res.error.message}` : res.status,
+      ms,
+      stdout: String(res.stdout || "").trim().slice(0, 120),
+      stderr: String(res.stderr || "").trim().split(/\r?\n/).slice(0, 3).join(" | ").slice(0, 180),
+    };
+  } catch (err) {
+    return { status: "ERR", ms: Date.now() - start, stdout: "", stderr: String(err.message).slice(0, 180) };
+  }
+}
+
+const HOOK_LOG_PATTERN = /preToolUse|hook|federated|ParserError|ERR_|not recognized|fail-closed/i;
+
+export function scanCopilotLogs(dirs) {
+  const findings = [];
+  for (const baseDir of dirs) {
+    if (!existsSync(baseDir)) {
+      findings.push({ dir: baseDir, exists: false, entries: [], matches: [] });
+      continue;
+    }
+    const logsDir = join(baseDir, "logs");
+    const hasTopLogs = existsSync(logsDir);
+    const searchDirs = hasTopLogs ? [logsDir] : [];
+    let fallbackEntries = [];
+    if (!hasTopLogs) {
+      try {
+        const subdirs = readdirSync(baseDir, { withFileTypes: true });
+        fallbackEntries = subdirs.map((d) => d.name).slice(0, 8);
+        const nested = subdirs
+          .filter((d) => d.isDirectory())
+          .map((d) => {
+            const full = join(baseDir, d.name);
+            try {
+              return { full, mtimeMs: statSync(full).mtimeMs };
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.mtimeMs - a.mtimeMs)
+          .slice(0, 3);
+        for (const sub of nested) {
+          searchDirs.push(sub.full);
+          const subLogs = join(sub.full, "logs");
+          if (existsSync(subLogs)) searchDirs.push(subLogs);
+        }
+      } catch {
+        // Ignore unreadable directories.
+      }
+    }
+    const candidates = [];
+    for (const dir of searchDirs) {
+      try {
+        for (const name of readdirSync(dir)) {
+          if (!hasTopLogs && !/\.(?:log|txt|jsonl)$/i.test(name)) continue;
+          const full = join(dir, name);
+          try {
+            const st = statSync(full);
+            if (st.isFile()) {
+              candidates.push({ name: hasTopLogs ? name : relative(baseDir, full), full, mtimeMs: st.mtimeMs });
+            }
+          } catch {
+            // Skip unreadable entry.
+          }
+        }
+      } catch {
+        // Skip unreadable directory.
+      }
+    }
+    const files = candidates.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 2);
+    if (!hasTopLogs && files.length === 0) {
+      findings.push({ dir: baseDir, exists: true, logsDirExists: false, entries: fallbackEntries, matches: [] });
+      continue;
+    }
+    const matches = [];
+    for (const f of files) {
+      try {
+        const lines = readFileSync(f.full, "utf8").split(/\r?\n/);
+        const matched = lines.filter((l) => HOOK_LOG_PATTERN.test(l)).slice(-6);
+        for (const line of matched) {
+          matches.push({ file: f.name, line: line.trim().slice(0, 140) });
+        }
+      } catch {
+        // Ignore unreadable/locked log files.
+      }
+    }
+    findings.push({
+      dir: hasTopLogs ? logsDir : baseDir,
+      exists: true,
+      logsDirExists: true,
+      entries: files.map((f) => f.name),
+      matches,
+    });
+  }
+  return findings;
+}
+
+export function diagnoseHooksCore({
+  homeDir = homedir(),
+  localAppData,
+  root,
+  platform = process.platform,
+  scanLogs = true,
+  extractHookGuardPathsFn,
+  detectWindowsPowerShellFn,
+}) {
+  const vsDirCandidates = [];
+  if (typeof localAppData === "string" && localAppData.trim()) {
+    vsDirCandidates.push(join(localAppData.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+  } else {
+    if (platform === "win32" && process.env.LOCALAPPDATA?.trim()) {
+      vsDirCandidates.push(join(process.env.LOCALAPPDATA.trim(), "Microsoft", "VisualStudio", "CopilotCli"));
+    }
+    vsDirCandidates.push(join(homeDir, "AppData", "Local", "Microsoft", "VisualStudio", "CopilotCli"));
+  }
+  const vsCopilotDir = vsDirCandidates.find((d) => existsSync(d)) ?? vsDirCandidates[0];
+
+  const runtime = {
+    platform,
+    nodeVersion: process.version,
+    nodeExecPath: process.execPath,
+    nodeInPath: whichBin("node", platform),
+    pwshPath: whichBin("pwsh", platform),
+    pwshVersion: getToolVersion("pwsh", ["--version"]),
+    winPowerShellPath: platform === "win32" ? detectWindowsPowerShellFn() : null,
+    bashPath: detectGitBash(platform, homeDir, localAppData),
+    hookMode: String(process.env.FEDERATED_HOOK_MODE || "normal").trim().toLowerCase() || "normal",
+    readMaxLines: String(process.env.FEDERATED_READ_MAX_LINES ?? "500").trim() || "500",
+  };
+
+  const targets = [
+    { id: "copilot", file: join(homeDir, ".copilot", "hooks", "federated-ai-skills.json") },
+    { id: "visual-studio-copilot", file: join(vsCopilotDir, "hooks", "federated-ai-skills.json") },
+    { id: "repo-copilot", file: join(root, ".github", "hooks", "federated-ai-skills.json") },
+  ];
+
+  const payload = JSON.stringify({ toolName: "view", toolArgs: {} });
+  const configs = [];
+  const isGlobalAgentsRoot = resolve(root) === resolve(join(homeDir, ".agents"));
+
+  for (const t of targets) {
+    const disabledVariants = [`${t.file}.bak`, `${t.file}.disabled`].filter((p) => existsSync(p));
+    if (!existsSync(t.file)) {
+      if (t.id === "repo-copilot" && isGlobalAgentsRoot && disabledVariants.length === 0) {
+        configs.push({ id: t.id, file: t.file, state: "N/A (global install)", disabledVariants });
+        continue;
+      }
+      configs.push({ id: t.id, file: t.file, state: disabledVariants.length > 0 ? "DISABLED" : "MISSING", disabledVariants });
+      continue;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(t.file, "utf8"));
+    } catch (err) {
+      configs.push({ id: t.id, file: t.file, state: "INVALID_JSON", error: err.message });
+      continue;
+    }
+
+    const pre = Array.isArray(parsed?.hooks?.preToolUse) ? parsed.hooks.preToolUse[0] : null;
+    const psCmd = typeof pre?.powershell === "string" ? pre.powershell : null;
+    const bashCmd = typeof pre?.bash === "string" ? pre.bash : null;
+    const scriptPaths = [...extractHookGuardPathsFn(parsed)];
+    const scriptPath = scriptPaths[0] ?? null;
+
+    const entry = {
+      id: t.id,
+      file: t.file,
+      state: "ACTIVE",
+      version: parsed?.version ?? null,
+      powershell: psCmd,
+      bash: bashCmd,
+      scriptPath,
+      scriptExists: scriptPath ? existsSync(scriptPath) : false,
+      missingHelpers: [],
+      directTest: null,
+      pwshTest: null,
+    };
+
+    if (scriptPath && entry.scriptExists) {
+      const helpers = [
+        "artifact-path.mjs",
+        "check-bpmn.mjs",
+        "check-repo-hygiene.mjs",
+        "hook-large-read.mjs",
+        "hook-protocols.mjs",
+        "hook-remediation.mjs",
+        "hook-safety.mjs",
+        "hook-telemetry.mjs",
+        "run-log.mjs",
+        "verify-evidence.mjs",
+      ];
+      entry.missingHelpers = helpers.filter((h) => !existsSync(join(dirname(scriptPath), h)));
+      entry.directTest = runShellSmokeTest(
+        process.execPath,
+        [scriptPath, "--dialect", "copilot", "--event", "PreToolUse"],
+        payload,
+      );
+    }
+    const psBin = runtime.pwshPath || runtime.winPowerShellPath;
+    if (psCmd && psBin) {
+      entry.pwshTest = runShellSmokeTest(psBin, ["-NoProfile", "-Command", psCmd], payload);
+    }
+
+    configs.push(entry);
+  }
+
+  const logs = scanLogs ? scanCopilotLogs([vsCopilotDir, join(homeDir, ".copilot")]) : [];
+  return { runtime, configs, logs };
+}
+
+export function formatDiagnoseHooks(report) {
+  const lines = ["=== Federated Hooks Diagnostic ==="];
+  const r = report.runtime;
+  const hookFlags = r.hookMode || r.readMaxLines ? ` | mode=${r.hookMode || "normal"} | readMaxLines=${r.readMaxLines ?? "500"}` : "";
+  lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}${hookFlags}`);
+  const psLabel = r.pwshVersion
+    ? `${r.pwshVersion} (${r.pwshPath})`
+    : r.winPowerShellPath
+      ? `MISSING (fallback ps5.1=${r.winPowerShellPath})`
+      : "MISSING";
+  lines.push(`PATH: node=${r.nodeInPath || "MISSING"} | pwsh=${psLabel} | bash=${r.bashPath || "MISSING"}`);
+  if (r.platform === "win32" && /[\\/]nvm[\\/]/i.test(r.nodeExecPath || "")) {
+    lines.push("NOTE: node is managed by nvm; Copilot hooks include automatic node.exe fallback for GUI IDEs.");
+  }
+  lines.push("--- Hook Configs ---");
+  for (const c of report.configs) {
+    lines.push(`[${c.id}] ${c.state} -> ${c.file}`);
+    if (c.state === "ACTIVE") {
+      lines.push(`  ver=${c.version} | script=${c.scriptPath || "NONE"} (exists=${c.scriptExists})`);
+      if (c.missingHelpers.length > 0) lines.push(`  MISSING_HELPERS: ${c.missingHelpers.join(", ")}`);
+      if (c.powershell) lines.push(`  psCmd: ${c.powershell}`);
+      if (c.directTest) {
+        const slowDirect = c.directTest.status === 0 && c.directTest.ms > 1000 ? " [WARN: slow]" : "";
+        lines.push(`  directTest: exit=${c.directTest.status} (${c.directTest.ms}ms)${slowDirect} out=${c.directTest.stdout || "<empty>"}${c.directTest.stderr ? ` err=${c.directTest.stderr}` : ""}`);
+      }
+      if (c.pwshTest) {
+        const slowPwsh = c.pwshTest.status === 0 && c.pwshTest.ms > 1500
+          ? " [WARN: slow — PowerShell startup overhead; prefer Git Bash on Windows when available]"
+          : "";
+        lines.push(`  pwshTest:   exit=${c.pwshTest.status} (${c.pwshTest.ms}ms)${slowPwsh} out=${c.pwshTest.stdout || "<empty>"}${c.pwshTest.stderr ? ` err=${c.pwshTest.stderr}` : ""}`);
+      }
+    } else if (c.error) {
+      lines.push(`  error: ${c.error}`);
+    }
+  }
+  if (report.logs.length > 0) {
+    lines.push("--- Logs ---");
+    for (const l of report.logs) {
+      if (!l.exists) {
+        lines.push(`LOG_DIR: MISSING ${l.dir}`);
+      } else if (!l.logsDirExists) {
+        lines.push(`LOG_DIR: no logs/ in ${l.dir} (items: ${l.entries.join(", ") || "empty"})`);
+      } else if (l.matches.length === 0) {
+        lines.push(`LOG_DIR: ${l.dir} (files: ${l.entries.join(", ") || "none"}, 0 hook matches)`);
+      } else {
+        lines.push(`LOG_DIR: ${l.dir}`);
+        for (const m of l.matches.slice(-6)) {
+          lines.push(`  [${m.file}] ${m.line}`);
+        }
+      }
+    }
+  }
+  return lines.join("\n");
+}
