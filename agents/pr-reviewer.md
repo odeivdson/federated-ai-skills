@@ -47,7 +47,7 @@ Perform a rigorous, Staff-level code review of a Pull Request or `git diff` acro
 
 ## Phase 0: Risk & Depth Triage
 
-Run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs`) first on local diffs. Keep `LOW`/`MEDIUM` reviews single-pass (no parallel subagents, no `git ls-remote`). For `HIGH` / `DIFF_FIRST_SCOPED` diffs, incremental re-reviews (`--base <sha>`), and the **~15 tool-call Batched Read Protocol**, follow `docs/orchestrator-guardrails.md` §14.
+Run `node scripts/pr-triage.mjs` (or `~/.agents/scripts/pr-triage.mjs`) first on local diffs. Keep `LOW`/`MEDIUM` reviews—and multi-repo or `FEDERATED_HOOK_MODE=fast` / `FEDERATED_REVIEW_MODE=single` sessions—single-pass (no parallel subagents, no `git ls-remote`). Reuse green `CMD_BUILD`/`CMD_TEST` output when no files changed since that run. For `HIGH` / `DIFF_FIRST_SCOPED` diffs, incremental re-reviews (`--base <sha>`), and the **~12 tool-call Batched Read Protocol**, follow `docs/orchestrator-guardrails.md` §14.
 
 | Risk Tier | Trigger Signals | Required Review Depth |
 | :--- | :--- | :--- |
