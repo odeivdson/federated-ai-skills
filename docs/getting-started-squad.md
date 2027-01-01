@@ -51,3 +51,13 @@ If your squad uses **Orca** (`orca.dev`) to run multiple coding agents concurren
 - **Missing `node` in GUI IDE `PATH` (`nvm-windows`):** `install-global.mjs` automatically embeds a resilient fallback inside Copilot/Visual Studio hooks (`Get-Command node` -> installer `node.exe` -> `{}`), and `engineering-orchestrator` resolves `node.exe` from `$env:NVM_SYMLINK`, `$env:LOCALAPPDATA\nvm\*`, or `$env:ProgramFiles\nodejs` before skipping helper scripts.
 - **Other IDEs (`claude`, `codex`, `cursor`, `gemini-cli`) on Windows with `nvm`:** Add `$env:NVM_SYMLINK` (e.g., `nvm4w\nodejs`) to User `PATH` and restart the IDE if GUI launches cannot find `node`.
 - **Temporary hook bypass & cleanup:** Rename `federated-ai-skills.json` to `.disabled` and open a new chat (or restart Visual Studio); remove leftover `.disabled`/`.bak` files once healthy (flagged by `doctor.mjs`).
+- **Low-overhead mode on restricted Windows disks (antivirus/EDR):** Set `FEDERATED_HOOK_MODE=fast` to skip per-read `strategic-compact` disk writes, per-edit hygiene scans, and `large-read-guard` while keeping safety/HITL gates and `Stop` checks active. Use `FEDERATED_READ_MAX_LINES=0` to disable only `large-read-guard` (default: `500` lines).
+
+## 5. On-Demand Zero-Dependency Helpers (Token Savers)
+Run directly via `node ~/.agents/scripts/<script>.mjs` (or let `engineering-orchestrator` invoke them automatically):
+- `jira-sync.mjs meta --project <KEY> --json` / `sync --file <plan.json>` (dry-run default before `--apply`; plan template: `templates/jira-sync-plan.template.json`)
+- `diff-contracts.mjs --file <path> --base <git-ref> --summary` (OpenAPI/JSON Schema `BREAKING` vs. `ADDITIVE`)
+- `check-db-migration.mjs <file-or-dir> --summary` (destructive DDL, locks, missing `CONCURRENTLY`/`WHERE`/`Down()`)
+- `check-iac.mjs [dir-or-file] --summary` (`Dockerfile`, K8s/Helm YAML, Terraform `.tf`)
+- `scan-god-classes.mjs [dir] --summary` (rank >400/700/1,000-line hotspots before reading full files)
+- `check-deps.mjs --repo <dir>... --summary` (floating versions & cross-service npm/NuGet/Maven drift)

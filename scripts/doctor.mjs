@@ -736,6 +736,8 @@ export function diagnoseHooks({
     pwshVersion: getToolVersion("pwsh", ["--version"]),
     winPowerShellPath: platform === "win32" ? detectWindowsPowerShell() : null,
     bashPath: detectGitBash(platform, homeDir, localAppData),
+    hookMode: String(process.env.FEDERATED_HOOK_MODE || "normal").trim().toLowerCase() || "normal",
+    readMaxLines: String(process.env.FEDERATED_READ_MAX_LINES ?? "500").trim() || "500",
   };
 
   const targets = [
@@ -818,7 +820,8 @@ export function diagnoseHooks({
 export function formatDiagnoseHooks(report) {
   const lines = ["=== Federated Hooks Diagnostic ==="];
   const r = report.runtime;
-  lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}`);
+  const hookFlags = r.hookMode || r.readMaxLines ? ` | mode=${r.hookMode || "normal"} | readMaxLines=${r.readMaxLines ?? "500"}` : "";
+  lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}${hookFlags}`);
   const psLabel = r.pwshVersion
     ? `${r.pwshVersion} (${r.pwshPath})`
     : r.winPowerShellPath
