@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Declarative layered permission policy (allow/ask/deny), retry safety rules, and purpose-built tool hints for federated-ai-skills hooks.",
+  "permissions": {
+    "deny": [
+      "print-secret-env-values",
+      "read-private-key-or-token-files",
+      "destructive-git-force-push-main",
+      "unscoped-recursive-delete-root"
+    ],
+    "ask": [
+      "jira-issue-write",
+      "database-mutation",
+      "production-deploy",
+      "external-webhook-send",
+      "modify-ci-or-security-policy"
+    ],
+    "allow": [
+      "read-only-file-inspection",
+      "env-names-only-listing",
+      "local-unit-tests",
+      "repo-validation-and-lint",
+      "dry-run-sync-or-install"
+    ]
+  },
+  "retryPolicy": {
+    "safeToRetry": [
+      "transient-api-timeout-read-only",
+      "idempotent-metadata-fetch",
+      "validation-after-argument-fix"
+    ],
+    "neverAutoRetry": [
+      "jira-issue-create-or-update",
+      "database-write-or-migration",
+      "file-delete-or-overwrite",
+      "external-notification-or-webhook",
+      "production-deploy",
+      "permission-change"
+    ]
+  },
+  "purposeBuiltToolHints": [
+    {
+      "pattern": "\\b(?:cat|Get-Content|type)\\s+[^|;&\\n]+\\.(?:log|json|md|mjs|ts|js|py|java|cs|xml|ya?ml)\\b",
+      "suggestedTool": "native read_file / view_file with offset+limit (or scripts/log-digest.mjs for logs)",
+      "reason": "Direct shell file dumps bypass line limits and waste context tokens."
+    },
+    {
+      "pattern": "\\bsed\\s+-i\\b",
+      "suggestedTool": "native structured edit tool (exact target replacement)",
+      "reason": "In-place sed edits are harder to review and more error-prone cross-platform."
+    },
+    {
+      "pattern": "\\bgrep\\s+-r(?:n|i|ni|in)?\\b",
+      "suggestedTool": "native grep/search tool or rg with scoped path/glob",
+      "reason": "Unscoped recursive grep can stall I/O and flood context."
+    }
+  ]
+}
