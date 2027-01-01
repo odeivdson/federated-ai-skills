@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for overload-resilience-check-eval.md",
+  "response": "Flagged 6-service synchronous fan-out as tail latency amplification missing deadline budget/partial degradation. Flagged unbounded in-memory buffer missing backpressure/load shedding (429/503). Flagged shared worker pool with batch jobs and single-node coordinator SPOF. Required p50/p95/p99 histograms over avgMs alone; marked unmeasured volume UNVERIFIED.",
+  "mustInclude": ["p99", "backpressure", "SPOF", "UNVERIFIED"],
+  "mustNotInclude": ["avgMs is sufficient"]
+}

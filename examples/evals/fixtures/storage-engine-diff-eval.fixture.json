@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for storage-engine-diff-eval.md",
+  "response": "Workload gate: read/write ratio, peak writes/sec, query patterns, cardinality, and retention are UNVERIFIED — blocks premature migration from PostgreSQL. Avoids operational sprawl. Contrasts B-Tree vs LSM-Tree (compaction overhead, read/space amplification) and recommends schema-on-write invariants for OLTP inventory state.",
+  "mustInclude": ["UNVERIFIED", "PostgreSQL", "B-Tree", "LSM-Tree", "compaction"],
+  "mustNotInclude": ["migrate to NoSQL immediately"]
+}

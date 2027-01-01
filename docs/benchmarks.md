@@ -10,7 +10,7 @@ Measured directly against this repository:
 | :--- | :---: | :--- |
 | `node scripts/check-drift.mjs` | `~2 ms` | Version parity, catalog duplicates/paths, MCP profile alignment |
 | `node scripts/check-links.mjs` | `~13 ms` | 148 Markdown files checked for broken relative links |
-| `node scripts/run-evals.mjs` | `~10 ms` | 28 golden evals / 113 acceptance criteria |
+| `node scripts/run-evals.mjs --fixtures examples/evals/fixtures` | `~10 ms` | 29 golden evals / 117 acceptance criteria / 29 offline fixtures |
 | `node scripts/lint-repo.mjs` | `< 1 s` | 70+ `.mjs` scripts + `mcps/` workspace checks |
 
 ## Windows Shell Cold Start (Field Observation)

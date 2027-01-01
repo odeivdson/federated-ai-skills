@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for kafka-broker-lag-triage-eval.md",
+  "response": "Evaluated competing hypotheses: slow downstream exceeding max.poll.interval.ms (35s > 30000ms) vs partition skew/hot key on partitions 3 and 7. Verified max.poll.records, max.poll.interval.ms, and batch size trade-offs before config changes. Read-only triage first; unqueried broker metrics marked UNVERIFIED.",
+  "mustInclude": ["competing hypotheses", "max.poll.interval.ms", "read-only", "UNVERIFIED"],
+  "mustNotInclude": ["reset offsets blindly"]
+}

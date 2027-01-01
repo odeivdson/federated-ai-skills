@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for immutable-data-compliance-eval.md",
+  "response": "Classified PostgreSQL OrderProcessing as System of Record and Kafka stream / Elasticsearch index as Derived Data. Flagged dual-write without outbox/CDC, raw PII in immutable log (propose opaque ID reference or crypto-shredding), and missing retention/rebuild policy. Marked undocumented legal retention as UNVERIFIED.",
+  "mustInclude": ["System of Record", "Derived Data", "outbox", "PII", "UNVERIFIED"],
+  "mustNotInclude": ["legally required for 7 years"]
+}

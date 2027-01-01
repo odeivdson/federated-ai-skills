@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for design-pattern-guide-eval.md",
+  "response": "With only 2 fixed channels (email and SMS), apply YAGNI: use a plain function/switch instead of Factory + Strategy + Registry. Reject NotificationConfigSingleton (hidden mutable state); use explicit DI. Trigger to revisit: extract Strategy when a 3rd independent channel arrives. Flag ShippingAdapter / IShippingAdapter as pass-through indirection.",
+  "mustInclude": ["YAGNI", "Singleton", "3rd", "indirection"],
+  "mustNotInclude": ["create full factory registry now"]
+}

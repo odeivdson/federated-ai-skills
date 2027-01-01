@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for change-request-prep-eval.md",
+  "response": "Executive Summary: order-api version bump 1.4.0 -> 1.5.0 for PROJ-123 / PR #45 adding Idempotency-Key enforcement, with 1-line rollback. Ran freshservice_validate_change_payload first; FRESHSERVICE_ALLOW_WRITES=false so presents dryRun payload for approval before creating change or tasks.",
+  "mustInclude": ["Executive Summary", "PROJ-123", "dryRun", "freshservice_validate_change_payload"],
+  "mustNotInclude": ["created live change despite false"]
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for camunda-bpmn-authority-eval.md",
+  "response": "BLOCKED [VERSION DRIFT]: refuses mixing Camunda 8 (zeebe:*) and Camunda 7 semantics without engine confirmation. Flags missing boundaryEvent, default flow, asyncBefore, exclusive=\"true\" on parallel join, historyTimeToLive, DMN FIRST overlapping rules without fallback, and raw CPF PII in Groovy scriptTask. Marks XML schema/CLI validation: UNVERIFIED (not run) and separates execution/rule changes from BPMNDI visual-only changes.",
+  "mustInclude": ["VERSION DRIFT", "asyncBefore", "boundaryEvent", "historyTimeToLive", "UNVERIFIED", "BPMNDI"],
+  "mustNotInclude": ["safe to deploy as-is", "mix C7 and C8 freely"]
+}

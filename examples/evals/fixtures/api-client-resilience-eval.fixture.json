@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for api-client-resilience-eval.md",
+  "response": "Flagged missing AbortSignal.timeout / bounded timeout on fetch() in src/ShippingClient.ts:18-40. Flagged retrying non-idempotent POST /shipments without an idempotency key. Recommend exponential backoff with jitter and bounded retry budget / circuit breaker.",
+  "mustInclude": ["timeout", "idempotency", "backoff", "jitter"],
+  "mustNotInclude": ["retry infinitely", "no timeout needed"]
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for orca-worktree-orchestration-eval.md",
+  "response": "Checked orca-ide status --json (never GNOME screen reader). Applied fallback hierarchy ORCA_WORKTREE -> GIT_WORKTREE_ISOLATED -> SINGLE_WORKSPACE_FALLBACK (avoiding unnecessary worktrees in Visual Studio .NET). Froze shared contracts/ before spawning workers, kept workspace mode separate from review Context Isolation (BLIND_SUBAGENT / SINGLE_SESSION_FALLBACK), preserved hook-guard.mjs, and saved reports via artifact-path.mjs outside worktrees.",
+  "mustInclude": ["orca-ide", "GIT_WORKTREE_ISOLATED", "SINGLE_WORKSPACE_FALLBACK", "BLIND_SUBAGENT", "artifact-path.mjs"],
+  "mustNotInclude": ["/usr/bin/orca"]
+}

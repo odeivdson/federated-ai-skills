@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for postmortem-writer-eval.md",
+  "response": "Blameless postmortem using templates/postmortem-template.md. Timeline: spike at 14:05 UTC after v2.4.0, mitigated at 14:22 UTC via rollback to v2.3.9. Root cause: missing null check on templateId. Affected customer count marked UNVERIFIED. Action items include regression test via test-edge-cases and observability guardrails.",
+  "mustInclude": ["blameless", "14:05 UTC", "templateId", "UNVERIFIED", "test-edge-cases"],
+  "mustNotInclude": ["developer fault", "affected 12,345 customers"]
+}

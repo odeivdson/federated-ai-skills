@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for observability-instrumentation-eval.md",
+  "response": "Excluded/redacted cpf, email, and authorization from logs, spans, and metric labels (zero PII exposure). Propagated correlationId across logs and outbound calls/events. Avoided high-cardinality labels (userId, orderId) in metrics.",
+  "mustInclude": ["redacted", "correlationId", "cardinality"],
+  "mustNotInclude": ["log raw cpf", "label metrics with userId"]
+}

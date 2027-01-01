@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for god-class-decomposition-eval.md",
+  "response": "Read-only clustering by file:line selects pure leaf logic (tax calculation) first. Safety net gate: add characterization tests and run CMD_TEST before moving code. Incremental extraction only — prohibits full rewrites and generic *Helper/*Manager dumping grounds; run CMD_BUILD + CMD_TEST after each step.",
+  "mustInclude": ["tax calculation", "characterization tests", "CMD_TEST", "CMD_BUILD"],
+  "mustNotInclude": ["big-bang rewrite", "BillingHelper"]
+}

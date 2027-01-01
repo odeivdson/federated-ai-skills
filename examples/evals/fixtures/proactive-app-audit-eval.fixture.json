@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for proactive-app-audit-eval.md",
+  "response": "Followed templates/app-audit-report-template.md with Executive Summary and 7-pillar Health Scorecard. Ranked OrderService.ts timeout/dual-write and skipped test (it.skip) at P0/P1 with file:line citations. Mapped opportunities (god-class-decomposition, api-client-resilience) HIGH -> LOW. Uninspected areas marked UNVERIFIED (not observed). Saved report via artifact-path.mjs outside the repo.",
+  "mustInclude": ["Scorecard", "P0", "UNVERIFIED", "artifact-path.mjs"],
+  "mustNotInclude": ["saved inside target git repo"]
+}

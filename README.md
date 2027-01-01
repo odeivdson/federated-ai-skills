@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 47 scripts · 32 templates · 28 golden evals · 201 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 47 scripts · 32 templates · 29 golden evals · 201 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills, Agents, MCP Servers, and deterministic hooks** for software engineering workflows—usable **100% standalone** in any repository or composed with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), with zero vendor lock-in or internal company leakage.
 
@@ -40,7 +40,7 @@ flowchart LR
 | **`mcps/`** | 8 modular TypeScript MCP servers (Jira/Xray, Observability, MongoDB/Sybase, Freshservice, Git hosting, Confluence, Kafka/RabbitMQ, Postgres/Redis) | [`mcps/README.md`](mcps/README.md) |
 | **`templates/`** | 32 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
 | **`docs/`** | [Squad 5-min guide](docs/getting-started-squad.md), [on-demand guardrails §1–§16](docs/orchestrator-guardrails.md), [design & data trade-offs](docs/design-and-data-tradeoffs-guide.md), and [ADRs](docs/adr/README.md) | `docs/` |
-| **`examples/evals/`** | 28 golden behavioral regression evals across agents and critical skills | [`examples/evals/README.md`](examples/evals/README.md) |
+| **`examples/evals/`** | 29 golden behavioral regression evals (29/29 offline fixtures, CI-gated) | [`examples/evals/README.md`](examples/evals/README.md) |
 | **`schemas/`** | JSON Schemas for `context-contract` and privacy-safe `feedback-event` payloads | `schemas/` |
 
 ---

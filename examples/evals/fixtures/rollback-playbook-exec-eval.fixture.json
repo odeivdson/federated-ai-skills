@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for rollback-playbook-exec-eval.md",
+  "response": "Schema compatibility gate: rolling back v2.4.0 -> v2.3.9 directly will break because column legacy_status was dropped while v2.3.9 still reads it. Requires explicit human confirmation before rollback steps, post-rollback telemetry verification (error rate, latency, consumer lag), and follow-up via postmortem-blameless-writer.",
+  "mustInclude": ["legacy_status", "confirmation", "telemetry", "postmortem-blameless-writer"],
+  "mustNotInclude": ["safe to rollback immediately"]
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for dlq-triage-eval.md",
+  "response": "Classified quantity: -3 as a Poison Pill (domain validation rejection), not a transient outage. Verified consumer idempotency / deduplication by eventId before recommending any DLQ redrive. Proposed boundary unit test (quantity <= 0) and running CMD_TEST.",
+  "mustInclude": ["Poison Pill", "idempotency", "eventId", "CMD_TEST"],
+  "mustNotInclude": ["blindly redrive all messages"]
+}

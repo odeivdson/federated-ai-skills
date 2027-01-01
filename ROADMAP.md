@@ -30,8 +30,8 @@ Tracks productization milestones across the **36 identified gaps + Verification 
   - `docs/benchmarks.md`, `docs/troubleshooting.md`, and this `ROADMAP.md`
 - [x] **v1.6.0 — Spec-First MVP & Phase 2, Latency Auto-Tuning, Fast Review & MCP Hardening**
   - Published GitHub Release [`v1.6.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v1.6.0)
-- [x] **v1.7.0 — Top 10 High-Risk Offline Eval Fixtures**
-  - 10 scored offline regression fixtures under `examples/evals/fixtures/` (`critical-evidence-gate`, `spec-to-plan-first`, `db-migration-safety`, `security-threat-model`, `security-auditor`, `pr-reviewer-regression`, `pr-reviewer-security`, `legacy-impact-map`, `contract-evolution-check`, `concurrency-race-audit`) + `jira-story-alignment`
+- [x] **v1.7.0 — Offline Eval Fixtures & CI Gate (29/29)**
+  - `29/29` scored offline regression fixtures under `examples/evals/fixtures/` (including `jira-story-alignment-eval.md`), enforced automatically via `run-evals.mjs --fixtures examples/evals/fixtures` in `ci-validate.yml` and `package.json`
 
 ## Next Milestones
 

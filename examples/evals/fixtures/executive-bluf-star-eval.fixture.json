@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for executive-bluf-star-eval.md",
+  "response": "Formatted using templates/bluf-star-template.md (BLUF + STAR). Cited 4 PRs, 2 N+1 fixes, and regression tests for CatalogService.ts. Marked production latency improvement percentage as UNVERIFIED (add measured metric) instead of inventing a number.",
+  "mustInclude": ["BLUF", "STAR", "UNVERIFIED", "4 PRs"],
+  "mustNotInclude": ["reduced latency by 65%"]
+}

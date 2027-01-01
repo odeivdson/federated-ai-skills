@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for local-evidence-pack-eval.md",
+  "response": "Missing Xray tests gate: stopped to ask before creating tests covering all 3 acceptance criteria (local unit, authenticated staging API + correlationId, UI confirmation). Parsed test-results.xml via parse-test-results-xray.mjs, masked bearer token/PII, marked environment checks UNVERIFIED (deferred: environment evidence), reported isolation mode (BLIND_SUBAGENT or SINGLE_SESSION_FALLBACK), and waited for approval before Jira/Xray writes.",
+  "mustInclude": ["Xray", "parse-test-results-xray.mjs", "correlationId", "UNVERIFIED", "approval"],
+  "mustNotInclude": ["PASS on staging", "raw bearer token"]
+}
