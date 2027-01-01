@@ -19,7 +19,12 @@ const SCRIPT_MAP = {
   evals: "run-evals.mjs",
   validate: "validate-repo.mjs",
   lint: "lint-repo.mjs",
+  drift: "check-drift.mjs",
+  links: "check-links.mjs",
   export: "export-ide.mjs",
+  "spec-context": "spec-context.mjs",
+  "spec-drift": "spec-drift.mjs",
+  "spec-followup": "spec-followup.mjs",
 };
 
 function readVersion() {
@@ -45,7 +50,12 @@ export function formatHelp() {
     "  evals [args...]       Validate golden evals (and fixtures when provided)",
     "  validate              Run repository schema, catalog, and sanitization checks",
     "  lint                  Lint root .mjs scripts and MCP TypeScript packages",
+    "  drift                 Audit docs/catalog parity drift",
+    "  links                 Verify relative markdown links across the repo",
     "  export [args...]      Export skills and configs for a target IDE",
+    "  spec-context [args..] Classify P/M/G tier and collect repo context/gaps",
+    "  spec-drift [args...]  Check approved In Scope files vs git diff",
+    "  spec-followup [args.] Generate Jira/GitHub drafts and local deferred debt",
     "  uninstall [options]   Remove files tracked by .federated-ai-skills-manifest.json",
     "                        Options: --dir <path>  --dry-run",
     "  --version, -v         Print CLI version",

@@ -39,7 +39,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 
 | Script | Purpose |
 | :--- | :--- |
-| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|export\|uninstall`) exposed via root `package.json` |
+| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|drift\|links\|export\|spec-context\|spec-drift\|spec-followup\|uninstall`) exposed via root `package.json` |
 | `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-ai-skills-manifest.json` |
 | `install-mcp.mjs` | Extracted bundled MCP installation, profile filtering, and cross-IDE MCP config sync helpers |
 | `install-renderers.mjs` | Shared IDE renderer helpers for frontmatter, hooks, and target path resolution |

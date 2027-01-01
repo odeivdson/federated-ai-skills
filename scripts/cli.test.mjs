@@ -13,6 +13,11 @@ describe("cli.mjs", () => {
     assert.match(help, /doctor/);
     assert.match(help, /upgrade/);
     assert.match(help, /evals/);
+    assert.match(help, /drift/);
+    assert.match(help, /links/);
+    assert.match(help, /spec-context/);
+    assert.match(help, /spec-drift/);
+    assert.match(help, /spec-followup/);
     assert.match(help, /uninstall/);
   });
 
