@@ -29,16 +29,23 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `run-evals.mjs` | Zero-dependency golden eval runner & structural validator checking all `examples/evals/*-eval.md` files against `catalog.json`, required sections, and `examples/evals/README.md` (`--summary` / `--json`) |
 | `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](../schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats`; requires explicit `--confirm` after user consent |
 | `hook-remediation.mjs` | Extracted helper loading [`schemas/hook-permissions.json`](../schemas/hook-permissions.json), formatting LLM-friendly remediation messages (`reason` + `safeNextCommand`), checking retry safety, and nudging purpose-built tools over raw shell dumps |
+| `hook-protocols.mjs` | Extracted cross-IDE hook protocol formatters (Antigravity, Gemini CLI, Claude Code, Codex, Cursor, GitHub Copilot) |
+| `hook-safety.mjs` | Extracted secret protection, destructive command HITL gates, and high-risk file checks |
+| `hook-telemetry.mjs` | Extracted hook event logging, signal acknowledgment watermarks (atomic writes), and summary helpers |
 
 ## CLI, Install, Governance & Internal Scripts
 
 | Script | Purpose |
 | :--- | :--- |
 | `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|export\|uninstall`) exposed via root `package.json` |
-| `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-manifest.json` |
+| `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-ai-skills-manifest.json` |
+| `install-mcp.mjs` | Extracted bundled MCP installation, profile filtering, and cross-IDE MCP config sync helpers |
 | `install-renderers.mjs` | Shared IDE renderer helpers for frontmatter, hooks, and target path resolution |
 | `export-ide.mjs` | Exports repository-scoped instructions, agents, templates, hooks, and MCP configs for a target IDE |
 | `doctor.mjs` | Diagnoses catalog, context, MCP registration + required env var names, hook health/latency, cross-IDE parity, and `--insights` |
+| `doctor-diagnose.mjs` | Extracted hook diagnostics, shell smoke-testing, and Copilot log scanning helpers |
+| `analyze-sql-proc-format.mjs` | Extracted Markdown summary formatters for `analyze-sql-proc.mjs` |
+| `trace-service-flow-format.mjs` | Extracted cycle detection, OpenAPI/DTO parity, and Markdown summary formatters for `trace-service-flow.mjs` |
 | `check-updates.mjs` | Checks installed catalog version drift and update guidance |
 | `check-context.mjs` | Validates `.ai/context.yaml` readiness against `schemas/context-contract.schema.json` |
 | `validate-repo.mjs` | Validates skills, agents, placeholders, catalog sync, and sanitization invariants |

@@ -34,4 +34,4 @@
 node scripts/cli.mjs uninstall --dir <target-dir> --dry-run
 node scripts/cli.mjs uninstall --dir <target-dir>
 ```
-Only files recorded in `.federated-manifest.json` are removed; user configs are untouched.
+Only files recorded in `.federated-ai-skills-manifest.json` are removed; user configs are untouched.

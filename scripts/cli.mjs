@@ -46,7 +46,7 @@ export function formatHelp() {
     "  validate              Run repository schema, catalog, and sanitization checks",
     "  lint                  Lint root .mjs scripts and MCP TypeScript packages",
     "  export [args...]      Export skills and configs for a target IDE",
-    "  uninstall [options]   Remove files tracked by .federated-manifest.json",
+    "  uninstall [options]   Remove files tracked by .federated-ai-skills-manifest.json",
     "                        Options: --dir <path>  --dry-run",
     "  --version, -v         Print CLI version",
     "  --help, -h            Print this help message",
