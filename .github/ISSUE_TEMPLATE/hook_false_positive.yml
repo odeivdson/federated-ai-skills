@@ -1,0 +1,36 @@
+name: Hook False Positive / Friction
+description: Report a hook-guard or hook-large-read block/warning that triggered on a safe action.
+labels: ["hook-guard", "dx"]
+body:
+  - type: dropdown
+    id: hook
+    attributes:
+      label: Which guard triggered?
+      options:
+        - hook-guard (PreToolUse)
+        - hook-guard (PostToolUse)
+        - hook-guard (Stop)
+        - hook-large-read
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Sanitized command or tool call
+      description: Redact any secrets, tokens, emails, or internal identifiers.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Message returned by the hook
+    validations:
+      required: true
+  - type: textarea
+    id: why_safe
+    attributes:
+      label: Why should this be allowed or narrowed?
+    validations:
+      required: true

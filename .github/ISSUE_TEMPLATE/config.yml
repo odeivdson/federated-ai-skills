@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/odeivdson/federated-ai-skills/security/advisories/new
+    about: Please report security issues privately through GitHub Security Advisories (see SECURITY.md).
+  - name: Documentation & Contributing Guide
+    url: https://github.com/odeivdson/federated-ai-skills/blob/main/CONTRIBUTING.md
+    about: Review repository conventions, zero-dependency rules, and local validation commands.

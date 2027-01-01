@@ -1,0 +1,36 @@
+name: Feature or Skill Proposal
+description: Propose a new skill, template, deterministic helper script, or product improvement.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Skill
+        - Agent
+        - Script (zero-dependency .mjs)
+        - MCP server
+        - Template
+        - Documentation / Evals
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What recurring failure mode, token waste, or friction does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the minimal deterministic or prompt-level change.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria / eval ideas
+      description: How will we verify this works and doesn't regress?

@@ -1,0 +1,10 @@
+# Default maintainer for sensitive harness, security, schema, MCP, and CI files
+/.github/              @odeivdson
+/SECURITY.md           @odeivdson
+/schemas/              @odeivdson
+/mcps/                 @odeivdson
+/scripts/hook-guard.mjs       @odeivdson
+/scripts/hook-large-read.mjs  @odeivdson
+/scripts/install-global.mjs   @odeivdson
+/scripts/validate-repo.mjs    @odeivdson
+/catalog.json          @odeivdson
