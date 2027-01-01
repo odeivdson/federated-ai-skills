@@ -76,3 +76,13 @@ Run `node scripts/spec-context.mjs --repo <dir> [--files a,b] [--business-rule] 
   - **Business questions (max 1–2):** only unconfirmed assumptions the developer should double-check
   - **Full plan link:** clickable `file://` path (Tier `G`)
   - **Single approval prompt:** use `ask_question` when available (*"Approve & implement"*, *"Adjust scope/debt"*, *"Cancel"*), or a short plain-text confirmation request.
+
+## Post-Approval Drift Check & Follow-up Bridge (Zero LLM Tokens)
+
+- **Spec Drift Check:** Before concluding Tier `M`/`G` work, run `node scripts/spec-drift.mjs --spec <plan.md> --repo <dir> --json` to compare approved `In Scope` files against `git diff --name-only`. Flag any extra files before finalizing.
+- **Optional `[ ] Follow-up` Bridge (only `severity >= MEDIUM`, grouped by module):**
+  - Jira dry-run plan: `node scripts/spec-followup.mjs jira-plan --spec <plan.md> --parent <PROJ-123>`
+  - GitHub Issue draft: `node scripts/spec-followup.mjs github-draft --spec <plan.md>`
+  - Local project debt memory: `node scripts/spec-followup.mjs defer --spec <plan.md> --repo <dir>` (writes `<repo>/.ai/deferred-debt.md`; never copy into global catalogs)
+- **Spec Accuracy Metric (optional):** Record outcome in `_runs.jsonl` via `node scripts/run-log.mjs record --pipeline spec-to-plan --verdict APPROVE --spec-outcome approved_first_try|adjusted|expanded`.
+

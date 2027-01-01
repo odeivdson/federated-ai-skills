@@ -6,7 +6,7 @@
  * working trees stay clean without requiring .ai/ or .gitignore edits.
  *
  * Usage:
- *   node scripts/run-log.mjs record --pipeline pr-reviewer --risk HIGH --verdict REQUEST_CHANGES --rounds 2 --human-catch true [--repo <name>] [--file <path>]
+ *   node scripts/run-log.mjs record --pipeline pr-reviewer --risk HIGH --verdict REQUEST_CHANGES --rounds 2 --human-catch true [--spec-outcome approved_first_try|adjusted|expanded] [--repo <name>] [--file <path>]
  *   node scripts/run-log.mjs summary [--json] [--repo <name>] [--file <path>]
  */
 
@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const VALID_RISKS = new Set(["LOW", "MEDIUM", "HIGH"]);
 const VALID_VERDICTS = new Set(["APPROVE", "COMMENT", "REQUEST_CHANGES", "PASS", "FAIL", "ABORTED"]);
+const VALID_SPEC_OUTCOMES = new Set(["approved_first_try", "adjusted", "expanded"]);
 export const DEFAULT_LOG_REL = ".ai/runs.jsonl";
 
 function getFlag(args, flag) {
@@ -70,6 +71,10 @@ export function appendRunEntry(entry, logPath) {
   }
   const humanCatch = entry.humanCatch === true || String(entry.humanCatch).toLowerCase() === "true";
   const repo = typeof entry.repo === "string" ? entry.repo.trim().slice(0, 64) : "";
+  const rawSpecOutcome = entry.specOutcome ? String(entry.specOutcome).trim().toLowerCase() : "";
+  if (rawSpecOutcome && !VALID_SPEC_OUTCOMES.has(rawSpecOutcome)) {
+    throw new Error(`Invalid specOutcome '${entry.specOutcome}' (expected ${[...VALID_SPEC_OUTCOMES].join(" | ")}).`);
+  }
 
   const record = {
     ts: entry.ts ?? new Date().toISOString(),
@@ -79,6 +84,7 @@ export function appendRunEntry(entry, logPath) {
     rounds,
     humanCatch,
     ...(repo ? { repo } : {}),
+    ...(rawSpecOutcome ? { specOutcome: rawSpecOutcome } : {}),
     note: (entry.note ?? "").slice(0, 160),
   };
 
@@ -136,6 +142,12 @@ export function summarizeRunLog(logPath, { repo = null, since = null, strictSinc
     if (row.verdict === "REQUEST_CHANGES") stat.requestChanges++;
     if (row.verdict === "ABORTED") stat.aborted++;
     if (row.humanCatch) stat.humanCatches++;
+    if (row.specOutcome && VALID_SPEC_OUTCOMES.has(row.specOutcome)) {
+      if (!stat.specOutcomes) {
+        stat.specOutcomes = { approved_first_try: 0, adjusted: 0, expanded: 0 };
+      }
+      stat.specOutcomes[row.specOutcome]++;
+    }
     if (row.repo) byRepo[row.repo] = (byRepo[row.repo] ?? 0) + 1;
   }
 
@@ -162,12 +174,14 @@ function main() {
         verdict: getFlag(args, "--verdict") ?? "PASS",
         rounds: getFlag(args, "--rounds") ?? "1",
         humanCatch: getFlag(args, "--human-catch") ?? "false",
+        specOutcome: getFlag(args, "--spec-outcome") ?? "",
         repo: repoName,
         note: getFlag(args, "--note") ?? "",
       },
       logPath,
     );
-    console.log(`RECORDED: ${rec.pipeline} (${rec.risk}, ${rec.verdict}, rounds=${rec.rounds}) -> ${logPath}`);
+    const outcomeSuffix = rec.specOutcome ? `, specOutcome=${rec.specOutcome}` : "";
+    console.log(`RECORDED: ${rec.pipeline} (${rec.risk}, ${rec.verdict}, rounds=${rec.rounds}${outcomeSuffix}) -> ${logPath}`);
     return 0;
   }
 
@@ -187,8 +201,11 @@ function main() {
       return 0;
     }
     for (const [pipeline, s] of entries) {
+      const specPart = s.specOutcomes
+        ? `, specOutcomes=${JSON.stringify(s.specOutcomes)}`
+        : "";
       console.log(
-        `- ${pipeline}: runs=${s.runs}, avgRounds=${s.avgRounds}, requestChanges=${s.requestChanges}, aborted=${s.aborted}, humanCatches=${s.humanCatches}`,
+        `- ${pipeline}: runs=${s.runs}, avgRounds=${s.avgRounds}, requestChanges=${s.requestChanges}, aborted=${s.aborted}, humanCatches=${s.humanCatches}${specPart}`,
       );
     }
     return 0;

@@ -114,4 +114,27 @@ describe("run-log", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("records, validates, and summarizes optional specOutcome values", () => {
+    const tmp = makeTempDir();
+    const logPath = path.join(tmp, "_runs.jsonl");
+    try {
+      appendRunEntry({ pipeline: "spec-to-plan", risk: "MEDIUM", verdict: "APPROVE", specOutcome: "approved_first_try" }, logPath);
+      appendRunEntry({ pipeline: "spec-to-plan", risk: "HIGH", verdict: "PASS", specOutcome: "adjusted" }, logPath);
+      appendRunEntry({ pipeline: "spec-to-plan", risk: "HIGH", verdict: "PASS", specOutcome: "expanded" }, logPath);
+      assert.throws(
+        () => appendRunEntry({ pipeline: "spec-to-plan", specOutcome: "invalid_value" }, logPath),
+        /specOutcome/i,
+      );
+
+      const summary = summarizeRunLog(logPath);
+      assert.deepEqual(summary.byPipeline["spec-to-plan"].specOutcomes, {
+        approved_first_try: 1,
+        adjusted: 1,
+        expanded: 1,
+      });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

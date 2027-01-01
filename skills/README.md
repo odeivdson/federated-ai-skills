@@ -97,6 +97,6 @@ flowchart LR
 | `local-evidence-pack`, `critical-evidence-gate` | [`verify-evidence.mjs`](../scripts/verify-evidence.mjs), [`artifact-path.mjs`](../scripts/artifact-path.mjs), [`parse-test-results-xray.mjs`](../scripts/parse-test-results-xray.mjs) |
 | `change-request-prep`, `release-status-briefing` | [`extract-versions.mjs`](../scripts/extract-versions.mjs) |
 | `repo-bootstrap` | [`repo-snapshot.mjs`](../scripts/repo-snapshot.mjs), [`check-context.mjs`](../scripts/check-context.mjs) |
-| `spec-to-plan` | [`spec-context.mjs`](../scripts/spec-context.mjs) (`P`/`M`/`G` tiers + gaps/tech debt) |
+| `spec-to-plan` | [`spec-context.mjs`](../scripts/spec-context.mjs) (`P`/`M`/`G` tiers + gaps/tech debt), [`spec-drift.mjs`](../scripts/spec-drift.mjs) (drift check), [`spec-followup.mjs`](../scripts/spec-followup.mjs) (Jira/GitHub drafts + `.ai/deferred-debt.md`), [`run-log.mjs`](../scripts/run-log.mjs) (`--spec-outcome`) |
 | Code review / PR triage | [`pr-triage.mjs`](../scripts/pr-triage.mjs), [`prove-change.mjs`](../scripts/prove-change.mjs), [`check-repo-hygiene.mjs`](../scripts/check-repo-hygiene.mjs) |
 
