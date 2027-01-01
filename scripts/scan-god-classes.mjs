@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".java", ".py", ".go"]);
+const CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".java", ".kt", ".kts", ".scala", ".py", ".go", ".rs", ".rb", ".php", ".swift", ".dart", ".c", ".cpp", ".cc"]);
 const IGNORE_DIRS = new Set(["node_modules", ".git", "bin", "obj", "dist", "build", "coverage", ".vs", "vendor"]);
 
 export function analyzeSourceHotspot(content, filePath, { minLines = 400 } = {}) {

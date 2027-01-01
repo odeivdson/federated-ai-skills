@@ -10,7 +10,7 @@ import { basename, extname, isAbsolute, relative, resolve } from "node:path";
 
 export const DEFAULT_READ_MAX_LINES = 500;
 
-const CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".java", ".py", ".go"]);
+const CODE_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".java", ".kt", ".kts", ".scala", ".py", ".go", ".rs", ".rb", ".php", ".swift", ".dart", ".c", ".cpp", ".cc"]);
 const RAW_SHELL_READ_RE =
   /^\s*(?:cat|type|get-content|gc)\s+(?:(?:"([^"]+)")|(?:'([^']+)')|([^\s|;&]+))\s*$/i;
 const RANGE_KEYS = [

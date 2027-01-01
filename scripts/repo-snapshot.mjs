@@ -13,8 +13,8 @@ import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__"]);
-const SOURCE_EXTS = new Set([".cs", ".vb", ".frm", ".bas", ".cls", ".ctl", ".dsr", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go"]);
-const MANIFEST_NAMES = new Set(["package.json", "pom.xml", "build.gradle", "go.mod", "pyproject.toml", "Cargo.toml", "Dockerfile", "Chart.yaml"]);
+const SOURCE_EXTS = new Set([".cs", ".vb", ".frm", ".bas", ".cls", ".ctl", ".dsr", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".kt", ".kts", ".scala", ".go", ".rs", ".rb", ".php", ".swift", ".dart", ".c", ".cpp", ".cc", ".h", ".hpp"]);
+const MANIFEST_NAMES = new Set(["package.json", "pom.xml", "build.gradle", "build.gradle.kts", "go.mod", "pyproject.toml", "requirements.txt", "setup.py", "Cargo.toml", "composer.json", "Gemfile", "pubspec.yaml", "Package.swift", "CMakeLists.txt", "Makefile", "Dockerfile", "Chart.yaml"]);
 
 function walk(dir, { hotspotLines, files, manifests, hotspots }) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
