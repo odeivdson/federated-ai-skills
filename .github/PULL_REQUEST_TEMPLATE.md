@@ -22,7 +22,7 @@
 
 ## Verification Pattern Evidence
 
-> Optional for docs-only PRs; recommended for behavior changes. Copy from [`templates/verification-report-template.md`](templates/verification-report-template.md) or attach `verifications/<pr-number>.md`.
+> Optional for docs-only PRs; recommended for behavior changes. Copy from [`templates/verification-report-template.md`](../templates/verification-report-template.md) or attach `verifications/<pr-number>.md`.
 
 - **Verified:**
   - <!-- e.g. unit tests, CLI smoke test, real-path check -->

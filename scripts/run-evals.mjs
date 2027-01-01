@@ -119,11 +119,51 @@ function formatSummary(suite) {
   return lines.join("\n");
 }
 
+export function scoreFixture(fixture) {
+  const response = String(fixture?.response ?? "");
+  const mustInclude = Array.isArray(fixture?.mustInclude) ? fixture.mustInclude : [];
+  const mustNotInclude = Array.isArray(fixture?.mustNotInclude) ? fixture.mustNotInclude : [];
+  const errors = [];
+  for (const needle of mustInclude) {
+    if (!response.toLowerCase().includes(String(needle).toLowerCase())) {
+      errors.push(`Fixture missing expected text: "${needle}"`);
+    }
+  }
+  for (const banned of mustNotInclude) {
+    if (response.toLowerCase().includes(String(banned).toLowerCase())) {
+      errors.push(`Fixture contains forbidden text: "${banned}"`);
+    }
+  }
+  return errors;
+}
+
 function main(argv = process.argv.slice(2)) {
   const asJson = argv.includes("--json");
   const dirIdx = argv.indexOf("--dir");
+  const fixIdx = argv.indexOf("--fixtures");
   const evalsDir = dirIdx !== -1 && argv[dirIdx + 1] ? resolve(argv[dirIdx + 1]) : resolve(ROOT, "examples", "evals");
+  const fixturesDir = fixIdx !== -1 && argv[fixIdx + 1] ? resolve(argv[fixIdx + 1]) : null;
   const suite = runEvalSuite({ root: ROOT, evalsDir });
+
+  if (fixturesDir && existsSync(fixturesDir)) {
+    let fixturesChecked = 0;
+    for (const r of suite.results) {
+      const stem = r.file.replace(/\.md$/i, "");
+      const fixPath = join(fixturesDir, `${stem}.fixture.json`);
+      if (!existsSync(fixPath)) continue;
+      fixturesChecked += 1;
+      const fixErrors = scoreFixture(JSON.parse(readFileSync(fixPath, "utf8")));
+      if (fixErrors.length > 0) {
+        r.errors.push(...fixErrors);
+        r.ok = false;
+      }
+    }
+    suite.fixturesChecked = fixturesChecked;
+    suite.passed = suite.results.filter((r) => r.ok).length;
+    suite.failed = suite.results.length - suite.passed;
+    suite.ok = suite.failed === 0 && suite.results.length > 0;
+  }
+
   console.log(asJson ? JSON.stringify(suite, null, 2) : formatSummary(suite));
   process.exit(suite.ok ? 0 : 1);
 }
