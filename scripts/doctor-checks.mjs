@@ -1,0 +1,145 @@
+/**
+ * Install parity and MCP registration checks extracted from scripts/doctor.mjs
+ * (zero external dependencies).
+ */
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+export function hashNormalizedFile(filePath) {
+  if (!existsSync(filePath)) return null;
+  try {
+    const normalized = readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+    return createHash("sha256").update(normalized).digest("hex").slice(0, 12);
+  } catch {
+    return null;
+  }
+}
+
+export function readInstalledCatalogVersion(installDir) {
+  for (const name of ["federated-catalog.json", "catalog.json", ".federated-ai-skills-manifest.json"]) {
+    const candidate = join(installDir, name);
+    if (!existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(candidate, "utf8"));
+      if (typeof parsed?.catalogVersion === "string" && parsed.catalogVersion.trim()) {
+        return parsed.catalogVersion.trim();
+      }
+    } catch {
+      // Ignore malformed candidate and continue fallback chain.
+    }
+  }
+  return null;
+}
+
+export function checkInstallParity({ homeDir = homedir() } = {}) {
+  const surfaces = [
+    { id: "universal", dir: join(homeDir, ".agents") },
+    { id: "copilot", dir: join(homeDir, ".copilot") },
+    { id: "antigravity", dir: join(homeDir, ".gemini", "config") },
+    { id: "claude", dir: join(homeDir, ".claude") },
+    { id: "cursor", dir: join(homeDir, ".cursor") },
+    { id: "codex", dir: join(homeDir, ".codex") },
+  ];
+
+  const installations = [];
+  for (const s of surfaces) {
+    const hookGuardPath = join(s.dir, "scripts", "hook-guard.mjs");
+    const hookGuardHash = hashNormalizedFile(hookGuardPath);
+    const catalogVersion = readInstalledCatalogVersion(s.dir);
+    if (!hookGuardHash && !catalogVersion) continue;
+    installations.push({
+      id: s.id,
+      dir: s.dir,
+      catalogVersion,
+      hookGuardHash,
+    });
+  }
+
+  const distinctHashes = new Set(installations.map((i) => i.hookGuardHash).filter(Boolean));
+  const distinctVersions = new Set(installations.map((i) => i.catalogVersion).filter(Boolean));
+  const drifted = installations.length >= 2 && (distinctHashes.size > 1 || distinctVersions.size > 1);
+
+  return {
+    ok: !drifted,
+    drifted,
+    installations,
+    distinctHashes: [...distinctHashes],
+    distinctVersions: [...distinctVersions],
+  };
+}
+
+export function checkMcpRegistration({ homeDir = homedir(), root = DEFAULT_ROOT } = {}) {
+  const generatedCfg = join(homeDir, ".agents", "mcp-config.json");
+  const exampleCfg = resolve(root, "mcps", "mcp-config.example.json");
+  const sourcePath = existsSync(generatedCfg) ? generatedCfg : existsSync(exampleCfg) ? exampleCfg : null;
+  let expectedServers = [];
+  if (sourcePath) {
+    try {
+      const parsed = JSON.parse(readFileSync(sourcePath, "utf8"));
+      expectedServers = Object.keys(parsed?.mcpServers ?? {});
+    } catch {
+      expectedServers = [];
+    }
+  }
+
+  const candidates = [
+    { id: "copilot", file: join(homeDir, ".copilot", "mcp-config.json"), key: "mcpServers" },
+    { id: "cursor", file: join(homeDir, ".cursor", "mcp.json"), key: "mcpServers" },
+    { id: "claude", file: join(homeDir, ".claude.json"), key: "mcpServers" },
+    { id: "repo-mcp", file: resolve(root, ".mcp.json"), key: "mcpServers" },
+    { id: "vscode-mcp", file: resolve(root, ".vscode", "mcp.json"), key: "servers" },
+  ];
+
+  const byTarget = [];
+  const registeredSet = new Set();
+  for (const c of candidates) {
+    if (!existsSync(c.file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(c.file, "utf8"));
+      const servers = Object.keys(parsed?.[c.key] ?? {});
+      for (const s of servers) registeredSet.add(s);
+      byTarget.push({ id: c.id, file: c.file, servers });
+    } catch {
+      byTarget.push({ id: c.id, file: c.file, servers: [], invalidJson: true });
+    }
+  }
+
+  const env = process.env;
+  let requiredEnvByServer = {};
+  const profilesPath = resolve(root, "schemas", "mcp-profiles.json");
+  if (existsSync(profilesPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(profilesPath, "utf8"));
+      requiredEnvByServer = parsed?.requiredEnvByServer ?? {};
+    } catch {
+      requiredEnvByServer = {};
+    }
+  }
+
+  const registeredServers = [...registeredSet].sort();
+  const missingServers = expectedServers.filter((s) => !registeredSet.has(s));
+  const missingEnvVars = {};
+  for (const server of registeredServers) {
+    const req = requiredEnvByServer[server];
+    if (!Array.isArray(req)) continue;
+    const missing = req.filter((name) => !env[name]);
+    if (missing.length > 0) {
+      missingEnvVars[server] = missing;
+    }
+  }
+
+  return {
+    sourcePath,
+    expectedServers,
+    inspectedFiles: byTarget.length,
+    byTarget,
+    registeredServers,
+    missingServers,
+    missingEnvVars,
+  };
+}

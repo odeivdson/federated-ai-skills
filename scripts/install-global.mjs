@@ -395,6 +395,7 @@ export function installForTool(
     "diff-bpmn-summary.mjs",
     "diff-contracts.mjs",
     "doctor.mjs",
+    "doctor-checks.mjs",
     "doctor-diagnose.mjs",
     "hook-guard.mjs",
     "hook-input.mjs",
