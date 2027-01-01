@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * Unified zero-dependency CLI entrypoint for federated-ai-skills.
+ * Delegates to existing repo scripts and adds safe manifest-based uninstall.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+
+const SCRIPT_MAP = {
+  install: "install-global.mjs",
+  doctor: "doctor.mjs",
+  update: "check-updates.mjs",
+  upgrade: "check-updates.mjs",
+  evals: "run-evals.mjs",
+  validate: "validate-repo.mjs",
+  lint: "lint-repo.mjs",
+  export: "export-ide.mjs",
+};
+
+function readVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+    return pkg.version || "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+export function formatHelp() {
+  return [
+    `federated-ai-skills v${readVersion()}`,
+    "",
+    "Usage: federated-ai-skills <command> [args...]",
+    "",
+    "Commands:",
+    "  install [args...]     Install skills, agents, hooks, and helpers globally",
+    "  doctor [args...]      Diagnose local installation, hooks, MCPs, and latency",
+    "  upgrade [args...]     Check version drift and update guidance",
+    "  update [args...]      Alias for upgrade",
+    "  evals [args...]       Validate golden evals (and fixtures when provided)",
+    "  validate              Run repository schema, catalog, and sanitization checks",
+    "  lint                  Lint root .mjs scripts and MCP TypeScript packages",
+    "  export [args...]      Export skills and configs for a target IDE",
+    "  uninstall [options]   Remove files tracked by .federated-manifest.json",
+    "                        Options: --dir <path>  --dry-run",
+    "  --version, -v         Print CLI version",
+    "  --help, -h            Print this help message",
+  ].join("\n");
+}
+
+export function runUninstall(args) {
+  let targetDir = process.cwd();
+  let dryRun = false;
+
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--dry-run") {
+      dryRun = true;
+    } else if (args[i] === "--dir" && args[i + 1]) {
+      targetDir = path.resolve(args[i + 1]);
+      i += 1;
+    }
+  }
+
+  const manifestPath = path.join(targetDir, ".federated-manifest.json");
+  if (!fs.existsSync(manifestPath)) {
+    return {
+      ok: false,
+      exitCode: 1,
+      removed: [],
+      message: `No .federated-manifest.json found in ${targetDir}. Nothing removed.`,
+    };
+  }
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const files = Array.isArray(manifest.files) ? manifest.files : [];
+  const removed = [];
+
+  for (const rel of files) {
+    if (typeof rel !== "string" || !rel || rel.includes("..")) continue;
+    const full = path.resolve(targetDir, rel);
+    if (!full.startsWith(targetDir + path.sep)) continue;
+    if (fs.existsSync(full)) {
+      if (!dryRun) fs.rmSync(full, { force: true });
+      removed.push(rel);
+    }
+  }
+
+  if (!dryRun) {
+    fs.rmSync(manifestPath, { force: true });
+  }
+
+  return {
+    ok: true,
+    exitCode: 0,
+    dryRun,
+    removed,
+    message: `${dryRun ? "[dry-run] Would remove" : "Removed"} ${removed.length} managed file(s) from ${targetDir}.`,
+  };
+}
+
+export function runCli(argv = process.argv.slice(2)) {
+  const [command, ...rest] = argv;
+
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    console.log(formatHelp());
+    return 0;
+  }
+
+  if (command === "version" || command === "--version" || command === "-v") {
+    console.log(readVersion());
+    return 0;
+  }
+
+  if (command === "uninstall") {
+    const result = runUninstall(rest);
+    if (result.ok) {
+      console.log(result.message);
+    } else {
+      console.error(result.message);
+    }
+    return result.exitCode;
+  }
+
+  const scriptName = SCRIPT_MAP[command];
+  if (!scriptName) {
+    console.error(`Unknown command: ${command}\n\n${formatHelp()}`);
+    return 1;
+  }
+
+  const scriptPath = path.join(__dirname, scriptName);
+  const res = spawnSync(process.execPath, [scriptPath, ...rest], {
+    stdio: "inherit",
+    cwd: process.cwd(),
+  });
+  return res.status ?? 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  process.exit(runCli());
+}

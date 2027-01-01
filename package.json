@@ -1,0 +1,54 @@
+{
+  "name": "federated-ai-skills",
+  "version": "1.5.34",
+  "description": "Zero-dependency catalog of AI engineering skills, orchestration agents, deterministic helper scripts, guard hooks, and MCP servers.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odeivdson/federated-ai-skills.git"
+  },
+  "homepage": "https://github.com/odeivdson/federated-ai-skills#readme",
+  "bugs": {
+    "url": "https://github.com/odeivdson/federated-ai-skills/issues"
+  },
+  "bin": {
+    "federated-ai-skills": "./scripts/cli.mjs"
+  },
+  "files": [
+    "agents",
+    "catalog.json",
+    "CHANGELOG.md",
+    "docs",
+    "LICENSE",
+    "README.md",
+    "schemas",
+    "scripts",
+    "SECURITY.md",
+    "skills",
+    "templates",
+    "!**/*.test.mjs"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "validate": "node scripts/validate-repo.mjs",
+    "lint": "node scripts/lint-repo.mjs",
+    "catalog:check": "node scripts/sync-catalog.mjs --check",
+    "catalog:sync": "node scripts/sync-catalog.mjs",
+    "evals": "node scripts/run-evals.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "test": "node --test scripts/*.test.mjs"
+  },
+  "keywords": [
+    "ai-agents",
+    "skills",
+    "mcp",
+    "harness-engineering",
+    "developer-tools",
+    "copilot",
+    "cursor",
+    "claude-code"
+  ]
+}
