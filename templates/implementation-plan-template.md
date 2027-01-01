@@ -9,6 +9,7 @@
 | **Repository / Service** | `<repo-name>` |
 | **Jira / Issue** | `<JIRA-KEY or N/A>` |
 | **Risk Tier** | `LOW` / `MEDIUM` / `HIGH` |
+| **Spec Tier** | `P` (trivial) / `M` (mini-spec) / `G` (full spec) |
 | **Status** | `DRAFT — AWAITING APPROVAL` |
 | **Workspace Mode** | `SINGLE_WORKSPACE_FALLBACK` / `GIT_WORKTREE_ISOLATED` / `ORCA_WORKTREE` |
 | **Date (UTC)** | `<YYYY-MM-DD>` |
@@ -74,11 +75,20 @@
   - [ ] Real assertions mapped to requirements (zero theater tests)
   - [ ] Automated test suite planned (`<CMD_TEST>`)
 
-## 6. Rollback & Open Risks
+## 6. Identified Gaps, Technical Debt & Rollback
+
+### 6.1 Gaps & Technical Debt (Discovered in Repo)
+
+> Default every discovered debt item to **`[ ] Follow-up`** to avoid scope creep. Pre-check **`[x] Fix Now`** *only* when directly inside the changed path or representing a concrete bug/security risk.
+
+- [ ] **Fix Now:** `<Small, high-risk issue directly in the changed path — file:line + reason>`
+- [ ] **Follow-up (out of scope):** `<Larger hotspot/dep/duplication — file:line + severity + module>` *(Only recommend Jira/GitHub Issue cards for `severity >= MEDIUM` grouped by module; keep in this file otherwise.)*
+
+### 6.2 Rollback & Open Risks
 
 - **Rollback Strategy:** `<How to revert safely; note schema/migration compatibility if applicable>`
 - **Fragile Premises (Attack the Premise):** `<1–2 premises that, if false, would invalidate this plan + cheapest check to disprove them>`
-- **Open Questions / `UNVERIFIED` Items:** `<Anything requiring confirmation before or during implementation, or "None">`
+- **Business Questions / `UNVERIFIED` Items (max 1–2):** `<Plain-language question for the developer to confirm before approving, or "None">`
 
 ## 7. Approval Gate
 

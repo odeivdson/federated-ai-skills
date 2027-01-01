@@ -57,8 +57,22 @@ Transform a feature specification, RFC, or contract change into an incremental, 
      - **Security & Observability:** authz/validation boundaries, zero PII or secrets in logs/errors, and `correlationId`/key metrics when applicable.
      - **Acceptance Checks & Real Tests:** map each requirement to concrete unit/edge-case test cases (zero theater tests) and `{{CMD_TEST}}`.
 
+## Tier P / M / G Routing (Zero Approval Fatigue)
+
+Run `node scripts/spec-context.mjs --repo <dir> [--files a,b] [--business-rule] [--timeout-ms 1500] --json` (or `~/.agents/scripts/spec-context.mjs`) first to classify the task deterministically and collect real repo gaps/tech debt in a single bounded call:
+
+- **Tier `P` (Fast Track):** single small file / doc / typo, no business rule change → execute directly, no Spec file or pause required.
+- **Tier `M` (Mini-Spec):** 2–3 files or 1 hotspot file (`>= 400` lines), no contract/DB/auth/IaC change → present a **5-line Mini-Spec in chat** and confirm before editing.
+- **Tier `G` (Full Spec):** `>= 4` files, new/changed business rule, or contract/DB/auth/BPMN/IaC/legacy path → save full plan via `templates/implementation-plan-template.md` and wait for explicit approval.
+
 ## Output Format
 
-- **Standardized Output (`templates/implementation-plan-template.md`):** Format the plan using `templates/implementation-plan-template.md` (or `~/.agents/templates/implementation-plan-template.md`) so it is ready to review and share across squads (Objective & Assumed Defaults, Scope & Non-Goals, Architectural & Contract Impact, Ordered Implementation Steps, Shift-Left Pre-Review Checklist, Rollback & Open Risks, Approval Gate).
+- **Standardized Output (`templates/implementation-plan-template.md`):** Format Tier `G` plans using `templates/implementation-plan-template.md` (or `~/.agents/templates/implementation-plan-template.md`), including **Identified Gaps & Technical Debt** (default every debt item to `[ ] Follow-up`; pre-check `[x] Fix Now` *only* when directly in the changed path or high bug/security risk). For backlog hygiene, only recommend creating a Jira/GitHub card for `Follow-up` items with `severity >= MEDIUM` grouped by module—never spam micro-cards.
 - **Saving the Full Plan File:** Generate the path via `node scripts/artifact-path.mjs <slug>-implementation-plan.md --mkdir` (or `~/.agents/scripts/artifact-path.mjs`) so the plan stays outside target Git repos and IDE-internal artifact/brain directories.
-- **Chat Presentation & Approval Prompt:** Return a concise **Executive Summary** in chat (objective, risk tier, scope/non-goals, key risks, test plan) plus a clickable `file://` link to the saved full plan. Immediately ask the user to confirm implementation using the host IDE's interactive prompt/button tool when available (e.g., `ask_question` with options: *"Implement plan"*, *"Revise plan"*, *"Cancel"*), or a short plain-text confirmation request in CLIs/IDEs without interactive buttons.
+- **Dev-Friendly Chat Approval Block (Zero AI Jargon):** Keep internal terms (e.g., `epistemic status`, `SINGLE_WORKSPACE_FALLBACK`) inside the saved `.md` file. In chat, return a plain-language summary:
+  - **Context found:** 1–2 bullets from real repo evidence (`spec-context.mjs`)
+  - **Planned changes:** target files + practical effect
+  - **Gaps & tech debt discovered:** `[x] Fix now` vs `[ ] Follow-up (out of scope)`
+  - **Business questions (max 1–2):** only unconfirmed assumptions the developer should double-check
+  - **Full plan link:** clickable `file://` path (Tier `G`)
+  - **Single approval prompt:** use `ask_question` when available (*"Approve & implement"*, *"Adjust scope/debt"*, *"Cancel"*), or a short plain-text confirmation request.

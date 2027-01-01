@@ -409,6 +409,7 @@ export function installForTool(
     "prove-change.mjs",
     "repo-snapshot.mjs",
     "scan-god-classes.mjs",
+    "spec-context.mjs",
     "trace-service-flow.mjs",
     "trace-service-flow-format.mjs",
     "validate-repo.mjs",
