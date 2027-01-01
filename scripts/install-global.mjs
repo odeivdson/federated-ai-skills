@@ -406,6 +406,7 @@ export function installForTool(
     "repo-snapshot.mjs",
     "scan-god-classes.mjs",
     "trace-service-flow.mjs",
+    "trace-service-flow-format.mjs",
     "validate-repo.mjs",
     "verify-evidence.mjs",
     "extract-versions.mjs",
