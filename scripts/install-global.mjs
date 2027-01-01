@@ -384,6 +384,7 @@ export function installForTool(
 
   const UTILITY_SCRIPTS = [
     "analyze-sql-proc.mjs",
+    "analyze-sql-proc-callers.mjs",
     "artifact-path.mjs",
     "analyze-sql-proc-format.mjs",
     "check-bpmn.mjs",
