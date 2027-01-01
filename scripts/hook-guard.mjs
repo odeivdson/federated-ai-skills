@@ -39,6 +39,7 @@ import {
   getDefaultTelemetryPath,
   readSignalAckTimestamp,
   recordHookEvent,
+  resolveEffectiveHookMode,
   summarizeHookEvents,
 } from "./hook-telemetry.mjs";
 import {
@@ -525,7 +526,7 @@ export function handlePreToolUse(
 }
 
 function isFastHookMode(env = process.env) {
-  return String(env.FEDERATED_HOOK_MODE || "").trim().toLowerCase() === "fast";
+  return resolveEffectiveHookMode({ env }).hookMode === "fast";
 }
 
 function createStateContext(input) {

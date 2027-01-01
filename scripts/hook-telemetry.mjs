@@ -3,11 +3,14 @@
  * extracted from scripts/hook-guard.mjs (zero external dependencies).
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
 export const DEFAULT_SIGNAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const DEFAULT_RUNTIME_MODE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const VALID_HOOK_MODES = new Set(["normal", "fast"]);
+const VALID_REVIEW_MODES = new Set(["auto", "single"]);
 
 export function getDefaultArtifactsBaseDir() {
   return (
@@ -141,4 +144,111 @@ export function summarizeHookEvents(
   }
 
   return { totalInterventions, byGuard, byDecision, byRepo, byDialect };
+}
+
+export function getDefaultRuntimeModePath(homeDir = homedir()) {
+  const override = process.env.FEDERATED_RUNTIME_MODE_PATH?.trim();
+  return override ? resolve(override) : join(homeDir, ".federated-runtime.json");
+}
+
+function defaultRuntimeMode(source = "default", reason = null, valid = true) {
+  return {
+    hookMode: "normal",
+    reviewMode: "auto",
+    source,
+    reason,
+    expiresAt: null,
+    valid,
+  };
+}
+
+/**
+ * Reads ~/.federated-runtime.json with strict validation and safe defaults.
+ * Any malformed JSON, wrong type, unknown enum value, or expired TTL safely falls back to normal/auto.
+ */
+export function readRuntimeMode({ filePath = getDefaultRuntimeModePath(), nowMs = Date.now() } = {}) {
+  if (!filePath || !existsSync(filePath)) return defaultRuntimeMode("default");
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(filePath, "utf8"));
+  } catch {
+    return defaultRuntimeMode("default-invalid-file", "Malformed JSON; fell back to defaults", false);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return defaultRuntimeMode("default-invalid-file", "Expected JSON object; fell back to defaults", false);
+  }
+
+  const expiresAt = typeof parsed.expiresAt === "string" ? parsed.expiresAt : null;
+  if (expiresAt) {
+    const expMs = Date.parse(expiresAt);
+    if (Number.isFinite(expMs) && expMs <= nowMs) {
+      return defaultRuntimeMode("default-expired", `Expired at ${expiresAt}`, true);
+    }
+  }
+
+  const rawHook = typeof parsed.hookMode === "string" ? parsed.hookMode.trim().toLowerCase() : "";
+  const rawReview = typeof parsed.reviewMode === "string" ? parsed.reviewMode.trim().toLowerCase() : "";
+  const hookValid = rawHook === "" || VALID_HOOK_MODES.has(rawHook);
+  const reviewValid = rawReview === "" || VALID_REVIEW_MODES.has(rawReview);
+
+  return {
+    hookMode: VALID_HOOK_MODES.has(rawHook) ? rawHook : "normal",
+    reviewMode: VALID_REVIEW_MODES.has(rawReview) ? rawReview : "auto",
+    source: parsed.source === "auto" ? "auto" : "file",
+    reason: typeof parsed.reason === "string" ? parsed.reason : null,
+    expiresAt,
+    valid: hookValid && reviewValid,
+  };
+}
+
+export function writeRuntimeMode({
+  hookMode = "fast",
+  reviewMode = "single",
+  reason = "Detected slow hook execution",
+  source = "auto",
+  filePath = getDefaultRuntimeModePath(),
+  ttlMs = DEFAULT_RUNTIME_MODE_TTL_MS,
+  nowMs = Date.now(),
+} = {}) {
+  const safeHookMode = VALID_HOOK_MODES.has(String(hookMode).toLowerCase())
+    ? String(hookMode).toLowerCase()
+    : "normal";
+  const safeReviewMode = VALID_REVIEW_MODES.has(String(reviewMode).toLowerCase())
+    ? String(reviewMode).toLowerCase()
+    : "auto";
+  const data = {
+    hookMode: safeHookMode,
+    reviewMode: safeReviewMode,
+    source,
+    reason,
+    updatedAt: new Date(nowMs).toISOString(),
+    expiresAt: ttlMs > 0 ? new Date(nowMs + ttlMs).toISOString() : null,
+  };
+  mkdirSync(dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${nowMs}.tmp`;
+  writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+  renameSync(tmpPath, filePath);
+  return { filePath, ...data };
+}
+
+export function resolveEffectiveHookMode({ env = process.env, filePath = getDefaultRuntimeModePath(), nowMs = Date.now() } = {}) {
+  const envRaw = String(env.FEDERATED_HOOK_MODE ?? "").trim().toLowerCase();
+  if (envRaw && VALID_HOOK_MODES.has(envRaw)) {
+    const fileMode = readRuntimeMode({ filePath, nowMs });
+    return {
+      hookMode: envRaw,
+      reviewMode: String(env.FEDERATED_REVIEW_MODE ?? "").trim().toLowerCase() === "single" ? "single" : fileMode.reviewMode,
+      source: "env",
+      reason: `FEDERATED_HOOK_MODE=${envRaw}`,
+      filePath,
+    };
+  }
+  const fileMode = readRuntimeMode({ filePath, nowMs });
+  return {
+    ...fileMode,
+    reviewMode: VALID_REVIEW_MODES.has(String(env.FEDERATED_REVIEW_MODE ?? "").trim().toLowerCase())
+      ? String(env.FEDERATED_REVIEW_MODE).trim().toLowerCase()
+      : fileMode.reviewMode,
+    filePath,
+  };
 }

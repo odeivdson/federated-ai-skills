@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { getDefaultRuntimeModePath, resolveEffectiveHookMode, writeRuntimeMode } from "./hook-telemetry.mjs";
 
 export function whichBin(name, platform = process.platform) {
   try {
@@ -173,6 +174,9 @@ export function diagnoseHooksCore({
   }
   const vsCopilotDir = vsDirCandidates.find((d) => existsSync(d)) ?? vsDirCandidates[0];
 
+  const runtimeModePath = getDefaultRuntimeModePath(homeDir);
+  const effectiveMode = resolveEffectiveHookMode({ env: process.env, filePath: runtimeModePath });
+
   const runtime = {
     platform,
     nodeVersion: process.version,
@@ -182,7 +186,12 @@ export function diagnoseHooksCore({
     pwshVersion: getToolVersion("pwsh", ["--version"]),
     winPowerShellPath: platform === "win32" ? detectWindowsPowerShellFn() : null,
     bashPath: detectGitBash(platform, homeDir, localAppData),
-    hookMode: String(process.env.FEDERATED_HOOK_MODE || "normal").trim().toLowerCase() || "normal",
+    hookMode: effectiveMode.hookMode,
+    hookModeSource: effectiveMode.source,
+    hookModeReason: effectiveMode.reason,
+    reviewMode: effectiveMode.reviewMode,
+    runtimeModePath,
+    autoEnabledFastMode: false,
     readMaxLines: String(process.env.FEDERATED_READ_MAX_LINES ?? "500").trim() || "500",
   };
 
@@ -262,6 +271,37 @@ export function diagnoseHooksCore({
     configs.push(entry);
   }
 
+  const slowReason = (() => {
+    for (const c of configs) {
+      if (c.pwshTest?.status === 0 && c.pwshTest.ms > 1500) {
+        return `pwshTest=${c.pwshTest.ms}ms (>1500ms) on ${c.id}`;
+      }
+      if (c.directTest?.status === 0 && c.directTest.ms > 1000) {
+        return `directTest=${c.directTest.ms}ms (>1000ms) on ${c.id}`;
+      }
+    }
+    return null;
+  })();
+
+  if (slowReason && effectiveMode.source !== "env") {
+    try {
+      writeRuntimeMode({
+        filePath: runtimeModePath,
+        hookMode: "fast",
+        reviewMode: "single",
+        reason: slowReason,
+        source: "auto",
+      });
+      runtime.hookMode = "fast";
+      runtime.reviewMode = "single";
+      runtime.hookModeSource = "auto";
+      runtime.hookModeReason = slowReason;
+      runtime.autoEnabledFastMode = true;
+    } catch {
+      // Non-fatal: never fail diagnostics if home dir is read-only.
+    }
+  }
+
   const logs = scanLogs ? scanCopilotLogs([vsCopilotDir, join(homeDir, ".copilot")]) : [];
   return { runtime, configs, logs };
 }
@@ -269,8 +309,12 @@ export function diagnoseHooksCore({
 export function formatDiagnoseHooks(report) {
   const lines = ["=== Federated Hooks Diagnostic ==="];
   const r = report.runtime;
-  const hookFlags = r.hookMode || r.readMaxLines ? ` | mode=${r.hookMode || "normal"} | readMaxLines=${r.readMaxLines ?? "500"}` : "";
+  const modeSuffix = r.hookModeSource ? ` (${r.hookModeSource})` : "";
+  const hookFlags = r.hookMode || r.readMaxLines ? ` | mode=${r.hookMode || "normal"}${modeSuffix} | readMaxLines=${r.readMaxLines ?? "500"}` : "";
   lines.push(`ENV: ${r.platform} | node=${r.nodeVersion} | exec=${r.nodeExecPath}${hookFlags}`);
+  if (r.autoEnabledFastMode && r.runtimeModePath) {
+    lines.push(`AUTO_TUNED: saved fast/single mode to ${r.runtimeModePath} (${r.hookModeReason}; edit file or set FEDERATED_HOOK_MODE=normal to override).`);
+  }
   const psLabel = r.pwshVersion
     ? `${r.pwshVersion} (${r.pwshPath})`
     : r.winPowerShellPath
