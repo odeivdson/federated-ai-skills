@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Progressive tool disclosure profiles for bundled MCP servers and their required environment variable names (names only; never values).",
+  "profiles": {
+    "core": ["mcp-git-hosting", "mcp-jira"],
+    "jira": ["mcp-jira", "mcp-confluence-docs"],
+    "backend": ["mcp-git-hosting", "mcp-jira", "mcp-postgres-redis", "mcp-observability"],
+    "data": ["mcp-data-readonly", "mcp-postgres-redis", "mcp-messaging-brokers"],
+    "ops": ["mcp-observability", "mcp-freshservice", "mcp-git-hosting"],
+    "full": [
+      "mcp-confluence-docs",
+      "mcp-data-readonly",
+      "mcp-freshservice",
+      "mcp-git-hosting",
+      "mcp-jira",
+      "mcp-messaging-brokers",
+      "mcp-observability",
+      "mcp-postgres-redis"
+    ]
+  },
+  "requiredEnvByServer": {
+    "mcp-jira": ["JIRA_BASE_URL", "JIRA_API_TOKEN"],
+    "mcp-confluence-docs": ["CONFLUENCE_BASE_URL", "CONFLUENCE_API_TOKEN"],
+    "mcp-git-hosting": ["GITHUB_TOKEN"],
+    "mcp-postgres-redis": ["DATABASE_URL"],
+    "mcp-data-readonly": ["DATA_READONLY_DSN"],
+    "mcp-messaging-brokers": ["BROKER_URL"],
+    "mcp-observability": ["OBSERVABILITY_BASE_URL"],
+    "mcp-freshservice": ["FRESHSERVICE_DOMAIN", "FRESHSERVICE_API_KEY"]
+  }
+}

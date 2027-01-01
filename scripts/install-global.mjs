@@ -623,7 +623,23 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
   };
 }
 
-export function syncMcpConfigs(homeDir = homedir(), { root = ROOT, targets = ["copilot", "cursor", "claude"], dryRun = false } = {}) {
+export function loadMcpProfile(profileName, root = ROOT) {
+  if (!profileName || profileName === "full") return null;
+  const profilesPath = resolve(root, "schemas", "mcp-profiles.json");
+  if (!existsSync(profilesPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(profilesPath, "utf8"));
+    const allowed = parsed?.profiles?.[profileName];
+    return Array.isArray(allowed) ? new Set(allowed) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function syncMcpConfigs(
+  homeDir = homedir(),
+  { root = ROOT, targets = ["copilot", "cursor", "claude"], profile = null, dryRun = false } = {},
+) {
   const generatedPath = join(homeDir, ".agents", "mcp-config.json");
   const examplePath = resolve(root, "mcps", "mcp-config.example.json");
   let sourceServers = {};
@@ -640,20 +656,32 @@ export function syncMcpConfigs(homeDir = homedir(), { root = ROOT, targets = ["c
       };
     }
   } else {
-    return { synced: [], skipped: [] };
+    return { synced: [], skipped: [], profile: profile || "full" };
   }
 
-  const targetFiles = {
-    copilot: join(homeDir, ".copilot", "mcp-config.json"),
-    cursor: join(homeDir, ".cursor", "mcp.json"),
-    claude: join(homeDir, ".claude.json"),
+  const allowedSet = loadMcpProfile(profile, root);
+  if (allowedSet) {
+    sourceServers = Object.fromEntries(
+      Object.entries(sourceServers).filter(([name]) => allowedSet.has(name)),
+    );
+  }
+
+  const targetDefs = {
+    copilot: { file: join(homeDir, ".copilot", "mcp-config.json"), key: "mcpServers" },
+    cursor: { file: join(homeDir, ".cursor", "mcp.json"), key: "mcpServers" },
+    claude: { file: join(homeDir, ".claude.json"), key: "mcpServers" },
+    antigravity: { file: join(homeDir, ".gemini", "antigravity", "mcp_config.json"), key: "mcpServers" },
+    gemini: { file: join(homeDir, ".gemini", "settings.json"), key: "mcpServers" },
+    codex: { file: join(homeDir, ".codex", "mcp.json"), key: "mcpServers" },
+    vscode: { file: resolve(root, ".vscode", "mcp.json"), key: "servers" },
   };
 
   const synced = [];
   const skipped = [];
   for (const id of targets) {
-    const file = targetFiles[id];
-    if (!file) continue;
+    const def = targetDefs[id];
+    if (!def) continue;
+    const { file, key } = def;
     let existing = {};
     if (existsSync(file)) {
       try {
@@ -663,21 +691,21 @@ export function syncMcpConfigs(homeDir = homedir(), { root = ROOT, targets = ["c
         continue;
       }
     }
-    const existingServers = existing?.mcpServers && typeof existing.mcpServers === "object" ? { ...existing.mcpServers } : {};
+    const existingServers = existing?.[key] && typeof existing[key] === "object" ? { ...existing[key] } : {};
     const added = [];
-    for (const [name, def] of Object.entries(sourceServers)) {
+    for (const [name, serverDef] of Object.entries(sourceServers)) {
       if (!(name in existingServers)) {
-        existingServers[name] = def;
+        existingServers[name] = serverDef;
         added.push(name);
       }
     }
     if (!dryRun && added.length > 0) {
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, `${JSON.stringify({ ...existing, mcpServers: existingServers }, null, 2)}\n`, "utf8");
+      writeFileSync(file, `${JSON.stringify({ ...existing, [key]: existingServers }, null, 2)}\n`, "utf8");
     }
-    synced.push({ id, file, added });
+    synced.push({ id, file, key, added });
   }
-  return { synced, skipped };
+  return { synced, skipped, profile: profile || "full" };
 }
 
 export function getInstallStatus(toolId, homeDir = homedir(), { root = ROOT } = {}) {
@@ -829,6 +857,7 @@ function main() {
   const buildMcps = args.includes("--build-mcps") || (installAll && !skipMcps);
   const syncMcp = args.includes("--sync-mcp");
   const printMcp = args.includes("--print-mcp");
+  const mcpProfile = getArg("--profile");
 
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
   const targetsArg = getArg("--targets");
@@ -913,8 +942,9 @@ function main() {
   }
 
   if (syncMcp) {
-    const syncRes = syncMcpConfigs(homeDir, { root: ROOT, targets: effectiveTargets, dryRun });
+    const syncRes = syncMcpConfigs(homeDir, { root: ROOT, targets: effectiveTargets, profile: mcpProfile, dryRun });
     const modeLabel = dryRun ? "[dry-run] Would sync" : "Synced";
+    logInfo(`MCP profile: ${syncRes.profile}`);
     for (const s of syncRes.synced) {
       logInfo(`${modeLabel} MCP config for '${s.id}' -> ${s.file} (added: ${s.added.length > 0 ? s.added.join(", ") : "none — already up-to-date"}).`);
     }

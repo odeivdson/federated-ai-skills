@@ -456,8 +456,30 @@ export function checkMcpRegistration({ homeDir = homedir(), root = ROOT } = {}) 
     }
   }
 
+  const env = process.env;
+  let requiredEnvByServer = {};
+  const profilesPath = resolve(root, "schemas", "mcp-profiles.json");
+  if (existsSync(profilesPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(profilesPath, "utf8"));
+      requiredEnvByServer = parsed?.requiredEnvByServer ?? {};
+    } catch {
+      requiredEnvByServer = {};
+    }
+  }
+
   const registeredServers = [...registeredSet].sort();
   const missingServers = expectedServers.filter((s) => !registeredSet.has(s));
+  const missingEnvVars = {};
+  for (const server of registeredServers) {
+    const req = requiredEnvByServer[server];
+    if (!Array.isArray(req)) continue;
+    const missing = req.filter((name) => !env[name]);
+    if (missing.length > 0) {
+      missingEnvVars[server] = missing;
+    }
+  }
+
   return {
     sourcePath,
     expectedServers,
@@ -465,6 +487,7 @@ export function checkMcpRegistration({ homeDir = homedir(), root = ROOT } = {}) 
     byTarget,
     registeredServers,
     missingServers,
+    missingEnvVars,
   };
 }
 

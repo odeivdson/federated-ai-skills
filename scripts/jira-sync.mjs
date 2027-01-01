@@ -419,7 +419,40 @@ async function main(argv = process.argv.slice(2)) {
     process.exit(res.ok ? 0 : 1);
   }
 
-  console.error("Usage: node scripts/jira-sync.mjs <meta|validate|sync> [options]");
+  if (cmd === "get") {
+    const issueKey = getFlag(argv, "--issue");
+    if (!issueKey) {
+      console.error("Usage: node scripts/jira-sync.mjs get --issue <KEY> [--json]");
+      process.exit(1);
+    }
+    const cfg = getJiraConfig();
+    const issue = await jiraFetch(
+      cfg,
+      `/issue/${encodeURIComponent(issueKey)}?fields=summary,status,issuetype,priority,assignee,labels,description`,
+    );
+    const f = issue?.fields ?? {};
+    const out = {
+      key: issue?.key ?? issueKey,
+      summary: f.summary ?? null,
+      status: f.status?.name ?? null,
+      issueType: f.issuetype?.name ?? null,
+      priority: f.priority?.name ?? null,
+      assignee: f.assignee?.displayName ?? null,
+      labels: Array.isArray(f.labels) ? f.labels : [],
+      description: f.description ?? null,
+    };
+    if (asJson) {
+      console.log(JSON.stringify(out, null, 2));
+    } else {
+      console.log(`# ${out.key}: ${out.summary || "(no summary)"}`);
+      console.log(`- **Type:** ${out.issueType || "unknown"} | **Status:** ${out.status || "unknown"} | **Priority:** ${out.priority || "none"}`);
+      if (out.assignee) console.log(`- **Assignee:** ${out.assignee}`);
+      if (out.labels.length > 0) console.log(`- **Labels:** ${out.labels.join(", ")}`);
+    }
+    return;
+  }
+
+  console.error("Usage: node scripts/jira-sync.mjs <meta|get|validate|sync> [options]");
   process.exit(1);
 }
 
