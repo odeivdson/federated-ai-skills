@@ -153,14 +153,18 @@ export function proveChange({ cwd = process.cwd(), testFile, cmd, baseRef = null
 
   const beforeFailed = before.exitCode !== 0;
   const afterPassed = after.exitCode === 0;
+  const beforeCmdMissing =
+    before.exitCode === 127 ||
+    /\bis not recognized as (?:an internal or external command|the name of a cmdlet)\b/i.test(before.tail || "");
+
   let status = "PROVED";
   let message = "PROVED: red before, green after";
   if (before.timedOut) {
     status = "REFUSED";
     message = `REFUSED: test timed out on base commit after ${timeoutMs}ms`;
-  } else if (before.exitCode === 127) {
+  } else if (beforeCmdMissing) {
     status = "REFUSED";
-    message = "REFUSED: test command not found in clean worktree (exit 127) — missing node_modules/venv or command not on PATH";
+    message = `REFUSED: test command not found in clean worktree (exit ${before.exitCode}) — missing node_modules/venv or command not on PATH`;
   } else if (!beforeFailed) {
     status = "REFUSED";
     message = "REFUSED: test passes without your change";

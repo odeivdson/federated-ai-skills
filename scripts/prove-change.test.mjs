@@ -120,7 +120,11 @@ describe("prove-change", () => {
       });
       assert.equal(res.ok, false);
       assert.equal(res.status, "REFUSED");
-      assert.equal(res.beforeExitCode, 127);
+      if (process.platform === "win32") {
+        assert.notEqual(res.beforeExitCode, 0);
+      } else {
+        assert.equal(res.beforeExitCode, 127);
+      }
       assert.match(res.message, /command not found/i);
     } finally {
       rmSync(root, { recursive: true, force: true });
