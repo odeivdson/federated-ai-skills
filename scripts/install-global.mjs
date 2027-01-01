@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseContextYaml } from "./check-context.mjs";
-import { checkIdeHooksHealth } from "./doctor.mjs";
+import { checkIdeHooksHealth, diagnoseHooks } from "./doctor.mjs";
 import { resolveBody } from "./export-ide.mjs";
 import { installMcps, loadMcpProfile, syncMcpConfigs } from "./install-mcp.mjs";
 
@@ -815,6 +815,16 @@ function main() {
         logInfo(`Hooks health: [OK] (${hookHealth.checked.join(", ")})`);
       } else {
         logInfo(`Hooks health: [FAIL] ${hookHealth.errors.join("; ")}`);
+      }
+      try {
+        const diag = diagnoseHooks({ homeDir, root: ROOT, scanLogs: false });
+        if (diag?.runtime?.autoEnabledFastMode) {
+          logInfo(
+            `Runtime auto-tuned: saved fast/single mode to ${diag.runtime.runtimeModePath} (${diag.runtime.hookModeReason}; edit file or set FEDERATED_HOOK_MODE=normal to override).`,
+          );
+        }
+      } catch {
+        // Non-fatal: never fail installation on optional latency auto-tuning.
       }
     }
   }
