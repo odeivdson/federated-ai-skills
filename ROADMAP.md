@@ -31,8 +31,10 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 - [x] **v1.6.0 — Spec-First MVP & Phase 2, Latency Auto-Tuning, Fast Review & MCP Hardening**
   - Published GitHub Release [`v1.6.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v1.6.0)
 - [x] **v1.7.0 — Offline Eval Fixtures & CI Gate (29/29)**
-  - `29/29` scored offline regression fixtures under `examples/evals/fixtures/` (including `jira-story-alignment-eval.md`), enforced automatically via `run-evals.mjs --fixtures examples/evals/fixtures` in `ci-validate.yml` and `package.json`
+  - Published GitHub Release [`v1.7.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v1.7.0); `29/29` scored offline regression fixtures under `examples/evals/fixtures/` (including `jira-story-alignment-eval.md`), enforced automatically via `run-evals.mjs --fixtures examples/evals/fixtures` in `ci-validate.yml` and `package.json`
+- [x] **v2.0.0 — Full Harness & Core Script Modularization**
+  - Extracted `hook-input.mjs`, `hook-state.mjs`, `hook-stop.mjs` (`hook-guard.mjs`: 1,182 → 691 lines), centralized `HOOK_GUARD_HELPERS` (13 helpers), extracted `trace-service-flow-scanners.mjs`, `doctor-checks.mjs`, `analyze-sql-proc-callers.mjs`, and split `hook-guard.test.mjs` into focused core + lifecycle suites (clean-install verified with 0 missing transitive imports).
 
 ## Next Milestones
 
-- **v2.0.0** — Finish modularizing the remaining rule groups inside `scripts/hook-guard.mjs` into sibling zero-dependency modules wired directly to `schemas/hook-permissions.json` and `scripts/hook-remediation.mjs`.
+- **v2.1.0** — Expand `spec-followup.mjs` with optional read-only `gh issue create --dry-run` preview and add a single `--strict-json` CI check validating `docs/script-output-contract.md` across all JSON-emitting scripts.

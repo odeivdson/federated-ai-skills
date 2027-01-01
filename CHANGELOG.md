@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-01
+
+### Changed
+- **Hook Harness Modularization (`hook-guard.mjs`: 1,182 → 691 lines):** Extracted `scripts/hook-input.mjs` (dialect detection, payload normalization, path guards, report classifiers), `scripts/hook-state.mjs` (session state persistence & strategic-compact counter), and `scripts/hook-stop.mjs` (Stop-hook evidence/test gate, outcome inference, and auto `_runs.jsonl` recording).
+- **Single Source of Truth for Hook Helpers:** Centralized `HOOK_GUARD_HELPERS` (13 sibling modules) in `scripts/doctor-diagnose.mjs`, eliminating drift between `doctor.mjs` and `doctor-diagnose.mjs`.
+- **Core Script Modularization (zero behavior change):**
+  - `scripts/trace-service-flow.mjs` (1,006 → 765 lines): extracted `scripts/trace-service-flow-scanners.mjs`.
+  - `scripts/doctor.mjs` (925 → 780 lines): extracted `scripts/doctor-checks.mjs` (`checkInstallParity`, `checkMcpRegistration`).
+  - `scripts/analyze-sql-proc.mjs` (903 → 789 lines): extracted `scripts/analyze-sql-proc-callers.mjs`.
+- **Test Suite Split:** Split `scripts/hook-guard.test.mjs` (1,646 lines) into core (`hook-guard.test.mjs`) and lifecycle (`hook-guard-lifecycle.test.mjs`) suites sharing `scripts/hook-guard-fixtures.mjs` (excluded from published npm tarball).
+- **Documentation Sync:** Updated root `README.md` (`53 scripts`), `scripts/README.md` (53/53 production scripts indexed), and `ROADMAP.md`.
+
+### Verified
+- Clean-install smoke test into empty temp `HOME` (`install-global.mjs --all --no-mcps` → `~/.agents/scripts/doctor.mjs --diagnose-hooks`): zero `MISSING_HELPERS`, zero missing transitive imports across all 42 `UTILITY_SCRIPTS`.
+
 ## [1.7.0] - 2027-01-01
 
 ### Added
