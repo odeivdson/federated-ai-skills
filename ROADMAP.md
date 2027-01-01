@@ -1,0 +1,36 @@
+# Product Roadmap — `federated-ai-skills`
+
+Tracks productization milestones across the **36 identified gaps + Verification Pattern bonus**, executed in 7 semantic phases.
+
+## Completed (Phases 1–7)
+
+- [x] **Phase 1 — Governance & Verification Pattern** (`#11–#15`, bonus)
+  - `CODE_OF_CONDUCT.md`, `.github/dependabot.yml`, `.github/CODEOWNERS`
+  - `.github/ISSUE_TEMPLATE/*`, `.github/PULL_REQUEST_TEMPLATE.md`
+  - `templates/verification-report-template.md`
+- [x] **Phase 2 — Multi-OS CI, Evals Gate & Release Pipeline** (`#2, #3, #5–#10`)
+  - `run-evals.mjs` gate + cross-OS/Node 20 matrix in `.github/workflows/ci-validate.yml`
+  - Tag-triggered `.github/workflows/release.yml` packaging `mcps/packages/*/dist`
+- [x] **Phase 3 — Root `package.json` & Unified CLI** (`#1, #4, #20`)
+  - Zero-dependency `package.json` + `scripts/cli.mjs` (`install`, `doctor`, `upgrade`, `evals`, `validate`, `lint`, `export`, `uninstall`)
+- [x] **Phase 4 — Progressive Tool Disclosure & Cross-IDE MCP** (`#16–#19, #31`)
+  - `schemas/mcp-profiles.json` (`core`, `jira`, `backend`, `data`, `ops`, `full`) + `--profile <name>`
+  - `--sync-mcp` targets for `antigravity`, `gemini`, `codex`, and `.vscode/mcp.json` (`servers` key)
+  - Required MCP env var name checks (names only) in `doctor.mjs`
+  - Read-only `jira-sync.mjs get --issue <KEY>` fallback
+- [x] **Phase 5 — Declarative Harness Policies & Scoping** (`#21, #32–#34, #36`)
+  - `schemas/hook-permissions.json` (`allow`/`ask`/`deny`, `retryPolicy`, `purposeBuiltToolHints`)
+  - Extracted `scripts/hook-remediation.mjs` helper + `docs/instruction-scoping.md`
+- [x] **Phase 6 — Automated Quality & Drift Audits** (`#22–#26, #35`)
+  - `scripts/check-links.mjs` (148 markdown files checked, caught real broken PR template link)
+  - `scripts/check-drift.mjs` (deterministic `autoDream` parity audit)
+  - `scripts/run-evals.mjs --fixtures <dir>` offline scoring + `docs/script-output-contract.md`
+- [x] **Phase 7 — Product Documentation & Matrices** (`#27–#30`)
+  - Complete `scripts/README.md` index + `skills/README.md` Skill → Script matrix
+  - `docs/benchmarks.md`, `docs/troubleshooting.md`, and this `ROADMAP.md`
+
+## Next Milestones
+
+- **v1.6.0** — Cut first signed Git tag (`v1.6.0`) to publish the first automated GitHub Release and tarball via `release.yml`; add `npm` publication readiness check.
+- **v1.7.0** — Expand offline eval fixtures (`examples/evals/fixtures/`) for the top 10 highest-risk skills (`critical-evidence-gate`, `db-migration-safety`, `security-threat-model`, `jira-story-alignment`).
+- **v2.0.0** — Finish modularizing the remaining rule groups inside `scripts/hook-guard.mjs` into sibling zero-dependency modules wired directly to `schemas/hook-permissions.json` and `scripts/hook-remediation.mjs`.

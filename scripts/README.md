@@ -27,6 +27,27 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `run-log.mjs` | Records and summarizes local pipeline verdicts/rounds (`record` / `summary`, optional `--repo <name>`) out-of-repo under `<artifactsBaseDir>/_runs.jsonl` (or `<cwd>/.ai/runs.jsonl` if present) |
 | `run-evals.mjs` | Zero-dependency golden eval runner & structural validator checking all `examples/evals/*-eval.md` files against `catalog.json`, required sections, and `examples/evals/README.md` (`--summary` / `--json`) |
 | `feedback-reporter.mjs` | Builds strict allowlisted, PII/secret-free JSON feedback payloads ([`feedback-event.schema.json`](../schemas/feedback-event.schema.json)) from `run-log.mjs` and `hook-guard.mjs --stats`; requires explicit `--confirm` after user consent |
+| `hook-remediation.mjs` | Extracted helper loading [`schemas/hook-permissions.json`](../schemas/hook-permissions.json), formatting LLM-friendly remediation messages (`reason` + `safeNextCommand`), checking retry safety, and nudging purpose-built tools over raw shell dumps |
+
+## CLI, Install, Governance & Internal Scripts
+
+| Script | Purpose |
+| :--- | :--- |
+| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|export\|uninstall`) exposed via root `package.json` |
+| `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-manifest.json` |
+| `install-renderers.mjs` | Shared IDE renderer helpers for frontmatter, hooks, and target path resolution |
+| `export-ide.mjs` | Exports repository-scoped instructions, agents, templates, hooks, and MCP configs for a target IDE |
+| `doctor.mjs` | Diagnoses catalog, context, MCP registration + required env var names, hook health/latency, cross-IDE parity, and `--insights` |
+| `check-updates.mjs` | Checks installed catalog version drift and update guidance |
+| `check-context.mjs` | Validates `.ai/context.yaml` readiness against `schemas/context-contract.schema.json` |
+| `validate-repo.mjs` | Validates skills, agents, placeholders, catalog sync, and sanitization invariants |
+| `lint-repo.mjs` | Lints all root `.mjs` scripts and `mcps/` TypeScript packages |
+| `sync-catalog.mjs` | Regenerates or checks (`--check`) `catalog.json` |
+| `check-drift.mjs` | Deterministic drift audit checking `package.json` ↔ `catalog.json` parity, duplicates, and `schemas/mcp-profiles.json` alignment |
+| `check-links.mjs` | Checks internal relative Markdown links across the repository (ignoring external URLs and code fences) |
+| `verify-evidence.mjs` | Validates structured evidence reports against required sections |
+| `extract-versions.mjs` | Extracts package/service versions from manifests for release notes and Change Requests |
+| `parse-test-results-xray.mjs` | Parses test runner XML/JSON reports into Xray-ready result summaries |
 
 ## Lifecycle Hooks Matrix
 

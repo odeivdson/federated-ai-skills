@@ -80,3 +80,22 @@ flowchart LR
 | [`tech-debt-business-case`](tech-debt-business-case/SKILL.md) | Translates technical debt into impact-ranked business cases and sprint-ready proposals | `stable` |
 | [`executive-bluf-star`](executive-bluf-star/SKILL.md) | Drafts evidence-based BLUF executive updates and STAR impact narratives | `stable` |
 | [`tl-mentoring-feedback`](tl-mentoring-feedback/SKILL.md) | Turns recurring PR patterns into constructive SBI mentoring feedback and growth plans | `stable` |
+
+## Skill → Deterministic Script Quick Matrix
+
+| Skill(s) | Primary Script(s) |
+| :--- | :--- |
+| `feature-kickoff`, `jira-story-alignment` | [`jira-sync.mjs`](../scripts/jira-sync.mjs) (`meta`, `get`, `validate`, `sync`) |
+| `contract-evolution-check` | [`diff-contracts.mjs`](../scripts/diff-contracts.mjs) |
+| `db-migration-safety` | [`check-db-migration.mjs`](../scripts/check-db-migration.mjs) |
+| `iac-terraform-helm-review` | [`check-iac.mjs`](../scripts/check-iac.mjs) |
+| `god-class-decomposition` | [`scan-god-classes.mjs`](../scripts/scan-god-classes.mjs) |
+| `dependency-upgrade-triage` | [`check-deps.mjs`](../scripts/check-deps.mjs) |
+| `ci-pipeline-failure-triage` | [`log-digest.mjs`](../scripts/log-digest.mjs) |
+| `camunda-bpmn-authority` | [`check-bpmn.mjs`](../scripts/check-bpmn.mjs), [`diff-bpmn-summary.mjs`](../scripts/diff-bpmn-summary.mjs) |
+| `legacy-impact-map` | [`analyze-sql-proc.mjs`](../scripts/analyze-sql-proc.mjs), [`trace-service-flow.mjs`](../scripts/trace-service-flow.mjs) |
+| `local-evidence-pack`, `critical-evidence-gate` | [`verify-evidence.mjs`](../scripts/verify-evidence.mjs), [`artifact-path.mjs`](../scripts/artifact-path.mjs), [`parse-test-results-xray.mjs`](../scripts/parse-test-results-xray.mjs) |
+| `change-request-prep`, `release-status-briefing` | [`extract-versions.mjs`](../scripts/extract-versions.mjs) |
+| `repo-bootstrap` | [`repo-snapshot.mjs`](../scripts/repo-snapshot.mjs), [`check-context.mjs`](../scripts/check-context.mjs) |
+| Code review / PR triage | [`pr-triage.mjs`](../scripts/pr-triage.mjs), [`prove-change.mjs`](../scripts/prove-change.mjs), [`check-repo-hygiene.mjs`](../scripts/check-repo-hygiene.mjs) |
+

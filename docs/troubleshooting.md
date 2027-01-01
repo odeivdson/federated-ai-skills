@@ -1,0 +1,37 @@
+# Troubleshooting & FAQ
+
+## 1. Hooks feel slow or time out on Windows
+- **Cause:** PowerShell (`pwsh` / `powershell.exe`) startup combined with real-time antivirus/EDR scanning adds `2–3 s` per invocation.
+- **Fix:**
+  1. Run `node scripts/doctor.mjs --diagnose-hooks` to measure `pwsh` vs direct `node`.
+  2. Set `FEDERATED_HOOK_MODE=fast` in your environment to skip non-critical `PostToolUse` scans and `large-read-guard` when working on large legacy repos.
+
+## 2. `large-read-guard` blocked a file read
+- **Cause:** Unranged reads above `FEDERATED_READ_MAX_LINES` (default `500` lines) waste context tokens.
+- **Fix:** Read with explicit `StartLine`/`EndLine` (or `offset`/`limit`), use `node scripts/log-digest.mjs` for logs, or set `FEDERATED_READ_MAX_LINES=0` to disable only this guard.
+
+## 3. PowerShell `Env:` listing blocked by secret guard
+- **Fix:** Query **variable names only** (`Get-ChildItem Env: | Where-Object { $_.Name -match 'JIRA' } | Select-Object -ExpandProperty Name`). Value dumps and chained commands remain blocked by design (`SECURITY.md`).
+
+## 4. Cannot run the Jira MCP server in a restricted environment
+- **Fix:** Use the zero-dependency REST CLI fallback:
+  ```bash
+  node scripts/jira-sync.mjs get --issue PROJ-123 --json
+  node scripts/jira-sync.mjs meta --project PROJ
+  node scripts/jira-sync.mjs validate --file plan.json
+  node scripts/jira-sync.mjs sync --file plan.json        # dry-run by default
+  ```
+
+## 5. Too many MCP tools cluttering agent context
+- **Fix:** Sync a lean profile instead of all 8 servers:
+  ```bash
+  node scripts/install-global.mjs --sync-mcp --profile core
+  ```
+  Available profiles live in [`schemas/mcp-profiles.json`](../schemas/mcp-profiles.json) (`core`, `jira`, `backend`, `data`, `ops`, `full`).
+
+## 6. Clean uninstall or reset
+```bash
+node scripts/cli.mjs uninstall --dir <target-dir> --dry-run
+node scripts/cli.mjs uninstall --dir <target-dir>
+```
+Only files recorded in `.federated-manifest.json` are removed; user configs are untouched.
