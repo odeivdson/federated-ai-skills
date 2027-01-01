@@ -84,6 +84,21 @@ Copy [`mcps/mcp-config.example.json`](mcps/mcp-config.example.json) (or use the 
 
 ---
 
+## 1-Minute Example
+
+```bash
+# Deterministic PR triage (zero tokens spent reading raw diffs)
+node ~/.agents/scripts/pr-triage.mjs --base origin/main
+
+# Idempotent Jira Story + subtask batch sync (dry-run default before --apply)
+node ~/.agents/scripts/jira-sync.mjs sync --file plan.json
+
+# Consolidated usage, hook latency, MCP registration, and cross-IDE sync parity
+node ~/.agents/scripts/doctor.mjs --insights
+```
+
+---
+
 ## Local Validation
 
 ```bash
@@ -93,7 +108,7 @@ node scripts/lint-repo.mjs
 node scripts/sync-catalog.mjs --check          # or --write --bump
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) to add or update skills, scripts, or templates.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md), and [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
