@@ -29,6 +29,19 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 
 ## Lifecycle Hooks Matrix
 
+```mermaid
+flowchart TD
+  SS["SessionStart<br/>7d signals + auto-resume"] --> PRE["PreToolUse"]
+  PRE -->|"deny"| BLK["secret / env-dump / theater-test<br/>report-dest / large-read*"]
+  PRE -->|"force_ask"| HITL["hitl-file / hitl-command"]
+  PRE -->|"allow"| TOOL["Tool Execution"]
+  TOOL --> POST["PostToolUse<br/>1x stateCtx I/O"]
+  POST -->|"warn"| WARN["hygiene* / bpmn / evidence-gate<br/>strategic-compact* (max 3)"]
+  POST --> STOP["Stop<br/>test-after-edit + verify-evidence<br/>auto-record _runs.jsonl"]
+```
+
+> `*` Skipped when `FEDERATED_HOOK_MODE=fast` (recommended on restricted Windows antivirus/EDR disks). Set `FEDERATED_READ_MAX_LINES=0` to disable only `large-read-guard`.
+
 `hook-guard.mjs` is auto-merged safely (preserving user settings/hooks) and checked by `node scripts/doctor.mjs` (`ide-hooks`, `sync-parity`, `--diagnose-hooks`, `--insights [--repo <name>]`, `--ack-signals [--repo <name>]`):
 
 | Harness / Surface | Global Config | Repo Export (`--include-hooks`) | Notes |

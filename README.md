@@ -18,6 +18,16 @@ A **domain-agnostic, modular catalog of AI Skills, Agents, MCP Servers, and dete
 - **Deterministic Scripts Before Raw Reading:** Zero-dependency Node.js ESM helpers (`ADR-0001`) triage diffs, trace microservices/SQL/BPMN, check contracts/migrations/IaC, and batch-sync Jira before bulky files ever touch the LLM context.
 - **Anti-Bias & Safety Enforcement:** Cross-IDE lifecycle hooks (`hook-guard.mjs`) enforce secret protection, out-of-repo report paths, evidence verification, HITL checkpoints, and unranged large-read protection (`large-read-guard`).
 
+```mermaid
+flowchart LR
+  Dev["Developer Prompt"] --> Orch["engineering-orchestrator"]
+  Orch --> Hooks["PreToolUse Hooks<br/>secrets / HITL / large-read"]
+  Hooks --> Scripts["Deterministic .mjs Scripts<br/>triage / SQL / flow / contracts"]
+  Scripts --> Exec["Lazy-Loaded Skills + MCPs<br/>code / Jira / DB / logs"]
+  Exec --> Gate["Stop Gate<br/>verify-evidence + tests"]
+  Gate --> Out["Out-of-Repo Reports<br/>+ _runs.jsonl Telemetry"]
+```
+
 ---
 
 ## Repository Map
