@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   checkIdeHooksHealth,
   checkInstallParity,
+  checkMcpRegistration,
   collectInsights,
   diagnoseHooks,
   formatDiagnoseHooks,
@@ -478,6 +479,39 @@ describe("checkInstallParity and collectInsights", () => {
 
       const ins = await collectInsights({ root: globalRoot, homeDir: fakeHome, baseDir: artifactsDir, cwd: globalRoot });
       assert.ok(ins.recommendations.some((r) => r.includes("Detected 1 hook timeout warning(s)")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("checks MCP server registration across IDE configs and flags missing servers", () => {
+    const tmp = makeTempDir();
+    const fakeHome = path.join(tmp, "home");
+    try {
+      writeFile(
+        fakeHome,
+        ".agents/mcp-config.json",
+        JSON.stringify({ mcpServers: { "mcp-jira": { command: "node", args: [] }, "mcp-git-hosting": { command: "node", args: [] } } }),
+      );
+      writeFile(
+        fakeHome,
+        ".copilot/mcp-config.json",
+        JSON.stringify({ mcpServers: { "mcp-jira": { command: "node", args: [] } } }),
+      );
+
+      const partial = checkMcpRegistration({ homeDir: fakeHome, root: tmp });
+      assert.equal(partial.inspectedFiles, 1);
+      assert.deepEqual(partial.registeredServers, ["mcp-jira"]);
+      assert.deepEqual(partial.missingServers, ["mcp-git-hosting"]);
+
+      writeFile(
+        fakeHome,
+        ".cursor/mcp.json",
+        JSON.stringify({ mcpServers: { "mcp-git-hosting": { command: "node", args: [] } } }),
+      );
+      const complete = checkMcpRegistration({ homeDir: fakeHome, root: tmp });
+      assert.equal(complete.inspectedFiles, 2);
+      assert.deepEqual(complete.missingServers, []);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

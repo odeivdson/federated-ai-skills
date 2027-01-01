@@ -623,6 +623,63 @@ export function installMcps(homeDir = homedir(), { root = ROOT, dryRun = false, 
   };
 }
 
+export function syncMcpConfigs(homeDir = homedir(), { root = ROOT, targets = ["copilot", "cursor", "claude"], dryRun = false } = {}) {
+  const generatedPath = join(homeDir, ".agents", "mcp-config.json");
+  const examplePath = resolve(root, "mcps", "mcp-config.example.json");
+  let sourceServers = {};
+  if (existsSync(generatedPath)) {
+    sourceServers = JSON.parse(readFileSync(generatedPath, "utf8"))?.mcpServers ?? {};
+  } else if (existsSync(examplePath)) {
+    const cfg = JSON.parse(readFileSync(examplePath, "utf8"));
+    for (const [name, server] of Object.entries(cfg.mcpServers ?? {})) {
+      sourceServers[name] = {
+        ...server,
+        args: (server.args ?? []).map((arg) =>
+          arg.startsWith("mcps/") ? join(homeDir, ".agents", arg).replaceAll("\\", "/") : arg,
+        ),
+      };
+    }
+  } else {
+    return { synced: [], skipped: [] };
+  }
+
+  const targetFiles = {
+    copilot: join(homeDir, ".copilot", "mcp-config.json"),
+    cursor: join(homeDir, ".cursor", "mcp.json"),
+    claude: join(homeDir, ".claude.json"),
+  };
+
+  const synced = [];
+  const skipped = [];
+  for (const id of targets) {
+    const file = targetFiles[id];
+    if (!file) continue;
+    let existing = {};
+    if (existsSync(file)) {
+      try {
+        existing = JSON.parse(readFileSync(file, "utf8"));
+      } catch {
+        skipped.push({ id, file, reason: "invalid-json" });
+        continue;
+      }
+    }
+    const existingServers = existing?.mcpServers && typeof existing.mcpServers === "object" ? { ...existing.mcpServers } : {};
+    const added = [];
+    for (const [name, def] of Object.entries(sourceServers)) {
+      if (!(name in existingServers)) {
+        existingServers[name] = def;
+        added.push(name);
+      }
+    }
+    if (!dryRun && added.length > 0) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify({ ...existing, mcpServers: existingServers }, null, 2)}\n`, "utf8");
+    }
+    synced.push({ id, file, added });
+  }
+  return { synced, skipped };
+}
+
 export function getInstallStatus(toolId, homeDir = homedir(), { root = ROOT } = {}) {
   const targetDir = getTargetDirForTool(toolId, homeDir);
   const manifestPath = join(targetDir, MANIFEST_FILENAME);
@@ -726,6 +783,7 @@ function printUsage() {
       "  --no-clean            Keep previously installed managed files not in current catalog",
       "  --no-mcps             Skip copying mcps/ into ~/.agents/mcps",
       "  --build-mcps          Run npm ci/install && npm run build inside ~/.agents/mcps",
+      "  --sync-mcp            Merge missing bundled MCP servers into IDE configs (copilot, cursor, claude)",
       "  --print-mcp           Print generated ~/.agents/mcp-config.json to stdout",
       "  -h, --help            Show this help",
     ].join("\n"),
@@ -769,6 +827,7 @@ function main() {
   const installAll = args.includes("--all");
   const skipMcps = args.includes("--no-mcps");
   const buildMcps = args.includes("--build-mcps") || (installAll && !skipMcps);
+  const syncMcp = args.includes("--sync-mcp");
   const printMcp = args.includes("--print-mcp");
 
   const homeDir = getArg("--home") ? resolve(getArg("--home")) : homedir();
@@ -850,6 +909,17 @@ function main() {
           console.log(readFileSync(mcpRes.configPath, "utf8"));
         }
       }
+    }
+  }
+
+  if (syncMcp) {
+    const syncRes = syncMcpConfigs(homeDir, { root: ROOT, targets: effectiveTargets, dryRun });
+    const modeLabel = dryRun ? "[dry-run] Would sync" : "Synced";
+    for (const s of syncRes.synced) {
+      logInfo(`${modeLabel} MCP config for '${s.id}' -> ${s.file} (added: ${s.added.length > 0 ? s.added.join(", ") : "none — already up-to-date"}).`);
+    }
+    for (const sk of syncRes.skipped) {
+      logInfo(`[WARN] Skipped MCP config for '${sk.id}' (${sk.file}): ${sk.reason}.`);
     }
   }
 

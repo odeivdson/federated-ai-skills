@@ -420,6 +420,54 @@ export function checkInstallParity({ homeDir = homedir() } = {}) {
   };
 }
 
+export function checkMcpRegistration({ homeDir = homedir(), root = ROOT } = {}) {
+  const generatedCfg = join(homeDir, ".agents", "mcp-config.json");
+  const exampleCfg = resolve(root, "mcps", "mcp-config.example.json");
+  const sourcePath = existsSync(generatedCfg) ? generatedCfg : existsSync(exampleCfg) ? exampleCfg : null;
+  let expectedServers = [];
+  if (sourcePath) {
+    try {
+      const parsed = JSON.parse(readFileSync(sourcePath, "utf8"));
+      expectedServers = Object.keys(parsed?.mcpServers ?? {});
+    } catch {
+      expectedServers = [];
+    }
+  }
+
+  const candidates = [
+    { id: "copilot", file: join(homeDir, ".copilot", "mcp-config.json"), key: "mcpServers" },
+    { id: "cursor", file: join(homeDir, ".cursor", "mcp.json"), key: "mcpServers" },
+    { id: "claude", file: join(homeDir, ".claude.json"), key: "mcpServers" },
+    { id: "repo-mcp", file: resolve(root, ".mcp.json"), key: "mcpServers" },
+    { id: "vscode-mcp", file: resolve(root, ".vscode", "mcp.json"), key: "servers" },
+  ];
+
+  const byTarget = [];
+  const registeredSet = new Set();
+  for (const c of candidates) {
+    if (!existsSync(c.file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(c.file, "utf8"));
+      const servers = Object.keys(parsed?.[c.key] ?? {});
+      for (const s of servers) registeredSet.add(s);
+      byTarget.push({ id: c.id, file: c.file, servers });
+    } catch {
+      byTarget.push({ id: c.id, file: c.file, servers: [], invalidJson: true });
+    }
+  }
+
+  const registeredServers = [...registeredSet].sort();
+  const missingServers = expectedServers.filter((s) => !registeredSet.has(s));
+  return {
+    sourcePath,
+    expectedServers,
+    inspectedFiles: byTarget.length,
+    byTarget,
+    registeredServers,
+    missingServers,
+  };
+}
+
 export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, env = process.env, homeDir = homedir(), localAppData } = {}) {
   const checks = [];
 
@@ -466,6 +514,23 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
           : ideHooks.warnings?.length > 0
             ? `Valid hook configs (${ideHooks.checked.join(", ")}) — Warnings: ${ideHooks.warnings.join("; ")}`
             : `Valid hook configs (${ideHooks.checked.join(", ")})`,
+  });
+
+  const mcpReg = checkMcpRegistration({ homeDir, root });
+  checks.push({
+    name: "mcp-registration",
+    status:
+      mcpReg.inspectedFiles === 0
+        ? "UNVERIFIED"
+        : mcpReg.missingServers.length === 0
+          ? "OK"
+          : "WARN",
+    detail:
+      mcpReg.inspectedFiles === 0
+        ? "No IDE MCP config files detected yet (run: node scripts/install-global.mjs --sync-mcp --targets copilot,cursor,claude)"
+        : mcpReg.missingServers.length === 0
+          ? `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} (${mcpReg.expectedServers.length}/${mcpReg.expectedServers.length} bundled MCPs)`
+          : `Registered in ${mcpReg.byTarget.map((t) => t.id).join(", ")} — missing: ${mcpReg.missingServers.join(", ")} (run: node scripts/install-global.mjs --sync-mcp)`,
   });
 
   const parity = checkInstallParity({ homeDir });

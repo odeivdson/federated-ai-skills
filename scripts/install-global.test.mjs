@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { discoverInstalledTools, formatLogTimestamp, getInstallStatus, installForTool, installMcps, uninstallForTool } from "./install-global.mjs";
+import { discoverInstalledTools, formatLogTimestamp, getInstallStatus, installForTool, installMcps, syncMcpConfigs, uninstallForTool } from "./install-global.mjs";
 import { buildCopilotHooksConfig, buildYamlFrontmatter } from "./install-renderers.mjs";
 
 describe("install-global", () => {
@@ -391,6 +391,38 @@ describe("install-global", () => {
 
       const ts = formatLogTimestamp(new Date("2026-12-30T11:56:47Z"));
       assert.match(ts, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{2}:\d{2}$/);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("merges missing bundled MCP servers via syncMcpConfigs without overwriting user servers", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "fais-sync-mcp-"));
+    try {
+      mkdirSync(join(fakeHome, ".agents"), { recursive: true });
+      mkdirSync(join(fakeHome, ".copilot"), { recursive: true });
+      writeFileSync(
+        join(fakeHome, ".agents", "mcp-config.json"),
+        JSON.stringify({ mcpServers: { "mcp-jira": { command: "node", args: ["new.js"] }, "mcp-git-hosting": { command: "node", args: ["git.js"] } } }),
+        "utf8",
+      );
+      const copilotCfg = join(fakeHome, ".copilot", "mcp-config.json");
+      writeFileSync(
+        copilotCfg,
+        JSON.stringify({ mcpServers: { "mcp-jira": { command: "node", args: ["custom-user.js"] }, "user-custom": { command: "npx" } } }),
+        "utf8",
+      );
+
+      const dry = syncMcpConfigs(fakeHome, { targets: ["copilot"], dryRun: true });
+      assert.deepEqual(dry.synced[0].added, ["mcp-git-hosting"]);
+      assert.equal(JSON.parse(readFileSync(copilotCfg, "utf8")).mcpServers["mcp-git-hosting"], undefined);
+
+      const applied = syncMcpConfigs(fakeHome, { targets: ["copilot"], dryRun: false });
+      assert.deepEqual(applied.synced[0].added, ["mcp-git-hosting"]);
+      const after = JSON.parse(readFileSync(copilotCfg, "utf8"));
+      assert.deepEqual(after.mcpServers["mcp-jira"].args, ["custom-user.js"]);
+      assert.ok(after.mcpServers["user-custom"]);
+      assert.ok(after.mcpServers["mcp-git-hosting"]);
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }
