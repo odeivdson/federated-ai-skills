@@ -29,6 +29,7 @@ jobs:
           node scripts/check-drift.mjs
           node scripts/check-deps.mjs --repo mcps
           node scripts/check-links.mjs
+          node scripts/check-json-contract.mjs --strict-json
           node scripts/run-evals.mjs --fixtures examples/evals/fixtures
           node scripts/doctor.mjs
           node scripts/verify-evidence.mjs templates/app-audit-report-template.md

@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [2.1.0] - 2027-01-01
+
+### Added
+- **Multi-Provider Follow-Up Issue Previews:** Added read-only `spec-followup.mjs issue-preview --provider github|gitlab|ado` (dry-run CLI command previews for `gh`, `glab`, and `az boards`) and documented it in `skills/spec-to-plan/SKILL.md`.
+- **JSON Output Contract Gate:** Added `scripts/check-json-contract.mjs --strict-json` (+ `npm run contract:check` and CI integration in `ci-validate.yml`) validating `{ ok, warnings, errors, durationMs, exitCode }` against `docs/script-output-contract.md` across 5 live probes.
+- **Unified CLI:** Exposed `contract` command in `scripts/cli.mjs` (with help text and tests).
+
+### Fixed
+- Ensured `warnings: []` is included on error JSON responses in `scripts/spec-followup.mjs`.
+
+### Changed
+- Synced root `README.md` (`54 scripts · 204 automated tests`), `scripts/README.md`, and `ROADMAP.md` (`v2.2.0` next milestone).
+
 ## [2.0.0] - 2027-01-01
 
 ### Changed

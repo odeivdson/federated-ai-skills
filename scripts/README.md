@@ -12,7 +12,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `repo-snapshot.mjs` | Summarizes manifests, scripts, CI, convention flags, and >500-line hotspots in one JSON call |
 | `spec-context.mjs` | Deterministic Spec-First context aggregator & `P`/`M`/`G` tier classifier reusing `repo-snapshot`, `scan-god-classes`, `check-db-migration`, and `check-deps` within a bounded `--timeout-ms` budget |
 | `spec-drift.mjs` | Deterministic Spec Drift Check comparing approved `In Scope` files against `git diff --name-only` (zero LLM tokens) |
-| `spec-followup.mjs` | Filters Spec `[ ] Follow-up` debt (`severity >= MEDIUM`), groups by module, outputs Jira dry-run `plan.json` / GitHub Issue drafts, and updates local `<repo>/.ai/deferred-debt.md` |
+| `spec-followup.mjs` | Filters Spec `[ ] Follow-up` debt (`severity >= MEDIUM`), groups by module, outputs Jira dry-run `plan.json` / multi-provider issue previews (`--provider github\|gitlab\|ado`) / GitHub drafts, and updates local `<repo>/.ai/deferred-debt.md` |
 | `analyze-sql-proc.mjs` | Database-agnostic static analyzer for legacy stored procedures (Sybase/T-SQL, PostgreSQL, Oracle) with repeatable multi-repo `--repo`, multi-proc-per-file splitting, recursive `--trace` (default depth 12 + ancestor cycle detection), `--find-callers` reverse-caller sweep (SQL + dynamic SQL + VB6/VB.NET/C#), compact `--summary`, `tablesRead`/`tablesWritten`, shared `#temp` contracts, ANSI fallback, and sibling variant discovery |
 | `trace-service-flow.mjs` | Multi-repo deterministic service flow tracer (NestJS, Node, .NET 8/10 Controllers & Minimal APIs with `MapGroup`, `appsettings` `configUrls`, `launchSettings.json` ports, `docker-compose` aliases, Refit, Kafka, RabbitMQ, MassTransit `IConsumer<T>`/`Publish<T>`, and Batch/Worker jobs) with OpenAPI/DTO parity (`--openapi`), cycles, orphan topics/queues, and mixed `.NET` TargetFrameworks |
 | `jira-sync.mjs` | Zero-dependency Jira metadata, plan validator, and idempotent batch sync CLI (`meta`, `validate`, `sync --file <plan.json>` with `dryRun` default and `--apply`): auto-detects Story Points / Technical Specs fields and subtask types, checks SP sum parity, converts rich text to ADF (v3) or string (v2), and skips existing subtasks |
@@ -39,7 +39,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 
 | Script | Purpose |
 | :--- | :--- |
-| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|drift\|links\|export\|spec-context\|spec-drift\|spec-followup\|uninstall`) exposed via root `package.json` |
+| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|drift\|links\|contract\|export\|spec-context\|spec-drift\|spec-followup\|uninstall`) exposed via root `package.json` |
 | `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-ai-skills-manifest.json` |
 | `install-mcp.mjs` | Extracted bundled MCP installation, profile filtering, and cross-IDE MCP config sync helpers |
 | `install-renderers.mjs` | Shared IDE renderer helpers for frontmatter, hooks, and target path resolution |
@@ -61,6 +61,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `sync-catalog.mjs` | Regenerates or checks (`--check`) `catalog.json` |
 | `check-drift.mjs` | Deterministic drift audit checking `package.json` ↔ `catalog.json` parity, duplicates, and `schemas/mcp-profiles.json` alignment |
 | `check-links.mjs` | Checks internal relative Markdown links across the repository (ignoring external URLs and code fences) |
+| `check-json-contract.mjs` | Validates JSON output envelopes (`ok`, `warnings`, `errors`, `durationMs`, `exitCode`) against `docs/script-output-contract.md` |
 | `verify-evidence.mjs` | Validates structured evidence reports against required sections |
 | `extract-versions.mjs` | Extracts package/service versions from manifests for release notes and Change Requests |
 | `parse-test-results-xray.mjs` | Parses test runner XML/JSON reports into Xray-ready result summaries |

@@ -33,8 +33,10 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 - [x] **v1.7.0 — Offline Eval Fixtures & CI Gate (29/29)**
   - Published GitHub Release [`v1.7.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v1.7.0); `29/29` scored offline regression fixtures under `examples/evals/fixtures/` (including `jira-story-alignment-eval.md`), enforced automatically via `run-evals.mjs --fixtures examples/evals/fixtures` in `ci-validate.yml` and `package.json`
 - [x] **v2.0.0 — Full Harness & Core Script Modularization**
-  - Extracted `hook-input.mjs`, `hook-state.mjs`, `hook-stop.mjs` (`hook-guard.mjs`: 1,182 → 691 lines), centralized `HOOK_GUARD_HELPERS` (13 helpers), extracted `trace-service-flow-scanners.mjs`, `doctor-checks.mjs`, `analyze-sql-proc-callers.mjs`, and split `hook-guard.test.mjs` into focused core + lifecycle suites (clean-install verified with 0 missing transitive imports).
+  - Published GitHub Release [`v2.0.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.0.0); extracted `hook-input.mjs`, `hook-state.mjs`, `hook-stop.mjs` (`hook-guard.mjs`: 1,182 → 691 lines), centralized `HOOK_GUARD_HELPERS` (13 helpers), extracted `trace-service-flow-scanners.mjs`, `doctor-checks.mjs`, `analyze-sql-proc-callers.mjs`, and split `hook-guard.test.mjs` into focused core + lifecycle suites.
+- [x] **v2.1.0 — Multi-Provider Issue Previews & JSON Contract Gate**
+  - Added read-only `spec-followup.mjs issue-preview --provider github|gitlab|ado` (dry-run CLI command previews) and CI-enforced `scripts/check-json-contract.mjs --strict-json` aligned with `docs/script-output-contract.md`.
 
 ## Next Milestones
 
-- **v2.1.0** — Expand `spec-followup.mjs` with optional read-only `gh issue create --dry-run` preview and add a single `--strict-json` CI check validating `docs/script-output-contract.md` across all JSON-emitting scripts.
+- **v2.2.0** — Expand `check-json-contract.mjs` probes to cover `pr-triage.mjs`, `repo-snapshot.mjs`, and `doctor.mjs --json`, plus optional automated `npm pack --dry-run` tarball check in CI.

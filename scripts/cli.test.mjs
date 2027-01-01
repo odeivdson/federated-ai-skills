@@ -15,6 +15,7 @@ describe("cli.mjs", () => {
     assert.match(help, /evals/);
     assert.match(help, /drift/);
     assert.match(help, /links/);
+    assert.match(help, /contract/);
     assert.match(help, /spec-context/);
     assert.match(help, /spec-drift/);
     assert.match(help, /spec-followup/);

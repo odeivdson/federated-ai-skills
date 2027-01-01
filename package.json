@@ -1,6 +1,6 @@
 {
   "name": "federated-ai-skills",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Zero-dependency catalog of AI engineering skills, orchestration agents, deterministic helper scripts, guard hooks, and MCP servers.",
   "type": "module",
   "license": "MIT",
@@ -41,6 +41,7 @@
     "evals": "node scripts/run-evals.mjs --fixtures examples/evals/fixtures",
     "drift": "node scripts/check-drift.mjs",
     "links": "node scripts/check-links.mjs",
+    "contract:check": "node scripts/check-json-contract.mjs --strict-json",
     "doctor": "node scripts/doctor.mjs",
     "test": "node --test scripts/*.test.mjs"
   },

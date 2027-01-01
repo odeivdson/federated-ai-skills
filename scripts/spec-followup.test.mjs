@@ -8,6 +8,7 @@ import {
   appendDeferredDebt,
   buildGitHubIssueDrafts,
   buildJiraFollowUpPlan,
+  buildProviderIssuePreviews,
   filterAndGroupFollowUps,
   parseFollowUpItems,
 } from "./spec-followup.mjs";
@@ -73,6 +74,21 @@ describe("spec-followup.mjs", () => {
     assert.equal(drafts.length, 1);
     assert.match(drafts[0].title, /chore\(orders\)/);
     assert.match(drafts[0].body, /HIGH/);
+  });
+
+  it("builds read-only dry-run CLI previews for github, gitlab, and ado", () => {
+    const { groups } = filterAndGroupFollowUps(parseFollowUpItems(SAMPLE_SPEC));
+    const gh = buildProviderIssuePreviews({ groups, specSource: "plan.md", provider: "github" });
+    const gl = buildProviderIssuePreviews({ groups, specSource: "plan.md", provider: "gitlab" });
+    const ado = buildProviderIssuePreviews({ groups, specSource: "plan.md", provider: "ado" });
+    assert.equal(gh[0].dryRun, true);
+    assert.match(gh[0].command, /^gh issue create /);
+    assert.match(gl[0].command, /^glab issue create /);
+    assert.match(ado[0].command, /^az boards work-item create /);
+    assert.throws(
+      () => buildProviderIssuePreviews({ groups, specSource: "plan.md", provider: "bitbucket" }),
+      /Invalid provider/i,
+    );
   });
 
   it("appends deferred debt idempotently to local .ai/deferred-debt.md", () => {

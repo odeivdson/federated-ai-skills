@@ -139,6 +139,35 @@ export function buildGitHubIssueDrafts({ groups = {}, specSource = "spec" } = {}
   }));
 }
 
+export const VALID_ISSUE_PROVIDERS = new Set(["github", "gitlab", "ado"]);
+
+function quoteArg(value) {
+  return `"${String(value).replaceAll('"', '\\"')}"`;
+}
+
+/**
+ * Generate read-only dry-run CLI command previews for GitHub (gh), GitLab (glab),
+ * or Azure DevOps (az boards). Never executes external commands.
+ */
+export function buildProviderIssuePreviews({ groups = {}, specSource = "spec", provider = "github" } = {}) {
+  const normalized = String(provider || "github").trim().toLowerCase();
+  if (!VALID_ISSUE_PROVIDERS.has(normalized)) {
+    throw new Error(`Invalid provider '${provider}' (expected github | gitlab | ado).`);
+  }
+  const drafts = buildGitHubIssueDrafts({ groups, specSource });
+  return drafts.map((d) => {
+    let command;
+    if (normalized === "gitlab") {
+      command = `glab issue create --title ${quoteArg(d.title)} --label ${quoteArg(d.labels.join(","))} --description <body-from-draft>`;
+    } else if (normalized === "ado") {
+      command = `az boards work-item create --type "Task" --title ${quoteArg(d.title)} --description <body-from-draft>`;
+    } else {
+      command = `gh issue create --title ${quoteArg(d.title)} --label ${quoteArg(d.labels.join(","))} --body-file <draft.md>`;
+    }
+    return { provider: normalized, dryRun: true, ...d, command };
+  });
+}
+
 /**
  * Append deferred items idempotently to `<repo>/.ai/deferred-debt.md` (local only).
  */
@@ -188,12 +217,12 @@ function main(argv = process.argv.slice(2)) {
   const specPath = getFlag(argv, "--spec");
   const asJson = argv.includes("--json");
 
-  if (!cmd || !["jira-plan", "github-draft", "defer"].includes(cmd)) {
-    console.error("Usage: node scripts/spec-followup.mjs <jira-plan|github-draft|defer> --spec <plan.md> [options]");
+  if (!cmd || !["jira-plan", "github-draft", "issue-preview", "defer"].includes(cmd)) {
+    console.error("Usage: node scripts/spec-followup.mjs <jira-plan|github-draft|issue-preview|defer> --spec <plan.md> [options]");
     return 1;
   }
   if (!specPath || !existsSync(resolve(specPath))) {
-    const err = { ok: false, errors: [`Spec file not found: ${specPath ?? ""}`], durationMs: Date.now() - start, exitCode: 1 };
+    const err = { ok: false, warnings: [], errors: [`Spec file not found: ${specPath ?? ""}`], durationMs: Date.now() - start, exitCode: 1 };
     console.error(asJson ? JSON.stringify(err, null, 2) : err.errors[0]);
     return 1;
   }
@@ -206,7 +235,7 @@ function main(argv = process.argv.slice(2)) {
   if (cmd === "jira-plan") {
     const parentKey = getFlag(argv, "--parent");
     if (!parentKey || !/^[A-Z][A-Z0-9_]*-\d+$/i.test(parentKey)) {
-      const err = { ok: false, errors: ["Missing or invalid --parent <PROJ-123>."], durationMs: Date.now() - start, exitCode: 1 };
+      const err = { ok: false, warnings: [], errors: ["Missing or invalid --parent <PROJ-123>."], durationMs: Date.now() - start, exitCode: 1 };
       console.error(asJson ? JSON.stringify(err, null, 2) : err.errors[0]);
       return 1;
     }
@@ -219,6 +248,29 @@ function main(argv = process.argv.slice(2)) {
     }
     const res = { ok: true, warnings: [], errors: [], durationMs: Date.now() - start, exitCode: 0, dryRun: true, skippedCount, plan };
     console.log(asJson ? JSON.stringify(res, null, 2) : `Dry-run Jira plan: ${plan.subtasks.length} subtask(s) (skipped ${skippedCount} LOW item(s))`);
+    return 0;
+  }
+
+  if (cmd === "issue-preview") {
+    const provider = (getFlag(argv, "--provider") ?? "github").toLowerCase();
+    let previews;
+    try {
+      previews = buildProviderIssuePreviews({ groups, specSource: absSpec, provider });
+    } catch (e) {
+      const err = { ok: false, warnings: [], errors: [e instanceof Error ? e.message : String(e)], durationMs: Date.now() - start, exitCode: 1 };
+      console.error(asJson ? JSON.stringify(err, null, 2) : err.errors[0]);
+      return 1;
+    }
+    const res = { ok: true, warnings: [], errors: [], durationMs: Date.now() - start, exitCode: 0, dryRun: true, provider, skippedCount, previews };
+    if (asJson) {
+      console.log(JSON.stringify(res, null, 2));
+    } else if (previews.length === 0) {
+      console.log(`No follow-up items with severity >= ${minSeverity} (skipped ${skippedCount}).`);
+    } else {
+      for (const p of previews) {
+        console.log(`[dry-run:${p.provider}] ${p.command}`);
+      }
+    }
     return 0;
   }
 
