@@ -8,6 +8,22 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { getDefaultRuntimeModePath, resolveEffectiveHookMode, writeRuntimeMode } from "./hook-telemetry.mjs";
 
+export const HOOK_GUARD_HELPERS = [
+  "artifact-path.mjs",
+  "check-bpmn.mjs",
+  "check-repo-hygiene.mjs",
+  "hook-input.mjs",
+  "hook-large-read.mjs",
+  "hook-protocols.mjs",
+  "hook-remediation.mjs",
+  "hook-safety.mjs",
+  "hook-state.mjs",
+  "hook-stop.mjs",
+  "hook-telemetry.mjs",
+  "run-log.mjs",
+  "verify-evidence.mjs",
+];
+
 export function whichBin(name, platform = process.platform) {
   try {
     const cmd = platform === "win32" ? "where.exe" : "which";
@@ -244,22 +260,7 @@ export function diagnoseHooksCore({
     };
 
     if (scriptPath && entry.scriptExists) {
-      const helpers = [
-        "artifact-path.mjs",
-        "check-bpmn.mjs",
-        "check-repo-hygiene.mjs",
-        "hook-input.mjs",
-        "hook-large-read.mjs",
-        "hook-protocols.mjs",
-        "hook-remediation.mjs",
-        "hook-safety.mjs",
-        "hook-state.mjs",
-        "hook-stop.mjs",
-        "hook-telemetry.mjs",
-        "run-log.mjs",
-        "verify-evidence.mjs",
-      ];
-      entry.missingHelpers = helpers.filter((h) => !existsSync(join(dirname(scriptPath), h)));
+      entry.missingHelpers = HOOK_GUARD_HELPERS.filter((h) => !existsSync(join(dirname(scriptPath), h)));
       entry.directTest = runShellSmokeTest(
         process.execPath,
         [scriptPath, "--dialect", "copilot", "--event", "PreToolUse"],

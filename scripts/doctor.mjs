@@ -19,13 +19,14 @@ import { checkAll, parseContextYaml } from "./check-context.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 import {
+  HOOK_GUARD_HELPERS,
   detectGitBash,
   diagnoseHooksCore,
   formatDiagnoseHooks,
   scanCopilotLogs,
 } from "./doctor-diagnose.mjs";
 
-export { formatDiagnoseHooks };
+export { HOOK_GUARD_HELPERS, formatDiagnoseHooks };
 
 async function loadTelemetryModules() {
   const [feedback, hookGuard, runLog] = await Promise.all([
@@ -328,21 +329,6 @@ export function checkIdeHooksHealth({
           warnings.push(`${t.id}: slow hook smoke test (${smoke.ms}ms); corporate EDR/antivirus may slow tool calls.`);
         }
       }
-      const HOOK_GUARD_HELPERS = [
-        "artifact-path.mjs",
-        "check-bpmn.mjs",
-        "check-repo-hygiene.mjs",
-        "hook-input.mjs",
-        "hook-large-read.mjs",
-        "hook-protocols.mjs",
-        "hook-remediation.mjs",
-        "hook-safety.mjs",
-        "hook-state.mjs",
-        "hook-stop.mjs",
-        "hook-telemetry.mjs",
-        "run-log.mjs",
-        "verify-evidence.mjs",
-      ];
       try {
         const scriptSrc = readFileSync(resolvedRef, "utf8");
         if (scriptSrc.includes("loadOptionalHelper")) {
