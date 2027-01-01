@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish (e.g. v1.5.34)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-release:
+    name: Verify & Publish GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Run repository quality gates
+        run: |
+          node scripts/validate-repo.mjs
+          node scripts/lint-repo.mjs
+          node scripts/sync-catalog.mjs --check
+          node scripts/run-evals.mjs
+          node --test scripts/*.test.mjs
+      - name: Build MCP servers bundle
+        working-directory: mcps
+        run: |
+          npm ci
+          npm run build
+      - name: Package catalog and MCP metadata
+        run: |
+          tar -czf federated-ai-skills-release.tar.gz \
+            catalog.json CHANGELOG.md README.md LICENSE SECURITY.md \
+            agents skills scripts templates schemas docs \
+            mcps/package.json mcps/packages/*/package.json mcps/packages/*/dist
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          NOTES_FILE="${{ runner.temp }}/release-notes.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; print; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "Release ${RELEASE_TAG} — see CHANGELOG.md for full history." > "$NOTES_FILE"
+          fi
+          gh release create "$RELEASE_TAG" federated-ai-skills-release.tar.gz \
+            --title "$RELEASE_TAG" \
+            --notes-file "$NOTES_FILE" \
+            --generate-notes

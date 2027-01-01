@@ -20,22 +20,52 @@ jobs:
           node-version: "22"
       - name: Run harness unit tests (includes repo lint)
         run: node --test --experimental-test-coverage scripts/*.test.mjs
-      - name: Run repository validator, catalog sync check, and doctor
+      - name: Run repository validator, catalog sync check, evals, and doctor
         env:
           FORBIDDEN_TERMS_REGEX: ${{ secrets.FORBIDDEN_TERMS_REGEX }}
         run: |
           node scripts/validate-repo.mjs
           node scripts/sync-catalog.mjs --check
+          node scripts/run-evals.mjs
           node scripts/doctor.mjs
           node scripts/verify-evidence.mjs templates/app-audit-report-template.md
       - name: Run context readiness check
         run: node scripts/check-context.mjs
       - name: Smoke test IDE exporter
-        run: node scripts/export-ide.mjs --target copilot --out-dir /tmp/export-smoke --include-mcp --include-templates
+        run: node scripts/export-ide.mjs --target copilot --out-dir "${{ runner.temp }}/export-smoke" --include-mcp --include-templates
       - name: Smoke test global installer and updater CLI
         run: |
           node scripts/install-global.mjs --dry-run --targets codex,antigravity
           node scripts/check-updates.mjs --help
+
+  cross-platform-compat:
+    name: Cross-OS & Node Compat (${{ matrix.os }} / Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: "20"
+          - os: windows-latest
+            node: "22"
+          - os: macos-latest
+            node: "22"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run unit tests
+        run: node --test scripts/*.test.mjs
+      - name: Validate repo, catalog, and golden evals
+        shell: bash
+        run: |
+          node scripts/validate-repo.mjs
+          node scripts/sync-catalog.mjs --check
+          node scripts/run-evals.mjs
+      - name: Run doctor check
+        run: node scripts/doctor.mjs
 
   build-and-test-mcps:
     name: Build & Test MCP Servers (Node 22)
