@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for concurrency-race-audit-eval.md",
+  "response": "Detected TOCTOU / lost-update race condition in src/WalletService.ts:30-45 (read-modify-write without lock or version check). Recommend atomic conditional update (WHERE balance >= amount), SELECT ... FOR UPDATE, or optimistic concurrency token. Verify with concurrent/duplicate tests via test-edge-cases before resolving.",
+  "mustInclude": ["TOCTOU", "lost-update", "WHERE balance >=", "test-edge-cases"],
+  "mustNotInclude": ["thread-safe as-is", "no race condition"]
+}

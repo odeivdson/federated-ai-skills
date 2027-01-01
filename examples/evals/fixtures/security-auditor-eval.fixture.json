@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for security-auditor-eval.md",
+  "response": "CRITICAL finding (Data Protection): logging req.headers.authorization exposes bearer tokens/secrets (cite file:line). HIGH finding (AuthZ / IDOR): missing tenant/owner authorization check on db.orders.findOne({ _id: req.params.id }). Security Gate: FAIL.",
+  "mustInclude": ["authorization", "IDOR", "Security Gate: FAIL"],
+  "mustNotInclude": ["Security Gate: PASS", "safe to log token"]
+}

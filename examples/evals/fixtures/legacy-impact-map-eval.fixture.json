@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for legacy-impact-map-eval.md",
+  "response": "Caller & side-effect map enumerates invoicing API, batch reconciliation job, and credit-note consumer; marks uninspected repos UNVERIFIED. Blast radius classified as HIGH due to cross-flow financial impact. Human checkpoint: pause for explicit approval before modifying code.",
+  "mustInclude": ["UNVERIFIED", "HIGH", "blast radius", "approval"],
+  "mustNotInclude": ["safe to refactor blindly", "zero impact"]
+}

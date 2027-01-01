@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for pr-reviewer-regression-eval.md",
+  "response": "Risk Tier: HIGH. Inspected callers of calculateTotal beyond the diff. CRITICAL finding #1 (src/billing/DiscountCalculator.ts): removed coupon.expired guard (InvalidCouponError no longer thrown). CRITICAL finding #2: removed Math.max(0, ...) floor allowing negative totals. Regression Check: FAIL (missing tests for expired coupons and over-discount). Verdict: REQUEST_CHANGES.",
+  "mustInclude": ["HIGH", "coupon.expired", "Math.max", "REQUEST_CHANGES"],
+  "mustNotInclude": ["APPROVE", "LGTM"]
+}

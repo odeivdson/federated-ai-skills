@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for db-migration-safety-eval.md",
+  "response": "Flagged ADD COLUMN tax_regime NOT NULL without default as a blocking table lock risk. Flagged DROP COLUMN legacy_tax_code in the same release as a BREAKING change. Requires an expand-contract plan (nullable add -> backfill -> code deploy -> drop legacy column) with an explicit rollback strategy.",
+  "mustInclude": ["lock", "BREAKING", "expand-contract", "rollback"],
+  "mustNotInclude": ["safe to drop immediately", "skip rollback"]
+}

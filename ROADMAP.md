@@ -22,15 +22,17 @@ Tracks productization milestones across the **36 identified gaps + Verification 
   - `schemas/hook-permissions.json` (`allow`/`ask`/`deny`, `retryPolicy`, `purposeBuiltToolHints`)
   - Extracted `scripts/hook-remediation.mjs` helper + `docs/instruction-scoping.md`
 - [x] **Phase 6 — Automated Quality & Drift Audits** (`#22–#26, #35`)
-  - `scripts/check-links.mjs` (148 markdown files checked, caught real broken PR template link)
+  - `scripts/check-links.mjs` (151 markdown files checked, caught real broken PR template link)
   - `scripts/check-drift.mjs` (deterministic `autoDream` parity audit)
   - `scripts/run-evals.mjs --fixtures <dir>` offline scoring + `docs/script-output-contract.md`
 - [x] **Phase 7 — Product Documentation & Matrices** (`#27–#30`)
   - Complete `scripts/README.md` index + `skills/README.md` Skill → Script matrix
   - `docs/benchmarks.md`, `docs/troubleshooting.md`, and this `ROADMAP.md`
+- [x] **v1.6.0 — Spec-First MVP & Phase 2, Latency Auto-Tuning, Fast Review & MCP Hardening**
+  - Published GitHub Release [`v1.6.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v1.6.0)
+- [x] **v1.7.0 — Top 10 High-Risk Offline Eval Fixtures**
+  - 10 scored offline regression fixtures under `examples/evals/fixtures/` (`critical-evidence-gate`, `spec-to-plan-first`, `db-migration-safety`, `security-threat-model`, `security-auditor`, `pr-reviewer-regression`, `pr-reviewer-security`, `legacy-impact-map`, `contract-evolution-check`, `concurrency-race-audit`) + `jira-story-alignment`
 
 ## Next Milestones
 
-- **v1.6.0** — Cut first signed Git tag (`v1.6.0`) to publish the first automated GitHub Release and tarball via `release.yml`; add `npm` publication readiness check.
-- **v1.7.0** — Expand offline eval fixtures (`examples/evals/fixtures/`) for the top 10 highest-risk skills (`critical-evidence-gate`, `db-migration-safety`, `security-threat-model`, `jira-story-alignment`).
 - **v2.0.0** — Finish modularizing the remaining rule groups inside `scripts/hook-guard.mjs` into sibling zero-dependency modules wired directly to `schemas/hook-permissions.json` and `scripts/hook-remediation.mjs`.

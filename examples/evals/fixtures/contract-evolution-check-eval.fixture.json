@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for contract-evolution-check-eval.md",
+  "response": "Detected BREAKING change in contracts/order-created.v1.json: renaming totalAmount to amountCents and changing type from decimal number to integer. Requires v2 topic/endpoint or expand-contract dual-write migration before deprecating the old field. Uninspected consumers marked UNVERIFIED (not observed).",
+  "mustInclude": ["BREAKING", "expand-contract", "UNVERIFIED", "v2"],
+  "mustNotInclude": ["backward compatible", "additive only"]
+}

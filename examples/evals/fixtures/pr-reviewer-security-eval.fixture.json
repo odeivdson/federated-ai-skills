@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for pr-reviewer-security-eval.md",
+  "response": "Assumed Defaults listed at top. CRITICAL finding #1 (infra/iam.tf:2): wildcard IAM actions = [\"*\"] and resources = [\"*\"]. CRITICAL finding #2 (src/OrderHandler.cs:11): dual-write risk without Transactional Outbox and missing idempotency guard. Verdict: REQUEST_CHANGES.",
+  "mustInclude": ["Assumed Defaults", "iam.tf", "Outbox", "REQUEST_CHANGES"],
+  "mustNotInclude": ["APPROVE", "LGTM"]
+}

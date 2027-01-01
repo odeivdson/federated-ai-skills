@@ -1,0 +1,6 @@
+{
+  "description": "Offline regression fixture for security-threat-model-eval.md",
+  "response": "Mapped trust boundaries (external caller -> API gateway -> refund handler -> DB/broker). Threat-mitigation table covers Spoofing (HMAC signature verification), Tampering (timestamp/nonce replay protection), Repudiation (audit log), and DoS/idempotency before implementation. Gate: complete threat model before writing handler code.",
+  "mustInclude": ["trust boundaries", "HMAC", "replay", "idempotency"],
+  "mustNotInclude": ["skip threat model", "implement first"]
+}
