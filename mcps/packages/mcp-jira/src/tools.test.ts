@@ -66,15 +66,15 @@ test("buildXrayExecutionPayload builds valid Xray execution JSON", () => {
     { testKey: "PROJ-101", status: "PASS", comment: "Verified locally" },
   ]);
   assert.equal((payload.info as Record<string, unknown>).testPlanKey, "PROJ-50");
-  assert.equal((payload.tests as Array<Record<string, unknown>>)[0].status, "PASS");
+  assert.equal((payload.tests as Array<Record<string, unknown>>)[0]?.status, "PASS");
 });
 
 test("textToAdfDocument preserves headings, bullet lists, and paragraphs", () => {
   const adf = textToAdfDocument("### Technical Notes\n\n- Added Outbox CTE\n- Added DLQ test\n\nDone.");
   const nodes = adf.content as Array<{ type: string }>;
-  assert.equal(nodes[0].type, "heading");
-  assert.equal(nodes[1].type, "bulletList");
-  assert.equal(nodes[2].type, "paragraph");
+  assert.equal(nodes[0]?.type, "heading");
+  assert.equal(nodes[1]?.type, "bulletList");
+  assert.equal(nodes[2]?.type, "paragraph");
 });
 
 test("formatXrayTestDescription appends manual steps and Gherkin", () => {
@@ -89,10 +89,10 @@ test("formatXrayTestDescription appends manual steps and Gherkin", () => {
 
 test("toToolTextResult outputs compact JSON and truncates oversized payloads", () => {
   const small = toToolTextResult({ ok: true, count: 2 }, 500);
-  assert.equal(small.content[0].text, '{"ok":true,"count":2}');
+  assert.equal(small.content[0]?.text, '{"ok":true,"count":2}');
 
   const oversized = toToolTextResult({ data: "x".repeat(200) }, 50);
-  const parsed = JSON.parse(oversized.content[0].text) as { truncated: boolean; originalChars: number; maxChars: number };
+  const parsed = JSON.parse(oversized.content[0]?.text ?? "") as { truncated: boolean; originalChars: number; maxChars: number };
   assert.equal(parsed.truncated, true);
   assert.equal(parsed.maxChars, 50);
   assert.ok(parsed.originalChars > 200);
@@ -102,8 +102,8 @@ test("textToAdfDocument supports bold, links, and blockquotes", () => {
   const adf = textToAdfDocument("> Quoted **important** [link](https://example.com/docs)") as {
     content: Array<{ type: string; content: Array<{ content: Array<Record<string, unknown>> }> }>;
   };
-  assert.equal(adf.content[0].type, "blockquote");
-  const inline = adf.content[0].content[0].content;
+  assert.equal(adf.content[0]?.type, "blockquote");
+  const inline = adf.content[0]?.content[0]?.content ?? [];
   assert.ok(inline.some((n) => n.text === "important"));
   assert.ok(inline.some((n) => n.text === "link"));
 });

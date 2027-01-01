@@ -144,8 +144,8 @@ test("findWindowConflicts detects overlapping changes for same group or shared a
 
   const conflicts = findWindowConflicts(existing, "2026-12-15T22:30:00Z", "2026-12-15T23:30:00Z", 50, [101]);
   assert.equal(conflicts.length, 1);
-  assert.equal(conflicts[0].id, 10);
-  assert.match(conflicts[0].reason, /same group/);
+  assert.equal(conflicts[0]?.id, 10);
+  assert.match(conflicts[0]?.reason ?? "", /same group/);
 });
 
 test("HttpFreshserviceClient sanitizes asset search query and handles mocked HTTP response", async () => {
@@ -164,7 +164,7 @@ test("HttpFreshserviceClient sanitizes asset search query and handles mocked HTT
     });
     const assets = await client.searchAssets("orders'; DROP", 5);
     assert.equal(assets.length, 1);
-    assert.equal(assets[0].displayId, 101);
+    assert.equal(assets[0]?.displayId, 101);
     assert.equal(capturedUrl.includes("'DROP"), false);
   } finally {
     globalThis.fetch = origFetch;

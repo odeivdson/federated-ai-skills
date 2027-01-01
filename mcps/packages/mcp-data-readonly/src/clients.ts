@@ -49,6 +49,7 @@ export class LiveDataClient implements DataClient {
     if (!this.mongoClient) {
       if (!this.mongoConnectPromise) {
         const client = new MongoClient(this.config.mongoUri, {
+          connectTimeoutMS: this.config.timeoutMs,
           serverSelectionTimeoutMS: this.config.timeoutMs,
           socketTimeoutMS: this.config.timeoutMs,
         });

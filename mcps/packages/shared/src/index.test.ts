@@ -42,10 +42,12 @@ test("toToolTextResult trims large arrays to remain valid JSON within maxChars",
     documents: Array.from({ length: 50 }, (_, i) => ({ id: i, text: "x".repeat(30) })),
   };
   const result = toToolTextResult(payload, 350);
-  const parsed = JSON.parse(result.content[0].text) as { truncated: boolean; documents: unknown[] };
+  const first = result.content[0];
+  assert.ok(first);
+  const parsed = JSON.parse(first.text) as { truncated: boolean; documents: unknown[] };
   assert.equal(parsed.truncated, true);
   assert.ok(Array.isArray(parsed.documents));
-  assert.ok(result.content[0].text.length <= 350);
+  assert.ok(first.text.length <= 350);
 });
 
 test("loadDotEnvIfPresent merges multiple .env files without overwriting existing keys", () => {

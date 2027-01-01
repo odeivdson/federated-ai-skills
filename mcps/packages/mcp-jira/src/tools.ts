@@ -103,8 +103,8 @@ export function registerJiraTools(
         let scopedJql = jql;
         if (allowedProjects.length > 0) {
           const orderMatch = jql.match(/^(.*?)\s+(ORDER\s+BY\s+[\s\S]+)$/i);
-          const filterPart = orderMatch ? orderMatch[1].trim() : jql.trim();
-          const orderPart = orderMatch ? ` ${orderMatch[2].trim()}` : "";
+          const filterPart = orderMatch && orderMatch[1] !== undefined ? orderMatch[1].trim() : jql.trim();
+          const orderPart = orderMatch && orderMatch[2] !== undefined ? ` ${orderMatch[2].trim()}` : "";
           scopedJql = `project IN (${allowedProjects.join(", ")}) AND (${filterPart})${orderPart}`;
         }
         const issues = await client.searchIssues(scopedJql, maxResults);

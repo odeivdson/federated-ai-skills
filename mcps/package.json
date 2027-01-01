@@ -6,6 +6,9 @@
   "workspaces": [
     "packages/*"
   ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build --workspaces --if-present",
     "lint": "node ../scripts/lint-repo.mjs",

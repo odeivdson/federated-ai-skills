@@ -115,19 +115,19 @@ test("HttpGitHostingClient supports Azure DevOps PRs, iterations/changes, thread
     const expectedAuth = `Basic ${Buffer.from(":my-pat-token").toString("base64")}`;
     assert.ok(calls.every((c) => c.auth === expectedAuth));
     assert.equal(
-      calls[0].url,
+      calls[0]?.url,
       "https://dev.azure.com/contoso/payments/_apis/git/repositories/checkout-api/pullrequests/77?api-version=7.1",
     );
     assert.equal(
-      calls[2].url,
+      calls[2]?.url,
       "https://dev.azure.com/contoso/payments/_apis/git/repositories/checkout-api/pullrequests/77/iterations/3/changes?$top=25&api-version=7.1",
     );
     assert.equal(
-      calls[3].url,
+      calls[3]?.url,
       "https://dev.azure.com/contoso/payments/_apis/git/repositories/checkout-api/pullrequests/77/threads?api-version=7.1",
     );
     assert.equal(
-      calls[4].url,
+      calls[4]?.url,
       "https://dev.azure.com/contoso/payments/_apis/build/builds?branchName=refs%2Fheads%2Ffeature%2Fpix&$top=10&api-version=7.1",
     );
     assert.match(logResult.tail, /\[REDACTED\]|error failed/);

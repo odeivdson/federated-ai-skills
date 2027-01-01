@@ -6,7 +6,7 @@ test("buildElasticsearchQuery caps size and time range safely", () => {
   const q = buildElasticsearchQuery("correlationId:abc-123", 99999, 500);
   assert.equal(q.size, 50);
   const filter = (q.query as { bool: { filter: Array<{ range: { "@timestamp": { gte: string } } }> } }).bool.filter;
-  assert.equal(filter[0].range["@timestamp"].gte, "now-1440m");
+  assert.equal(filter[0]?.range["@timestamp"].gte, "now-1440m");
 });
 
 test("HttpObservabilityClient fails gracefully when provider env vars are missing", async () => {

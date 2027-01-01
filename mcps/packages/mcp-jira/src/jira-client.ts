@@ -135,8 +135,8 @@ export function textToAdfDocument(text: string): Record<string, unknown> {
       };
     }
 
-    const headingMatch = lines.length === 1 ? lines[0].match(/^(#{1,6})\s+(.+)$/) : null;
-    if (headingMatch) {
+    const headingMatch = lines.length === 1 && lines[0] !== undefined ? lines[0].match(/^(#{1,6})\s+(.+)$/) : null;
+    if (headingMatch && headingMatch[1] !== undefined && headingMatch[2] !== undefined) {
       return {
         type: "heading",
         attrs: { level: headingMatch[1].length },

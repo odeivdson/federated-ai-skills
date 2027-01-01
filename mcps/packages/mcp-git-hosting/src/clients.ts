@@ -110,13 +110,13 @@ export class HttpGitHostingClient {
   private azureEndpoints(safeRepo: string): { projectBase: string; repoApiBase: string } {
     const base = this.baseUrl();
     const parts = safeRepo.split("/");
-    const repoName = encodeURIComponent(parts[parts.length - 1]);
+    const repoName = encodeURIComponent(parts[parts.length - 1] ?? "");
 
     let projectBase = base;
-    if (parts.length === 3) {
+    if (parts.length === 3 && parts[0] !== undefined && parts[1] !== undefined) {
       const origin = new URL(base).origin;
       projectBase = `${origin}/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
-    } else if (parts.length === 2) {
+    } else if (parts.length === 2 && parts[0] !== undefined) {
       const project = encodeURIComponent(parts[0]);
       if (!base.toLowerCase().endsWith(`/${parts[0].toLowerCase()}`)) {
         projectBase = `${base}/${project}`;

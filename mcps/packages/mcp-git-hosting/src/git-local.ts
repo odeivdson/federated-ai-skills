@@ -48,7 +48,7 @@ export function parseGitRemoteUrl(remoteUrl: string): InferredGitRemote | null {
 
   // Generic SSH: <user>@<host>:owner/repo or ssh://<user>@<host>/owner/repo
   const sshMatch = raw.match(/^(?:ssh:\/\/)?[^@]+@([^:/]+)[:/](.+)$/);
-  if (sshMatch) {
+  if (sshMatch && sshMatch[1] !== undefined && sshMatch[2] !== undefined) {
     const host = sshMatch[1];
     const path = sshMatch[2].replace(/^\/+/, "");
     if (host.toLowerCase().includes("gitlab")) {
