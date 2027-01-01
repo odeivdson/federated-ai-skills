@@ -37,7 +37,7 @@
     "lint": "node scripts/lint-repo.mjs",
     "catalog:check": "node scripts/sync-catalog.mjs --check",
     "catalog:sync": "node scripts/sync-catalog.mjs",
-    "evals": "node scripts/run-evals.mjs",
+    "evals": "node scripts/run-evals.mjs --fixtures examples/evals/fixtures",
     "drift": "node scripts/check-drift.mjs",
     "links": "node scripts/check-links.mjs",
     "doctor": "node scripts/doctor.mjs",

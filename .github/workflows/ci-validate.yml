@@ -29,7 +29,7 @@ jobs:
           node scripts/check-drift.mjs
           node scripts/check-deps.mjs --repo mcps
           node scripts/check-links.mjs
-          node scripts/run-evals.mjs
+          node scripts/run-evals.mjs --fixtures examples/evals/fixtures
           node scripts/doctor.mjs
           node scripts/verify-evidence.mjs templates/app-audit-report-template.md
       - name: Run context readiness check
@@ -66,7 +66,7 @@ jobs:
         run: |
           node scripts/validate-repo.mjs
           node scripts/sync-catalog.mjs --check
-          node scripts/run-evals.mjs
+          node scripts/run-evals.mjs --fixtures examples/evals/fixtures
       - name: Run doctor check
         run: node scripts/doctor.mjs
 
