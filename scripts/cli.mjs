@@ -66,27 +66,49 @@ export function runUninstall(args) {
     }
   }
 
-  const manifestPath = path.join(targetDir, ".federated-manifest.json");
-  if (!fs.existsSync(manifestPath)) {
+  const canonicalManifest = path.join(targetDir, ".federated-ai-skills-manifest.json");
+  const legacyManifest = path.join(targetDir, ".federated-manifest.json");
+  const manifestPath = fs.existsSync(canonicalManifest)
+    ? canonicalManifest
+    : fs.existsSync(legacyManifest)
+      ? legacyManifest
+      : null;
+
+  if (!manifestPath) {
     return {
       ok: false,
       exitCode: 1,
       removed: [],
-      message: `No .federated-manifest.json found in ${targetDir}. Nothing removed.`,
+      message: `No .federated-ai-skills-manifest.json found in ${targetDir}. Nothing removed.`,
     };
   }
 
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const files = Array.isArray(manifest.files) ? manifest.files : [];
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  } catch {
+    return {
+      ok: false,
+      exitCode: 1,
+      removed: [],
+      message: `Corrupted manifest JSON at ${manifestPath}. Nothing removed.`,
+    };
+  }
+
+  const files = Array.isArray(manifest.managedFiles)
+    ? manifest.managedFiles
+    : Array.isArray(manifest.files)
+      ? manifest.files
+      : [];
   const removed = [];
 
-  for (const rel of files) {
-    if (typeof rel !== "string" || !rel || rel.includes("..")) continue;
-    const full = path.resolve(targetDir, rel);
+  for (const entry of files) {
+    if (typeof entry !== "string" || !entry) continue;
+    const full = path.isAbsolute(entry) ? path.resolve(entry) : path.resolve(targetDir, entry);
     if (!full.startsWith(targetDir + path.sep)) continue;
     if (fs.existsSync(full)) {
       if (!dryRun) fs.rmSync(full, { force: true });
-      removed.push(rel);
+      removed.push(path.relative(targetDir, full).replaceAll("\\", "/"));
     }
   }
 

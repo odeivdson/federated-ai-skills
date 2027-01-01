@@ -181,7 +181,7 @@ function getJiraConfig(env = process.env) {
   return { baseUrl, apiVersion, authHeader };
 }
 
-async function jiraFetch(config, apiPath, { method = "GET", body = undefined, fetchImpl = fetch } = {}) {
+async function jiraFetch(config, apiPath, { method = "GET", body = undefined, fetchImpl = fetch, timeoutMs = 15000 } = {}) {
   const url = `${config.baseUrl}/rest/api/${config.apiVersion}${apiPath}`;
   const res = await fetchImpl(url, {
     method,
@@ -191,6 +191,7 @@ async function jiraFetch(config, apiPath, { method = "GET", body = undefined, fe
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const raw = await res.text();
   let data = null;

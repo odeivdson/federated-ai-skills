@@ -107,6 +107,7 @@ export function findInstalledManifest(homeDir = homedir()) {
   const candidates = [
     join(homeDir, ".agents", MANIFEST_FILENAME),
     join(homeDir, ".gemini", "config", MANIFEST_FILENAME),
+    join(homeDir, ".gemini", MANIFEST_FILENAME),
     join(homeDir, ".copilot", MANIFEST_FILENAME),
     join(homeDir, ".claude", MANIFEST_FILENAME),
     join(homeDir, ".cursor", MANIFEST_FILENAME),
@@ -114,8 +115,11 @@ export function findInstalledManifest(homeDir = homedir()) {
   ];
 
   for (const path of candidates) {
-    if (existsSync(path)) {
+    if (!existsSync(path)) continue;
+    try {
       return { path, data: JSON.parse(readFileSync(path, "utf8")) };
+    } catch {
+      // Skip corrupted manifest and keep checking remaining candidates.
     }
   }
   return null;

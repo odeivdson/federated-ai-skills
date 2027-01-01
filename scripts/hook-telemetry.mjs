@@ -2,7 +2,7 @@
  * Telemetry event logging, signal acknowledgment, and summary helpers
  * extracted from scripts/hook-guard.mjs (zero external dependencies).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -91,7 +91,9 @@ export function acknowledgeSignals({
     state.global = now;
   }
   mkdirSync(dirname(ackPath), { recursive: true });
-  writeFileSync(ackPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  const tmpPath = `${ackPath}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmpPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  renameSync(tmpPath, ackPath);
   return { ackPath, scope: repo || "all", acknowledgedAt: now };
 }
 
