@@ -8,6 +8,12 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { getDefaultRuntimeModePath, resolveEffectiveHookMode, writeRuntimeMode } from "./hook-telemetry.mjs";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export const HOOK_GUARD_HELPERS = [
   "artifact-path.mjs",
   "check-bpmn.mjs",
@@ -30,7 +36,8 @@ export function whichBin(name, platform = process.platform) {
     const res = spawnSync(cmd, [name], { encoding: "utf8", timeout: 3000 });
     if (res.error || res.status !== 0) return null;
     return String(res.stdout || "").trim().split(/\r?\n/)[0] || null;
-  } catch {
+  } catch (err) {
+    debugFailOpen("doctor-diagnose:33", err);
     return null;
   }
 }
@@ -59,7 +66,8 @@ export function getToolVersion(bin, args = ["--version"]) {
     const res = spawnSync(bin, args, { encoding: "utf8", timeout: 3000 });
     if (res.error || res.status !== 0) return null;
     return String(res.stdout || res.stderr || "").trim().split(/\r?\n/)[0] || null;
-  } catch {
+  } catch (err) {
+    debugFailOpen("doctor-diagnose:62", err);
     return null;
   }
 }
@@ -107,7 +115,8 @@ export function scanCopilotLogs(dirs) {
             const full = join(baseDir, d.name);
             try {
               return { full, mtimeMs: statSync(full).mtimeMs };
-            } catch {
+            } catch (err) {
+              debugFailOpen("doctor-diagnose:110", err);
               return null;
             }
           })
@@ -119,7 +128,8 @@ export function scanCopilotLogs(dirs) {
           const subLogs = join(sub.full, "logs");
           if (existsSync(subLogs)) searchDirs.push(subLogs);
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("doctor-diagnose:122", err);
         // Ignore unreadable directories.
       }
     }
@@ -134,11 +144,13 @@ export function scanCopilotLogs(dirs) {
             if (st.isFile()) {
               candidates.push({ name: hasTopLogs ? name : relative(baseDir, full), full, mtimeMs: st.mtimeMs });
             }
-          } catch {
+          } catch (err) {
+            debugFailOpen("doctor-diagnose:137", err);
             // Skip unreadable entry.
           }
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("doctor-diagnose:141", err);
         // Skip unreadable directory.
       }
     }
@@ -155,7 +167,8 @@ export function scanCopilotLogs(dirs) {
         for (const line of matched) {
           matches.push({ file: f.name, line: line.trim().slice(0, 140) });
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("doctor-diagnose:158", err);
         // Ignore unreadable/locked log files.
       }
     }
@@ -301,7 +314,8 @@ export function diagnoseHooksCore({
       runtime.hookModeSource = "auto";
       runtime.hookModeReason = slowReason;
       runtime.autoEnabledFastMode = true;
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor-diagnose:304", err);
       // Non-fatal: never fail diagnostics if home dir is read-only.
     }
   }
