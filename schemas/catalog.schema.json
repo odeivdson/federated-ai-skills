@@ -41,7 +41,11 @@
         "path": { "type": "string", "minLength": 1 },
         "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
         "status": { "type": "string", "enum": ["draft", "stable", "deprecated"] },
-        "summary": { "type": "string", "minLength": 5 }
+        "summary": { "type": "string", "minLength": 5 },
+        "compatibility": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["claude", "codex", "copilot", "gemini", "cursor", "generic"] }
+        }
       }
     }
   }

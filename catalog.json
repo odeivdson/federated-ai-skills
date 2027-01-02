@@ -10,322 +10,690 @@
       "path": "skills/spec-to-plan/SKILL.md",
       "version": "1.2.3",
       "status": "stable",
-      "summary": "Transforms requirements and event/API contracts into an incremental, verifiable engineering plan."
+      "summary": "Transforms requirements and event/API contracts into an incremental, verifiable engineering plan.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "contract-driven-implementation",
       "path": "skills/contract-driven-implementation/SKILL.md",
       "version": "1.2.1",
       "status": "stable",
-      "summary": "Implements changes strictly guided by input/output contracts, pragmatic real-world engineering standards, and automated verification."
+      "summary": "Implements changes strictly guided by input/output contracts, pragmatic real-world engineering standards, and automated verification.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "test-edge-cases",
       "path": "skills/test-edge-cases/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Generates unit and integration tests targeting failure modes, concurrency, idempotency, and boundary conditions."
+      "summary": "Generates unit and integration tests targeting failure modes, concurrency, idempotency, and boundary conditions.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "legacy-impact-map",
       "path": "skills/legacy-impact-map/SKILL.md",
       "version": "1.1.7",
       "status": "stable",
-      "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code."
+      "summary": "Maps dependencies, couplings, side effects, and regression risks before modifying existing code.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "skill-scaffolder",
       "path": "skills/skill-scaffolder/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Scaffolds new skills and agents compliant with the context-contract schema and placeholder taxonomy."
+      "summary": "Scaffolds new skills and agents compliant with the context-contract schema and placeholder taxonomy.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "dlq-incident-triage",
       "path": "skills/dlq-incident-triage/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Diagnoses Dead-Letter Queue incidents, isolates poison pills, and verifies consumer idempotency before redrive."
+      "summary": "Diagnoses Dead-Letter Queue incidents, isolates poison pills, and verifies consumer idempotency before redrive.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "adr-writer",
       "path": "skills/adr-writer/SKILL.md",
       "version": "1.0.2",
       "status": "stable",
-      "summary": "Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps trade-offs."
+      "summary": "Authors concise ADRs with Context, Decision, Alternatives Considered, Consequences, and FinOps trade-offs.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "contract-evolution-check",
       "path": "skills/contract-evolution-check/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Detects breaking vs. additive API/event schema changes and enforces safe producer/consumer evolution."
+      "summary": "Detects breaking vs. additive API/event schema changes and enforces safe producer/consumer evolution.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "observability-instrumentation",
       "path": "skills/observability-instrumentation/SKILL.md",
       "version": "1.1.0",
       "status": "stable",
-      "summary": "Instruments structured logs, correlationId propagation, and metrics/tracing without exposing PII."
+      "summary": "Instruments structured logs, correlationId propagation, and metrics/tracing without exposing PII.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "jira-story-alignment",
       "path": "skills/jira-story-alignment/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Validates branch/PR diffs against Jira Epic/Story acceptance criteria and Xray test coverage."
+      "summary": "Validates branch/PR diffs against Jira Epic/Story acceptance criteria and Xray test coverage.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "feature-kickoff",
       "path": "skills/feature-kickoff/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Reads Jira Epic/Story, maps impact, and proposes technical notes, subtasks, and Xray tests."
+      "summary": "Reads Jira Epic/Story, maps impact, and proposes technical notes, subtasks, and Xray tests.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "incident-root-cause",
       "path": "skills/incident-root-cause/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Correlates Grafana, Dynatrace, Kibana logs, and read-only DB state to isolate incident root cause."
+      "summary": "Correlates Grafana, Dynatrace, Kibana logs, and read-only DB state to isolate incident root cause.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "change-request-prep",
       "path": "skills/change-request-prep/SKILL.md",
       "version": "1.2.1",
       "status": "stable",
-      "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira."
+      "summary": "Prepares concise Freshservice Change Requests (Executive Summary, component versions, tasks, and rollback) from code and Jira.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "db-migration-safety",
       "path": "skills/db-migration-safety/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Validates database migrations for lock safety, expand-contract compatibility, and rollback readiness."
+      "summary": "Validates database migrations for lock safety, expand-contract compatibility, and rollback readiness.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "api-client-resilience",
       "path": "skills/api-client-resilience/SKILL.md",
       "version": "1.1.0",
       "status": "stable",
-      "summary": "Hardens outbound HTTP/gRPC clients with bounded timeouts, idempotent retries, and circuit breakers."
+      "summary": "Hardens outbound HTTP/gRPC clients with bounded timeouts, idempotent retries, and circuit breakers.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "security-threat-model",
       "path": "skills/security-threat-model/SKILL.md",
       "version": "1.1.3",
       "status": "stable",
-      "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation."
+      "summary": "Performs shift-left STRIDE/OWASP threat modeling across trust boundaries before implementation.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "ci-pipeline-failure-triage",
       "path": "skills/ci-pipeline-failure-triage/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Diagnoses failed CI/CD pipeline steps from observed logs and verifies minimal local fixes."
+      "summary": "Diagnoses failed CI/CD pipeline steps from observed logs and verifies minimal local fixes.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "postmortem-blameless-writer",
       "path": "skills/postmortem-blameless-writer/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Drafts blameless postmortems from incident evidence into templates/postmortem-template.md."
+      "summary": "Drafts blameless postmortems from incident evidence into templates/postmortem-template.md.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "kafka-broker-lag-triage",
       "path": "skills/kafka-broker-lag-triage/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure."
+      "summary": "Diagnoses consumer lag, rebalance storms, partition skew, and downstream backpressure.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "rollback-playbook-exec",
       "path": "skills/rollback-playbook-exec/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Guides safe, schema-checked rollback execution and post-rollback observability verification."
+      "summary": "Guides safe, schema-checked rollback execution and post-rollback observability verification.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "finops-cost-guardrail",
       "path": "skills/finops-cost-guardrail/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Detects cloud, database, and observability cost anti-patterns in code and infra manifests."
+      "summary": "Detects cloud, database, and observability cost anti-patterns in code and infra manifests.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "dependency-upgrade-triage",
       "path": "skills/dependency-upgrade-triage/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Evaluates dependency updates for breaking changes, call-site impact, and test verification."
+      "summary": "Evaluates dependency updates for breaking changes, call-site impact, and test verification.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "performance-profiling-opt",
       "path": "skills/performance-profiling-opt/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks without regressions."
+      "summary": "Identifies and fixes N+1 queries, missing indexes, and runtime bottlenecks without regressions.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "concurrency-race-audit",
       "path": "skills/concurrency-race-audit/SKILL.md",
       "version": "1.1.2",
       "status": "stable",
-      "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates."
+      "summary": "Audits concurrent handlers and persistence layers for race conditions, deadlocks, and lost updates.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "iac-terraform-helm-review",
       "path": "skills/iac-terraform-helm-review/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and rollout safety."
+      "summary": "Reviews Dockerfiles, Kubernetes, Helm, and Terraform/Bicep for security and rollout safety.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "repo-bootstrap",
       "path": "skills/repo-bootstrap/SKILL.md",
       "version": "1.2.0",
       "status": "stable",
-      "summary": "Inspects repositories to generate accurate .ai/context.yaml and AGENTS.md from observed manifests."
+      "summary": "Inspects repositories to generate accurate .ai/context.yaml and AGENTS.md from observed manifests.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "god-class-decomposition",
       "path": "skills/god-class-decomposition/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction."
+      "summary": "Incrementally decomposes 2k+ line God Classes and patchwork services via characterization tests and Strangler extraction.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "atomic-commit-hygiene",
       "path": "skills/atomic-commit-hygiene/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Splits mixed-responsibility working trees into cohesive, single-responsibility Conventional Commits."
+      "summary": "Splits mixed-responsibility working trees into cohesive, single-responsibility Conventional Commits.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "proactive-app-audit",
       "path": "skills/proactive-app-audit/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests."
+      "summary": "Performs exploratory, evidence-based health audits across architecture, resilience, security, data, observability, and tests.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "rfc-design-doc-writer",
       "path": "skills/rfc-design-doc-writer/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Authors comprehensive RFCs and Technical Design Docs covering non-goals, contracts, security, rollout, and rollback."
+      "summary": "Authors comprehensive RFCs and Technical Design Docs covering non-goals, contracts, security, rollout, and rollback.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "tech-debt-business-case",
       "path": "skills/tech-debt-business-case/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Translates technical debt and audit findings into impact-ranked business cases and sprint-ready Jira proposals."
+      "summary": "Translates technical debt and audit findings into impact-ranked business cases and sprint-ready Jira proposals.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "cross-team-dependency-map",
       "path": "skills/cross-team-dependency-map/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Maps cross-squad service dependencies, shared contracts, blockers, and safe multi-team deploy sequences."
+      "summary": "Maps cross-squad service dependencies, shared contracts, blockers, and safe multi-team deploy sequences.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "release-status-briefing",
       "path": "skills/release-status-briefing/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Consolidates PRs, Jira Stories, Xray tests, prod health, and GMUD status into an executive release briefing."
+      "summary": "Consolidates PRs, Jira Stories, Xray tests, prod health, and GMUD status into an executive release briefing.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "service-onboarding-guide",
       "path": "skills/service-onboarding-guide/SKILL.md",
       "version": "1.1.0",
       "status": "stable",
-      "summary": "Generates an evidence-based onboarding guide with entry points, conventions, known pitfalls, and local setup."
+      "summary": "Generates an evidence-based onboarding guide with entry points, conventions, known pitfalls, and local setup.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "executive-bluf-star",
       "path": "skills/executive-bluf-star/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Drafts evidence-based BLUF updates and STAR impact narratives for Tech Leads and stakeholders."
+      "summary": "Drafts evidence-based BLUF updates and STAR impact narratives for Tech Leads and stakeholders.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "frontend-a11y-perf-audit",
       "path": "skills/frontend-a11y-perf-audit/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Audits frontend apps for WCAG accessibility, Core Web Vitals/bundle bloat, client security, and API contract alignment."
+      "summary": "Audits frontend apps for WCAG accessibility, Core Web Vitals/bundle bloat, client security, and API contract alignment.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "oncall-shift-handoff",
       "path": "skills/oncall-shift-handoff/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Generates an evidence-based on-call shift handoff covering active alerts, deploys, and DLQ/lag watch items."
+      "summary": "Generates an evidence-based on-call shift handoff covering active alerts, deploys, and DLQ/lag watch items.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "tl-mentoring-feedback",
       "path": "skills/tl-mentoring-feedback/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Turns recurring PR/code patterns into constructive SBI mentoring feedback and a 2-week growth plan."
+      "summary": "Turns recurring PR/code patterns into constructive SBI mentoring feedback and a 2-week growth plan.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "critical-evidence-gate",
       "path": "skills/critical-evidence-gate/SKILL.md",
       "version": "1.0.5",
       "status": "stable",
-      "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses."
+      "summary": "Enforces blind context isolation, competing hypotheses, falsification checks, and epistemic status for critical analyses.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "design-pattern-guide",
       "path": "skills/design-pattern-guide/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Guides pragmatic GoF pattern selection pre-code (anti-YAGNI-violation) and detects wrong assumptions or over-engineering in PRs/refactors."
+      "summary": "Guides pragmatic GoF pattern selection pre-code (anti-YAGNI-violation) and detects wrong assumptions or over-engineering in PRs/refactors.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "immutable-data-compliance",
       "path": "skills/immutable-data-compliance/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Separates systems of record from derived data and audits privacy/deletion feasibility and reversibility on immutable logs."
+      "summary": "Separates systems of record from derived data and audits privacy/deletion feasibility and reversibility on immutable logs.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "storage-engine-diff",
       "path": "skills/storage-engine-diff/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Evaluates OLTP/OLAP, B-Tree vs. LSM-Tree, compaction/amplification, and schema-on-write/read choices from observed workloads."
+      "summary": "Evaluates OLTP/OLAP, B-Tree vs. LSM-Tree, compaction/amplification, and schema-on-write/read choices from observed workloads.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "overload-resilience-check",
       "path": "skills/overload-resilience-check/SKILL.md",
       "version": "1.0.0",
       "status": "stable",
-      "summary": "Audits distributed and high-fan-out paths for p50/p95/p99 tail amplification, backpressure, load shedding, and SPOFs."
+      "summary": "Audits distributed and high-fan-out paths for p50/p95/p99 tail amplification, backpressure, load shedding, and SPOFs.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "local-evidence-pack",
       "path": "skills/local-evidence-pack/SKILL.md",
       "version": "1.1.1",
       "status": "stable",
-      "summary": "Collects strictly local build/lint/test/coverage evidence into <SystemDrive>/temp/federated-ai-skills/<repo>/evidences/<JIRA-KEY>/local/ (Linux/macOS: /tmp/...) with Xray mapping and gated Jira card updates."
+      "summary": "Collects strictly local build/lint/test/coverage evidence into <SystemDrive>/temp/federated-ai-skills/<repo>/evidences/<JIRA-KEY>/local/ (Linux/macOS: /tmp/...) with Xray mapping and gated Jira card updates.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "camunda-bpmn-authority",
       "path": "skills/camunda-bpmn-authority/SKILL.md",
       "version": "1.2.2",
       "status": "stable",
-      "summary": "Primary technical authority for auditing, hardening, refactoring, and BPMNDI-aligning Camunda 7/8 BPMN, DMN, and Form workflows."
+      "summary": "Primary technical authority for auditing, hardening, refactoring, and BPMNDI-aligning Camunda 7/8 BPMN, DMN, and Form workflows.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "orca-worktree-orchestration",
       "path": "skills/orca-worktree-orchestration/SKILL.md",
       "version": "1.0.1",
       "status": "stable",
-      "summary": "Optional Orca (orca.dev) integration to isolate concurrent write tasks in Git worktrees with cross-platform detection (orca/orca-ide), live runtime verification, decision gates, and graceful fallback."
+      "summary": "Optional Orca (orca.dev) integration to isolate concurrent write tasks in Git worktrees with cross-platform detection (orca/orca-ide), live runtime verification, decision gates, and graceful fallback.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     }
   ],
   "agents": [
@@ -334,28 +702,60 @@
       "path": "agents/pr-reviewer.md",
       "version": "1.2.7",
       "status": "stable",
-      "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage."
+      "summary": "Reviews code diffs with risk-adaptive depth (LOW/MEDIUM/HIGH) for regressions, contract safety, coupling, security, observability, and test coverage.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "security-auditor",
       "path": "agents/security-auditor.md",
       "version": "1.0.5",
       "status": "stable",
-      "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks."
+      "summary": "Independent read-only security subagent auditing diffs and releases for vulnerabilities, authz bypasses, and secret/PII leaks.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "context-curator",
       "path": "agents/context-curator.md",
       "version": "1.0.4",
       "status": "stable",
-      "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise."
+      "summary": "Extracts recurring architectural learnings from sessions/diffs into stable workspace instructions without noise.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     },
     {
       "name": "engineering-orchestrator",
       "path": "agents/engineering-orchestrator.md",
       "version": "1.5.24",
       "status": "stable",
-      "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints."
+      "summary": "Routes developer requests via catalog.json to parallel or sequential skill pipelines with lazy loading and human checkpoints.",
+      "compatibility": [
+        "claude",
+        "codex",
+        "copilot",
+        "gemini",
+        "cursor",
+        "generic"
+      ]
     }
   ],
   "mcps": [
