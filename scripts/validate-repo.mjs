@@ -316,7 +316,8 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
     errors.push(`catalog.json has invalid catalogVersion '${catalog.catalogVersion ?? ""}'.`);
   }
   const catalogEntries = {};
-  const allowedEntryKeys = new Set(["name", "path", "version", "status", "summary"]);
+  const allowedEntryKeys = new Set(["name", "path", "version", "status", "summary", "compatibility"]);
+  const validCompatibility = new Set(["claude", "codex", "copilot", "gemini", "cursor", "generic"]);
   const validStatuses = new Set(["draft", "stable", "deprecated"]);
 
   for (const [section, kind] of [
@@ -331,6 +332,11 @@ export function validateCatalog(discovered, catalogPath = CATALOG_PATH) {
       }
       if (!entry.summary || typeof entry.summary !== "string" || entry.summary.trim().length < 5) {
         errors.push(`catalog.json entry '${entry.name ?? entry.path}' in '${section}' missing valid summary.`);
+      }
+      if (entry.compatibility !== undefined) {
+        if (!Array.isArray(entry.compatibility) || entry.compatibility.some((t) => !validCompatibility.has(t))) {
+          errors.push(`catalog.json entry '${entry.name ?? entry.path}' in '${section}' has invalid compatibility tags.`);
+        }
       }
       catalogEntries[entry.path ?? ""] = { ...entry, kind };
     }

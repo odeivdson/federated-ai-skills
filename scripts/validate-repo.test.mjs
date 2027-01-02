@@ -376,3 +376,41 @@ describe("validateSingleFileSanitization", () => {
     }
   });
 });
+
+describe("validateCatalog compatibility tags", () => {
+  it("accepts valid optional compatibility tags and rejects unknown runtime names", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fais-compat-"));
+    try {
+      const catPath = path.join(tmp, "catalog.json");
+      const discovered = {
+        "skills/demo/SKILL.md": { kind: "skill", name: "demo", version: "1.0.0", status: "stable" },
+      };
+      fs.writeFileSync(
+        catPath,
+        JSON.stringify({
+          catalogVersion: "2.3.0",
+          skills: [{ name: "demo", path: "skills/demo/SKILL.md", version: "1.0.0", status: "stable", summary: "Demo skill summary.", compatibility: ["claude", "copilot", "generic"] }],
+          agents: [],
+          mcps: [],
+        }),
+        "utf8",
+      );
+      assert.deepEqual(validateCatalog(discovered, catPath), []);
+
+      fs.writeFileSync(
+        catPath,
+        JSON.stringify({
+          catalogVersion: "2.3.0",
+          skills: [{ name: "demo", path: "skills/demo/SKILL.md", version: "1.0.0", status: "stable", summary: "Demo skill summary.", compatibility: ["unknown-cli"] }],
+          agents: [],
+          mcps: [],
+        }),
+        "utf8",
+      );
+      assert.ok(validateCatalog(discovered, catPath).some((e) => e.includes("invalid compatibility tags")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+

@@ -15,7 +15,7 @@ import {
   runDoctor,
   validateMcpPolicy,
 } from "./doctor.mjs";
-import { computeSkillRoiReport } from "./doctor-checks.mjs";
+import { checkWeeklyUpdateNudge, computeSkillRoiReport } from "./doctor-checks.mjs";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "doctor-test-"));
@@ -561,5 +561,26 @@ describe("checkInstallParity and collectInsights", () => {
     assert.equal(report.pruneCandidates[0].estimatedFrontmatterTokens, 220);
     assert.equal(report.pruneCandidates[1].recentInvocations, 0);
   });
+
+  it("nudges weekly update checks offline without running in CI", () => {
+    const tmp = makeTempDir();
+    try {
+      const cachePath = path.join(tmp, ".last-update-check");
+      assert.equal(checkWeeklyUpdateNudge({ cachePath, env: { CI: "true" } }).shouldNudge, false);
+      assert.equal(checkWeeklyUpdateNudge({ cachePath, env: {} }).reason, "never_checked");
+
+      const now = Date.now();
+      fs.writeFileSync(cachePath, new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(), "utf8");
+      assert.equal(checkWeeklyUpdateNudge({ cachePath, nowMs: now, env: {} }).shouldNudge, false);
+
+      fs.writeFileSync(cachePath, new Date(now - 10 * 24 * 60 * 60 * 1000).toISOString(), "utf8");
+      const stale = checkWeeklyUpdateNudge({ cachePath, nowMs: now, env: {} });
+      assert.equal(stale.shouldNudge, true);
+      assert.equal(stale.reason, "stale");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
+
 
