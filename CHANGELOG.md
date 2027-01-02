@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [2.3.0] - 2027-01-02
+
+### Added
+- **6-Area `AGENTS.md` Check & Spec Refinements (#21):** Added advisory `--agents <path>` check in `scripts/check-context.mjs`, plus `MUST` concrete acceptance criteria, three-tier agent boundaries (`Always` / `Ask first` / `Never`), `Code Style Anchor`, fresh-session slice execution, and *Vibe Coding vs. AI-Assisted Engineering* guidance.
+- **Expanded JSON Contract Probes (12 → 22 probes) (#38):** Covered `check-links`, `check-bpmn`, `check-db-migration`, `check-deps`, `check-iac`, `check-repo-hygiene`, `diff-contracts`, `run-evals`, `run-log summary`, and `scan-god-classes` in `scripts/check-json-contract.mjs`.
+- **Optional Fail-Open Debug Logging (#39):** Added zero-overhead `FEDERATED_DEBUG=1` `stderr` diagnostics across all 36 silent fail-open `catch {}` blocks in 6 scripts.
+- **Release & CI Supply-Chain Hardening (#20, #37):** Aligned `release.yml` quality gates with CI, excluded `*.test.mjs` and `hook-guard-fixtures.mjs` from release tarballs, added MCP `typecheck`/`test`/`audit`, published `SHA256SUMS.txt`, and added checksum-verified `actionlint v1.7.12` to `ci-validate.yml`.
+
+### Changed
+- **Modularized Installer (#38):** Extracted manifest and nested hooks JSON helpers into `scripts/install-manifest.mjs` (`install-global.mjs`: `851` → `764` lines).
+- **Synced Documentation Counts:** Updated `README.md` (`55 scripts · 207 automated tests`), `docs/benchmarks.md` (`152` markdown files, `100` `.mjs` files), and `release.yml` example tag (`v2.2.0`).
+
+### Fixed
+- **Windows Timeout Cleanup & Trust Boundary (#38):** Documented `shell: true` trust boundary in `scripts/prove-change.mjs`, added a timeout regression test (`exitCode: 124`), and added retry/best-effort `rmSync` cleanup to handle Windows `EBUSY`.
+
 ## [2.2.0] - 2027-01-01
 
 ### Added
