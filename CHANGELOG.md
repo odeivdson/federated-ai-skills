@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 - **Performance & Modularization:** Parallelized `lint-repo.mjs` (`2,758 ms` → `822 ms`, `3.4×`) and `check-json-contract.mjs` (`858 ms` → `254 ms`, `3.4×`); extracted `scripts/shared-utils.mjs` and `scripts/doctor-insights.mjs` (`doctor.mjs`: `785` → `617` lines); slimmed `trace-service-flow.mjs` (`783` → `728`) and `analyze-sql-proc.mjs` (`794` → `766`); returned integer exit codes from `main()` in 5 multi-exit CLI scripts.
 - **Token Budget Optimization:** Slimmed `agents/engineering-orchestrator.md` from `24,174 B` → **`11,744 B` (`-51.4%`, `~3,108` tok saved)** by extracting conditional protocols to `docs/orchestrator-guardrails.md` §19, and trimmed skill frontmatter baseline from `~7,101` → **`~6,539` tokens (`-562` tok)** across 46 skills.
 - **Zero-Warning Quality Baseline:** Indexed `shared-utils.mjs` and `doctor-insights.mjs`, removed unused `PROJECT_NAME` placeholder in `engineering-orchestrator.md`, and trimmed the last 2 frontmatter warnings (`0` errors, `0` warnings across `validate`, `lint`, and `drift`).
+- **Lean Root Docs:** Removed redundant `ROADMAP.md` (planning lives in GitHub Milestones & Issues; release history stays in `CHANGELOG.md`).
 
 ### Fixed
 - **Root-Cause Parallel Test Flake:** Isolated `FEDERATED_HOOK_STATE_DIR` per test suite in `hook-guard.test.mjs` and `hook-guard-lifecycle.test.mjs` (eliminating shared `<tmpdir>` state accumulation; `10/10` stress test green).

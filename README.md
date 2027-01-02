@@ -108,7 +108,7 @@ node scripts/lint-repo.mjs
 node scripts/sync-catalog.mjs --check          # or --write --bump
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md), [`CHANGELOG.md`](CHANGELOG.md), and [`ROADMAP.md`](ROADMAP.md).
+See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md), and [`CHANGELOG.md`](CHANGELOG.md) (roadmap tracked in GitHub Milestones).
 Docs: [`docs/architecture.md`](docs/architecture.md) · [`docs/skill-anatomy.md`](docs/skill-anatomy.md) · [`docs/benchmarks.md`](docs/benchmarks.md) · [`docs/troubleshooting.md`](docs/troubleshooting.md) · [`docs/instruction-scoping.md`](docs/instruction-scoping.md) · [`docs/script-output-contract.md`](docs/script-output-contract.md) · [`docs/data-flow-and-privacy.md`](docs/data-flow-and-privacy.md).
 
 ---
