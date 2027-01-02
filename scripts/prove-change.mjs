@@ -151,7 +151,11 @@ export function proveChange({ cwd = process.cwd(), testFile, cmd, baseRef = null
         // Fallback cleanup below
       }
     }
-    rmSync(oldDir, { recursive: true, force: true });
+    try {
+      rmSync(oldDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+    } catch {
+      // Best-effort cleanup when a timed-out child process briefly holds the directory handle on Windows.
+    }
   }
 
   after = runTestCmd(cmd, repoRoot, timeoutMs);
