@@ -8,6 +8,7 @@
  *   node scripts/repo-snapshot.mjs [targetDir] [--hotspot-lines 500] [--top 10]
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,8 +74,22 @@ export function buildRepoSnapshot(targetDir = ".", { hotspotLines = 500, top = 1
     }
   }
 
+  let defaultBranch = null;
+  try {
+    const out = execFileSync("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (out) defaultBranch = out.replace(/^origin\//, "");
+  } catch (err) {
+    debugFailOpen("repo-snapshot:defaultBranch", err);
+    defaultBranch = null;
+  }
+
   return {
     root,
+    defaultBranch,
     totalFiles: files.length,
     manifests: manifests.map(rel).sort(),
     packageScripts,

@@ -238,3 +238,8 @@ export function isInsideScratch(targetPath, artifactDirectoryPath) {
   if (!artifactDirectoryPath) return false;
   return isPathInside(join(artifactDirectoryPath, "scratch"), targetPath);
 }
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal helper module. Run: node scripts/hook-guard.mjs");
+  process.exit(1);
+}

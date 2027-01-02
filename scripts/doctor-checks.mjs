@@ -3,7 +3,7 @@
  * (zero external dependencies).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -216,3 +216,42 @@ export function checkWeeklyUpdateNudge({
   };
 }
 
+/**
+ * Advisory check comparing installed skill directories under ~/.agents/skills
+ * against catalog.json to detect orphan/stale directories after upgrades (#111).
+ */
+export function checkOrphanSkills({
+  skillsDir = join(homedir(), ".agents", "skills"),
+  catalogPath = join(DEFAULT_ROOT, "catalog.json"),
+} = {}) {
+  if (!existsSync(skillsDir) || !existsSync(catalogPath)) {
+    return { ok: true, orphans: [], expectedCount: 0, installedCount: 0 };
+  }
+  let expected = new Set();
+  try {
+    const parsed = JSON.parse(readFileSync(catalogPath, "utf8"));
+    for (const s of parsed?.skills ?? []) {
+      if (typeof s?.name === "string" && s.name.trim()) expected.add(s.name.trim());
+    }
+  } catch (err) {
+    debugFailOpen("doctor-checks:orphanSkills", err);
+    return { ok: true, orphans: [], expectedCount: 0, installedCount: 0 };
+  }
+  const installed = readdirSync(skillsDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith("."))
+    .map((d) => d.name)
+    .sort();
+  const orphans = installed.filter((name) => !expected.has(name));
+  return {
+    ok: orphans.length === 0,
+    orphans,
+    expectedCount: expected.size,
+    installedCount: installed.length,
+  };
+}
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (isDirectRun) {
+  console.error("Internal helper module. Run: node scripts/doctor.mjs");
+  process.exit(1);
+}

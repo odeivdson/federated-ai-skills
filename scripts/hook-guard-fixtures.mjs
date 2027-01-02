@@ -17,3 +17,8 @@ export function makeFixture() {
   writeFileSync(join(repoDir, "src", "order.js"), "export function createOrder() {\n  return true;\n}\n", "utf8");
   return { root, repoDir, artifactDir, tempBaseDir };
 }
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal library module (not meant to be executed directly).");
+  process.exit(1);
+}

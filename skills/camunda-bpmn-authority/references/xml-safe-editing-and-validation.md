@@ -9,7 +9,7 @@ Load this reference when **modifying**, **validating**, **formatting**, or **lin
 
 ## 2. Deterministic Validation Gate (CI & Local)
 Run real tooling whenever installed in the target repository; otherwise explicitly report **`XML schema/CLI validation: UNVERIFIED (not run)`**:
-- Built-in structural check (zero deps): `node scripts/check-bpmn.mjs <file.bpmn>` (checks C7/C8 namespace mixing, duplicate IDs, orphan `sourceRef`/`targetRef`, orphan `BPMNDI` `bpmnElement` refs, and `exclusiveGateway` missing `default flow`).
+- Built-in structural check (zero deps): `node scripts/check-bpmn.mjs <file.bpmn>` (or `~/.agents/scripts/check-bpmn.mjs` outside this repo; checks C7/C8 namespace mixing, duplicate IDs, orphan `sourceRef`/`targetRef`, orphan `BPMNDI` `bpmnElement` refs, and `exclusiveGateway` missing `default flow`).
 - Syntax & well-formedness: XML parser (`xmllint --noout <file>` or Node/Python XML parser).
 - BPMN/Camunda lint rules: `bpmnlint` (with squad ruleset, e.g., no missing default flow, valid IDs, no dead events).
 - Model API / schema validation: `camunda-bpmn-model` (C7) or Zeebe/Camunda Modeler CLI validator (C8) against the **confirmed production engine version**.

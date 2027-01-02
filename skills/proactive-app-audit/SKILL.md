@@ -72,6 +72,7 @@ Conduct a structured, exploratory health audit of `{{PROJECT_NAME}}` when no spe
 - List **Assumed Defaults**, **Inspected Scope**, and **`UNVERIFIED (not observed)`** areas.
 - Complete the **Health Scorecard** across all 7 pillars (including **Regressions & Contract Drift**).
 - Rank **Failures, Regressions, Gaps & Technical Debt** in descending order of impact (`P0 Critical` -> `P3 Low`) with exact `file:line` citations.
+- When delegating to `security-auditor`, include an explicit severity reconciliation note if consolidated report severities differ from `security-auditor`'s scoped counts (e.g., `Reclassified: local-lab MEDIUM -> production-readiness P1`).
 - Rank **Mapped Opportunities** in descending order of impact (`HIGH` -> `LOW`) with observed baselines and expected benefits.
 - Record only directly observed **Verification & Test Evidence** (`{{CMD_BUILD}}`, `{{CMD_TEST}}`) and **Top 3 Immediate Actions**.
 - Load `references/seven-pillar-deep-checks.md` for `P0`–`P3` severity calibration, concrete evidence signals per pillar, and anti-bias reminders.

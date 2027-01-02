@@ -294,3 +294,8 @@ export function buildGeminiCliHooksConfig(hookScriptPath) {
     ],
   };
 }
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal helper module. Run: node scripts/install-global.mjs");
+  process.exit(1);
+}

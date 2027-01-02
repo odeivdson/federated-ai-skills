@@ -39,7 +39,7 @@ Prepare a concise, audit-ready Freshservice Change Request and its Change Tasks 
    - Check if `freshservice_*` tools are active; if `mcps/packages/mcp-freshservice/dist/index.js` is missing, run `node mcps/scripts/ensure-ready.mjs`.
    - Discover required fields with `freshservice_list_change_fields(requiredOnly: true)`, search affected CMDB apps/services with `freshservice_search_assets`, or clone conventions from a prior Change via `freshservice_clone_template_from_change`.
 2. **Extract Versions & Scope Deterministically:**
-   - Run `node scripts/extract-versions.mjs --base origin/main` (or inspect `package.json`, `*.csproj`, `go.mod`, `Chart.yaml`, `Dockerfile`) to extract `previousVersion -> newVersion` deterministically.
+   - Run `node scripts/extract-versions.mjs --base origin/main` (or `~/.agents/scripts/extract-versions.mjs` outside this repo; or inspect `package.json`, `*.csproj`, `go.mod`, `Chart.yaml`, `Dockerfile`) to extract `previousVersion -> newVersion` deterministically.
    - Read `.ai/active-story.md` or `jira_get_issue` + `xray_get_tests_for_story` (when `mcp-jira` is active) and verify `{{CMD_TEST}}` status.
    - If `<base>/<repo>/evidences/<JIRA-KEY>/local/summary.md` exists (from `local-evidence-pack`, default `<SystemDrive>\temp\federated-ai-skills` on Windows or `/tmp/federated-ai-skills` on Linux/macOS), reuse its observed verification table and explicitly carry forward any `UNVERIFIED (deferred: environment evidence)` items into the GMUD draft.
 3. **Draft Executive Summary First (No Fluff) & Pre-Flight Validate:**

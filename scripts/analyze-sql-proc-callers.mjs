@@ -157,3 +157,8 @@ export const SQL_TABLE_IGNORE = new Set([
 export const SQL_IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
 export const APP_CALLER_EXTS = new Set([".frm", ".bas", ".cls", ".ctl", ".dsr", ".vb", ".cs", ".java", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go"]);
 export const VARIANT_SUFFIX_RE = /(?:[_-](?:alfa|alpha|beta|v\d+|new|novo|old|bkp|bak|copy|tmp))$/i;
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal helper module. Run: node scripts/analyze-sql-proc.mjs");
+  process.exit(1);
+}

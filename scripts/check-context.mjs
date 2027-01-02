@@ -63,13 +63,45 @@ export function checkAll(contextValues, root = ROOT) {
 }
 
 export const CORE_AGENT_AREAS = [
-  { key: "commands", label: "Commands", re: /\b(?:npm|pnpm|yarn|dotnet|pytest|go\s+test|mvn|gradle|cargo|make)\b/i },
+  { key: "commands", label: "Commands", re: /(?:^#{1,3}\s+Commands\b|\b(?:npm|pnpm|yarn|dotnet|pytest|go\s+test|mvn|gradle|cargo|make|pwsh|powershell|docker\s+compose|node\s+\S+\.mjs|bash\s+\.?\/?[\w./-]+\.sh)\b)/im },
   { key: "testing", label: "Testing", re: /\b(?:test|testing|vitest|jest|pytest|xunit|nunit|coverage|assertions?)\b/i },
   { key: "structure", label: "Project structure", re: /\b(?:structure|folders?|director(?:y|ies)|src\/|tests\/|scripts\/|layout)\b/i },
   { key: "style", label: "Code style", re: /\b(?:style|naming|convention|format(?:ting)?|lint|eslint|prettier|snippet)\b/i },
   { key: "workflow", label: "Git workflow", re: /\b(?:branch|commit|pull\s+request|\bPR\b|merge|conventional)\b/i },
   { key: "boundaries", label: "Boundaries", re: /\b(?:never|do\s+not|must\s+not|forbidden|boundaries|secrets?|production)\b/i },
 ];
+
+export const CONTEXT_KEY_ALIASES = {
+  CONTRACTS_DIR: "CTX_CONTRACTS_DIR",
+  ADR_DIR: "CTX_ADR_DIR",
+  BUILD_COMMAND: "CMD_BUILD",
+  TEST_COMMAND: "CMD_TEST",
+  LINT_COMMAND: "CMD_LINT",
+  INVARIANTS_FILE: "CTX_DOMAIN_RULES",
+  DOMAIN_RULES: "CTX_DOMAIN_RULES",
+  INSTRUCTIONS_FILE: "CTX_INSTRUCTIONS_FILE",
+};
+
+export function findContextWarnings(contextValues = {}) {
+  const warnings = [];
+  const todoKeys = [];
+  const aliasHits = [];
+  for (const [key, val] of Object.entries(contextValues)) {
+    if (CONTEXT_KEY_ALIASES[key] && !contextValues[CONTEXT_KEY_ALIASES[key]]) {
+      aliasHits.push(`${key} -> ${CONTEXT_KEY_ALIASES[key]}`);
+    }
+    if (/^TODO\b/i.test(String(val ?? "").trim())) {
+      todoKeys.push(key);
+    }
+  }
+  if (aliasHits.length > 0) {
+    warnings.push(`Unrecognized context key alias(es): ${aliasHits.join(", ")}`);
+  }
+  if (todoKeys.length > 0) {
+    warnings.push(`Context file contains pending TODO value(s): ${todoKeys.join(", ")}`);
+  }
+  return { warnings, todoKeys, aliasHits };
+}
 
 /**
  * Advisory non-blocking check of an AGENTS.md / instructions file against
@@ -133,6 +165,8 @@ function main(argv = process.argv.slice(2)) {
   }
 
   const values = parseContextYaml(ctxPath);
+  const ctxWarnings = findContextWarnings(values);
+  warnings.push(...ctxWarnings.warnings);
   const { allReady, lines } = checkAll(values, ROOT);
   const exitCode = allReady ? 0 : 1;
   if (asJson) {
@@ -145,6 +179,8 @@ function main(argv = process.argv.slice(2)) {
           durationMs: Date.now() - start,
           exitCode,
           ...(agentsResult ? { agents: agentsResult } : {}),
+          ...(ctxWarnings.todoKeys.length > 0 ? { todoKeys: ctxWarnings.todoKeys } : {}),
+          ...(ctxWarnings.aliasHits.length > 0 ? { aliasHits: ctxWarnings.aliasHits } : {}),
         },
         null,
         2,
@@ -152,6 +188,7 @@ function main(argv = process.argv.slice(2)) {
     );
     return exitCode;
   }
+  for (const w of ctxWarnings.warnings) console.log(`[WARN]   ${w}`);
   for (const line of lines) console.log(line);
   return exitCode;
 }
