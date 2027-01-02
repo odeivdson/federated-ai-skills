@@ -15,6 +15,8 @@ After installation, devs don't need to memorize CLI flags — just ask `engineer
 
 For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider**, and CI PR gates), copy `templates/pre-commit-hygiene.template` and `templates/ci-hygiene-gate-*.yml.template` (also bundled under `~/.agents/templates/`), or run `export-ide.mjs --include-hooks` (see the Lifecycle Hooks Matrix in `README.md`).
 
+> **Vibe Coding vs. AI-Assisted Engineering (Why Tiers `P` / `M` / `G` Exist):** AI agents introduce a *lethal trifecta*: **speed** (code arrives faster than humans can review), **non-determinism** (same prompt, different output), and **cost** (pressure to skip verification). Trivial single-file tweaks (Tier **`P`**) run directly; multi-file or risky changes (Tiers **`M`** / **`G`**) route through `spec-to-plan`, explicit boundaries (`Always` / `Ask first` / `Never`), automated tests, and `spec-drift.mjs` before merging. After approval, implement **one slice at a time in a fresh session** (keeping context focused on the approved spec and target files), and **update the spec first** whenever behavior changes.
+
 ## 2. Eight Daily Copy-Paste Prompts
 
 1. **Feature / Bugfix (Contract-First):**

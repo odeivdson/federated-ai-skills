@@ -21,6 +21,7 @@
 - **Goal:** `<1–2 sentences describing the problem and expected outcome>`
 - **Business Impact / Risk of Delay:** `<Customer, operational, or SLA impact in plain language for management>`
 - **Now → Want:** `<Current behavior>` → `<Expected behavior after this change>`
+- **Acceptance Criteria (`MUST`, concrete values):** `<Use "MUST" (not "should") with testable input -> output values so each criterion maps directly to a test>`
 - **Management Alignment / External Dependencies:** `<Approvals, rollout windows, or partner teams needed, or "None">`
 - **Size Target:** `<Expected diff size; keep <= ~100 lines when practical, or propose splitting>`
 - **Assumed Defaults:** `<List any optional context defaults applied, or "None">`
@@ -45,10 +46,17 @@
 
 - `<Item intentionally not changed in this task>`
 
+### Agent Boundaries (Three-Tier)
+
+- **Always:** `<Actions taken without asking, e.g., run target tests, follow the Code Style Anchor>`
+- **Ask first:** `<Decisions requiring human sign-off, e.g., new dependencies, schema migrations, public API changes>`
+- **Never:** `<Hard limits, e.g., commit secrets, disable failing tests, edit unrelated production configs>`
+
 ## 3. Architectural & Contract Impact
 
 - **Contracts / Schemas (`contracts/`):** `None` / `Additive` / `Breaking` — `<Details & impacted producers/consumers>`
 - **ADRs / Patterns Reused:** `<Existing helpers, modules, or ADRs reused; avoid speculative abstractions>`
+- **Code Style Anchor:** `<1 real repo file:line snippet showing naming/error/test conventions — beats 3 paragraphs of prose>`
 - **Hygiene / Encoding / Messages:** `<Repeated error/user-facing messages to centralize, mixed UTF-8/BOM encodings, or "Clean">`
 
 ## 4. Ordered Implementation Steps
@@ -93,3 +101,5 @@
 ## 7. Approval Gate
 
 - [ ] **Approved to proceed with implementation** *(Reviewer / Developer sign-off)*
+
+> **Execution Discipline:** Implement **one approved slice at a time in a fresh session** using only this plan and the target files. If requirements or behavior change mid-implementation, **update this spec first**, then adjust code and tests (prevents silent drift).
