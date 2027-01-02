@@ -535,7 +535,7 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
 
   const orphanResult = checkOrphanSkills({
     skillsDir: join(homeDir, ".agents", "skills"),
-    catalogPath: join(root, "catalog.json"),
+    catalogPath: join(root, catalogFile ?? "catalog.json"),
   });
   if (orphanResult.installedCount > 0) {
     checks.push({
