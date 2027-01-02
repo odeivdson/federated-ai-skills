@@ -24,7 +24,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scanReverseCallersSinglePass as scanReverseCallersSinglePassCore } from "./analyze-sql-proc-callers.mjs";
+import {
+  APP_CALLER_EXTS,
+  SQL_EXEC_IGNORE,
+  SQL_IGNORE_DIRS as IGNORE_DIRS,
+  SQL_TABLE_IGNORE,
+  VARIANT_SUFFIX_RE,
+  scanReverseCallersSinglePass as scanReverseCallersSinglePassCore,
+} from "./analyze-sql-proc-callers.mjs";
 import {
   formatReverseCallersBatchSummary,
   formatReverseCallersSummary,
@@ -37,41 +44,6 @@ export {
   formatTraceSummary,
 };
 
-const SQL_EXEC_IGNORE = new Set(["sp_executesql", "exec", "execute", "immediate", "format", "into", "from"]);
-const SQL_TABLE_IGNORE = new Set([
-  "select",
-  "where",
-  "set",
-  "values",
-  "into",
-  "from",
-  "join",
-  "inner",
-  "left",
-  "right",
-  "full",
-  "outer",
-  "cross",
-  "on",
-  "as",
-  "and",
-  "or",
-  "not",
-  "null",
-  "case",
-  "when",
-  "then",
-  "else",
-  "end",
-  "exists",
-  "dual",
-  "inserted",
-  "deleted",
-  "updated",
-]);
-const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
-const APP_CALLER_EXTS = new Set([".frm", ".bas", ".cls", ".ctl", ".dsr", ".vb", ".cs", ".java", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go"]);
-const VARIANT_SUFFIX_RE = /(?:[_-](?:alfa|alpha|beta|v\d+|new|novo|old|bkp|bak|copy|tmp))$/i;
 
 function readSqlTextWithFallback(absPath) {
   const rawBuf = readFileSync(absPath);

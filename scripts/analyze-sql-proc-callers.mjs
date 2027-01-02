@@ -143,3 +143,15 @@ export function scanReverseCallersSinglePass(
 
   return states.map((st) => finalizeReverseCallerResult(st, index, prefix));
 }
+
+
+// Extracted shared SQL text & naming helpers (#93)
+export const SQL_EXEC_IGNORE = new Set(["sp_executesql", "exec", "execute", "immediate", "format", "into", "from"]);
+export const SQL_TABLE_IGNORE = new Set([
+  "select","where","set","values","into","from","join","inner","left","right","full","outer",
+  "cross","on","as","and","or","not","null","case","when","then","else","end","exists","dual",
+  "inserted","deleted","updated",
+]);
+export const SQL_IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
+export const APP_CALLER_EXTS = new Set([".frm", ".bas", ".cls", ".ctl", ".dsr", ".vb", ".cs", ".java", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go"]);
+export const VARIANT_SUFFIX_RE = /(?:[_-](?:alfa|alpha|beta|v\d+|new|novo|old|bkp|bak|copy|tmp))$/i;
