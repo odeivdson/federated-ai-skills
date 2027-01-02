@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 57 scripts · 33 templates · 29 golden evals · 226 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 57 scripts · 33 templates · 29 golden evals · 231 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills, Agents, MCP Servers, and deterministic hooks** for software engineering workflows—usable **100% standalone** in any repository or composed with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), with zero vendor lock-in or internal company leakage.
 
@@ -102,7 +102,7 @@ node ~/.agents/scripts/doctor.mjs --insights
 ## Local Validation
 
 ```bash
-npm run check                                   # validate, lint, catalog, drift, links, 31 probes, 29 evals & 226 tests
+npm run check                                   # validate, lint, catalog, drift, links, 31 probes, 29 evals & 231 tests
 # or via unified CLI:
 node scripts/cli.mjs check
 ```

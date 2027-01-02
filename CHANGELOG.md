@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 
 ## [Unreleased]
 
+## [2.4.1] - 2027-01-02
+
+### Added
+- **Synthetic-Repo E2E Smoke Test (`#112`):** Added `scripts/e2e-smoke.test.mjs` exercising `repo-snapshot -> check-context -> verify-evidence`, helper direct-execution guards, and `checkOrphanSkills()` on a temporary early-stage repository (`231/231` tests passing across `58` suites).
+- **Orphan Skill Detection (`#111`):** Added `checkOrphanSkills()` in `scripts/doctor-checks.mjs` and wired an advisory `orphan-skills` check into `runDoctor()` (`scripts/doctor.mjs`) to flag stale directories in `~/.agents/skills/` outside `catalog.json`.
+- **Git `defaultBranch` Detection (`#106`):** `scripts/repo-snapshot.mjs` now safely detects `defaultBranch` via `git symbolic-ref --short refs/remotes/origin/HEAD` (fallback `null`).
+
+### Changed
+- **Official `.ai/context.yaml` Contract Guidance (`#102`, `#105`):** Updated `skills/repo-bootstrap/SKILL.md` to explicitly enumerate all 13 official keys from `schemas/context-contract.schema.json`, separate official contract keys from custom project metadata, and note Windows-friendly `check-context.mjs --agents AGENTS.md` usage.
+- **Global Script Fallback Guidance (`#108`):** Added `~/.agents/scripts/` fallback paths across `jira-story-alignment`, `local-evidence-pack`, `change-request-prep`, `spec-to-plan`, `repo-bootstrap`, `legacy-impact-map`, and `camunda-bpmn-authority`.
+- **Audit Severity Reconciliation (`#110`):** Updated `skills/proactive-app-audit/SKILL.md` and `templates/app-audit-report-template.md` to require a brief reconciliation note whenever consolidated severities differ from `security-auditor`'s scoped counts.
+
+### Fixed
+- **Direct-Execution Guards for Internal Helpers (`#103`, `#109`):** Added minimal direct-execution guards to all 20 internal helper modules (`doctor-*.mjs`, `install-*.mjs`, `analyze-sql-proc-*.mjs`, `trace-service-flow-*.mjs`, `hook-*.mjs`, `shared-utils.mjs`) so accidental invocation prints guidance on `stderr` and exits `1`.
+- **Context Validator Warnings & Regex (`#104`, `#107`):** Broadened `CORE_AGENT_AREAS.commands` in `scripts/check-context.mjs` (`## Commands`, `pwsh`, `powershell`, `docker compose`, `bash <script>.sh`, `node <script>.mjs`) and added non-blocking `[WARN]` alerts for pending `TODO` values and common non-official key aliases (`BUILD_COMMAND -> CMD_BUILD`, `CONTRACTS_DIR -> CTX_CONTRACTS_DIR`, etc.).
+
 ## [2.4.0] - 2027-01-02
 
 ### Added
