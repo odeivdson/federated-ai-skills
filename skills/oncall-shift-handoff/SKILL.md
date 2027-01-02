@@ -14,7 +14,7 @@ context_contract:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_OBSERVABILITY
-      default: "Check active alerts, error-rate trends, and DLQ/lag levels without exposing PII"
+      default: "Check alerts, errors, DLQ/lag; no PII"
 ---
 
 # On-Call Shift Handoff

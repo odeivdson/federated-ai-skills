@@ -18,7 +18,7 @@ context_contract:
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: POL_SECURITY_CHECKLIST
-      default: "Prevent XSS, unsafe dangerouslySetInnerHTML, and token leaks in client storage"
+      default: "Prevent XSS and client token leaks"
 ---
 
 # Frontend Accessibility, Performance & Contract Audit

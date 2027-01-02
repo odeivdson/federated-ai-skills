@@ -8,7 +8,7 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CMD_BUILD
       description: Command to compile or type-check the project
     - key: CMD_TEST
@@ -19,13 +19,13 @@ context_contract:
     - key: PROJECT_ARCH_PATTERN
       default: "Follow existing layering and dependency direction in the repository"
     - key: CMD_LINT
-      default: "Skip if no linter is configured; otherwise run repository formatter/linter"
+      default: "Run repo linter if configured"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_DOMAIN_RULES
       default: "Infer invariants from existing domain models and tests"
     - key: POL_OBSERVABILITY
-      default: "Emit structured logs with correlationId and avoid logging PII or secrets"
+      default: "Structured logs, correlationId, no PII/secrets"
 ---
 
 # Contract-Driven Implementation

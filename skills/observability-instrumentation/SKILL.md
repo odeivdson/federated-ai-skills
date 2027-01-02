@@ -9,18 +9,18 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: POL_OBSERVABILITY
       description: Local structured logging, metrics, and distributed tracing standards
   optional:
     - key: PROJECT_NAME
-      default: "Infer service name from repository root or manifest"
+      default: "Infer from repo root/manifest"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_SECURITY_CHECKLIST
       default: "Never log PII, credentials, tokens, or full sensitive payloads"
     - key: CMD_TEST
-      default: "Run the repository's existing test suite"
+      default: "Run repo test suite"
 ---
 
 # Observability Instrumentation

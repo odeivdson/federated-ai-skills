@@ -9,7 +9,7 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_NAME
-      description: Logical name of the target service or repository
+      description: Target service/repo name
     - key: CMD_TEST
       description: Command to execute automated unit and integration tests
   optional:

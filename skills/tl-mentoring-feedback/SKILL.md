@@ -14,7 +14,7 @@ context_contract:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: PROJECT_ARCH_PATTERN
-      default: "Reference repository conventions and real-world engineering practices"
+      default: "Follow repo conventions"
 ---
 
 # Tech Lead Mentoring & Constructive Feedback

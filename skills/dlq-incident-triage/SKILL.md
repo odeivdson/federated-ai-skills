@@ -11,14 +11,14 @@ context_contract:
     - key: PROJECT_NAME
       description: Logical name of the consumer service experiencing DLQ messages
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the service
+      description: Language, framework, runtime of the service
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: CTX_DOMAIN_RULES
-      default: "Infer validation and state-transition invariants from consumer code and tests"
+      default: "Infer invariants from code/tests"
     - key: POL_OBSERVABILITY
       default: "Trace correlationId/eventId across structured logs and metrics"
     - key: CMD_TEST

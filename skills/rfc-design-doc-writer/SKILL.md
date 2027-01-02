@@ -11,7 +11,7 @@ context_contract:
     - key: PROJECT_NAME
       description: Target service or initiative name
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime stack
+      description: Language, framework, runtime
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"

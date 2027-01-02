@@ -9,16 +9,16 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the target repository
+      description: Language, framework, runtime of the target repository
   optional:
     - key: CMD_TEST
-      default: "Run the repository's existing automated test suite"
+      default: "Run repo test suite"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: POL_PR_CHECKLIST
-      default: "Tests pass, contracts preserved, and zero hardcoded secrets"
+      default: "Tests pass, contracts intact, no secrets"
 ---
 
 # Orca Worktree Orchestration

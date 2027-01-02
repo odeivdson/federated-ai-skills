@@ -12,15 +12,15 @@ context_contract:
       description: Primary language, framework, and Camunda platform/runtime version
   optional:
     - key: PROJECT_NAME
-      default: "Infer service name from repository root or manifest"
+      default: "Infer from repo root/manifest"
     - key: CMD_TEST
-      default: "Run the repository's existing automated test suite"
+      default: "Run repo test suite"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: POL_SECURITY_CHECKLIST
-      default: "Ensure zero hardcoded secrets, zero PII in process variables/history/forms, and strict script/connector security"
+      default: "No secrets/PII; strict script/connector security"
 ---
 
 # Camunda BPMN Authority

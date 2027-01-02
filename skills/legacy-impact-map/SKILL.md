@@ -8,11 +8,11 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_NAME
-      description: Logical name of the target service or module
+      description: Target service/module name
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CTX_INSTRUCTIONS_FILE
-      description: Root local rules file (e.g., AGENTS.md)
+      description: Local rules file (AGENTS.md)
   optional:
     - key: PROJECT_ARCH_PATTERN
       default: "Infer module boundaries from existing source layout"

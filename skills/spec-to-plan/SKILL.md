@@ -8,22 +8,22 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_NAME
-      description: Logical name of the target service or module
+      description: Target service/module name
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CTX_INSTRUCTIONS_FILE
-      description: Root local rules file (e.g., AGENTS.md)
+      description: Local rules file (AGENTS.md)
   optional:
     - key: PROJECT_ARCH_PATTERN
       default: "Infer architectural boundaries from existing folders and modules"
     - key: CTX_DOMAIN_RULES
-      default: "Infer domain invariants from existing entities, interfaces, and tests"
+      default: "Infer invariants from entities/tests"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: CTX_ADR_DIR
       default: "docs/adr/"
     - key: CMD_TEST
-      default: "Run the repository's existing test suite"
+      default: "Run repo test suite"
 ---
 
 # Spec to Plan

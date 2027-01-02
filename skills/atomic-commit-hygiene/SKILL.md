@@ -9,16 +9,16 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CMD_TEST
       description: Command to verify tests pass for the staged commit scope
   optional:
     - key: CMD_BUILD
-      default: "Run compilation or type-checking command"
+      default: "Run build/typecheck"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_PR_CHECKLIST
-      default: "Zero hardcoded secrets, single responsibility per commit, and passing tests"
+      default: "No secrets, atomic commit, green tests"
 ---
 
 # Atomic Commit Hygiene

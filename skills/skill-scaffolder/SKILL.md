@@ -15,7 +15,7 @@ context_contract:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_PR_CHECKLIST
-      default: "One skill or agent per PR, zero internal context, official placeholders only"
+      default: "One artifact/PR; official placeholders only"
 ---
 
 # Skill Scaffolder
