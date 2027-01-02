@@ -10,6 +10,11 @@ on:
         description: "Existing tag to publish (e.g. v2.2.0)"
         required: true
         type: string
+      publish_npm:
+        description: "Also publish to npm via OIDC Trusted Publishing"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -90,3 +95,33 @@ jobs:
             --title "$RELEASE_TAG" \
             --notes-file "$NOTES_FILE" \
             --generate-notes
+
+  publish-npm:
+    name: Publish CLI Package to npm (OIDC)
+    needs: verify-and-release
+    if: ${{ vars.ENABLE_NPM_PUBLISH == 'true' || inputs.publish_npm == true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Upgrade npm for OIDC Trusted Publishing (>=11.5.1)
+        run: npm install -g npm@latest
+      - name: Verify npm tarball hygiene
+        run: |
+          if npm pack --dry-run 2>&1 | grep -qE '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'; then
+            echo "ERROR: test or fixture file leaked into npm package!"
+            npm pack --dry-run 2>&1 | grep -E '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'
+            exit 1
+          fi
+          echo "NPM PACK HYGIENE OK"
+      - name: Publish via OIDC with provenance
+        run: npm publish --provenance --access public
+

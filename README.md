@@ -52,7 +52,10 @@ flowchart LR
 Installs skills, agents, scripts, templates, and hooks across Antigravity, Gemini CLI, Copilot (VS Code, VS 2026, Rider, CLI), Claude Code, Cursor, Codex, and `~/.agents`:
 
 ```bash
-# Install all detected/supported IDEs + build bundled MCP servers
+# Zero-clone install via npm (once published via OIDC — see #8)
+npx federated-ai-skills install --all
+
+# Or install from a cloned repo (all detected/supported IDEs + bundled MCP servers)
 node scripts/install-global.mjs --all
 
 # Fast sync (skills, agents, scripts, templates, hooks — skip MCP copy/build)
