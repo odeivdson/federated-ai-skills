@@ -9,6 +9,11 @@
  *
  * Usage:
  *   node scripts/prove-change.mjs --test <relative-test-file> --cmd "<test-command>" [--base <ref>] [--timeout <ms>] [--verbose] [--json]
+ *
+ * Security / Trust Boundary:
+ *   `runTestCmd` invokes `spawnSync(cmd, { shell: true, ... })` intentionally so developers and CI can pass
+ *   shell test expressions (pipes, env vars, quoted Windows paths) via `--cmd`. Treat `--cmd` as trusted
+ *   local input only — never forward untrusted external text (e.g., PR titles, issue bodies, or MCP output).
  */
 
 import { execFileSync, spawnSync } from "node:child_process";

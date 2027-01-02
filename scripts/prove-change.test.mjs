@@ -130,4 +130,26 @@ describe("prove-change", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("refuses and returns exitCode 124 when a --cmd exceeds timeoutMs", () => {
+    const { root, run } = makeTempRepo();
+    try {
+      run(["checkout", "-b", "fix/timeout"]);
+      writeFileSync(join(root, "src", "calc.test.mjs"), "// slow test\n", "utf8");
+
+      const res = proveChange({
+        cwd: root,
+        testFile: "src/calc.test.mjs",
+        cmd: `"${process.execPath}" -e "setTimeout(() => {}, 5000)"`,
+        baseRef: "main",
+        timeoutMs: 250,
+      });
+      assert.equal(res.ok, false);
+      assert.equal(res.status, "REFUSED");
+      assert.equal(res.beforeExitCode, 124);
+      assert.match(res.beforeTail || "", /timed out/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

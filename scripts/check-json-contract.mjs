@@ -61,6 +61,20 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
     writeFileSync(sqlPath, "CREATE PROCEDURE dbo.sp_demo AS SELECT 1 FROM dbo.orders;\n", "utf8");
     const jiraPlanPath = join(tmp, "plan.json");
     writeFileSync(jiraPlanPath, JSON.stringify({ parentKey: "PROJ-1", subtasks: [{ summary: "Task 1", storyPoints: 1 }] }), "utf8");
+    const bpmnPath = join(tmp, "demo.bpmn");
+    writeFileSync(
+      bpmnPath,
+      '<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"><bpmn:process id="p1"><bpmn:startEvent id="s1"/><bpmn:endEvent id="e1"/></bpmn:process></bpmn:definitions>',
+      "utf8",
+    );
+    const migPath = join(tmp, "001.sql");
+    writeFileSync(migPath, "CREATE TABLE t (id INT PRIMARY KEY);\n", "utf8");
+    const c1Path = join(tmp, "c1.json");
+    const c2Path = join(tmp, "c2.json");
+    writeFileSync(c1Path, JSON.stringify({ openapi: "3.0.0", paths: { "/a": { get: {} } } }), "utf8");
+    writeFileSync(c2Path, JSON.stringify({ openapi: "3.0.0", paths: { "/a": { get: {} }, "/b": { get: {} } } }), "utf8");
+    const runLogPath = join(tmp, "runs.jsonl");
+    writeFileSync(runLogPath, "", "utf8");
 
     const probes = [
       {
@@ -87,6 +101,10 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
       {
         name: "check-drift.mjs",
         args: [join(scriptsDir, "check-drift.mjs"), "--json"],
+      },
+      {
+        name: "check-links.mjs",
+        args: [join(scriptsDir, "check-links.mjs"), "--json"],
       },
       {
         name: "pr-triage.mjs (domain JSON)",
@@ -123,6 +141,60 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
         name: "jira-sync.mjs validate (domain JSON)",
         args: [join(scriptsDir, "jira-sync.mjs"), "validate", "--file", jiraPlanPath, "--json"],
         requiredKeys: ["ok", "errors", "warnings", "stats"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-bpmn.mjs (domain JSON)",
+        args: [join(scriptsDir, "check-bpmn.mjs"), bpmnPath, "--json"],
+        requiredKeys: ["file", "platform", "errors", "warnings", "stats"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-db-migration.mjs (domain JSON)",
+        args: [join(scriptsDir, "check-db-migration.mjs"), migPath, "--json"],
+        requiredKeys: ["ok", "filesScanned", "highCount", "mediumCount", "findings"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-deps.mjs (domain JSON)",
+        args: [join(scriptsDir, "check-deps.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["totalDeps", "floatingCount", "driftCount", "floating", "drifts"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-iac.mjs (domain JSON)",
+        args: [join(scriptsDir, "check-iac.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["ok", "filesScanned", "highCount", "mediumCount", "findings"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-repo-hygiene.mjs (domain JSON)",
+        args: [join(scriptsDir, "check-repo-hygiene.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["root", "mode", "filesScanned", "errors", "warnings", "findings"],
+        skipEnvelope: true,
+      },
+      {
+        name: "diff-contracts.mjs (domain JSON)",
+        args: [join(scriptsDir, "diff-contracts.mjs"), "--before", c1Path, "--after", c2Path, "--json"],
+        requiredKeys: ["ok", "compatibility", "breakingCount", "additiveCount", "changes"],
+        skipEnvelope: true,
+      },
+      {
+        name: "run-evals.mjs (domain JSON)",
+        args: [join(scriptsDir, "run-evals.mjs"), "--fixtures", join(scriptsDir, "..", "examples", "evals", "fixtures"), "--json"],
+        requiredKeys: ["ok", "total", "passed", "failed", "totalCriteria", "results", "fixturesChecked"],
+        skipEnvelope: true,
+      },
+      {
+        name: "run-log.mjs summary (domain JSON)",
+        args: [join(scriptsDir, "run-log.mjs"), "summary", "--file", runLogPath, "--json"],
+        requiredKeys: ["logPath", "totalRuns", "byPipeline", "byRepo"],
+        skipEnvelope: true,
+      },
+      {
+        name: "scan-god-classes.mjs (domain JSON)",
+        args: [join(scriptsDir, "scan-god-classes.mjs"), "--repo", tmp, "--json"],
+        requiredKeys: ["filesScanned", "minLines", "hotspotCount", "hotspots"],
         skipEnvelope: true,
       },
     ];
