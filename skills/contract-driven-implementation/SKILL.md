@@ -10,22 +10,22 @@ context_contract:
     - key: PROJECT_STACK
       description: Language, framework, runtime
     - key: CMD_BUILD
-      description: Command to compile or type-check the project
+      description: Build/typecheck command
     - key: CMD_TEST
-      description: Command to run automated tests
+      description: Test command
     - key: CTX_CONTRACTS_DIR
-      description: Directory holding API/event contracts (OpenAPI, AsyncAPI, JSON Schema)
+      description: Contracts directory
   optional:
     - key: PROJECT_ARCH_PATTERN
-      default: "Follow existing layering and dependency direction in the repository"
+      default: "Repo layering"
     - key: CMD_LINT
-      default: "Run repo linter if configured"
+      default: "Lint if set"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_DOMAIN_RULES
-      default: "Infer invariants from existing domain models and tests"
+      default: "Models/tests"
     - key: POL_OBSERVABILITY
-      default: "Structured logs, correlationId, no PII/secrets"
+      default: "No PII/secrets"
 ---
 
 # Contract-Driven Implementation
