@@ -57,3 +57,15 @@ Design and implement high-signal unit and integration tests targeting failure mo
    - Co-locate unit tests with the service source following repository conventions, targeting **>= 90% real test coverage** on business/application logic.
    - **Two-Stage Execution:** During iteration, run only the impacted test project / filter (e.g., `dotnet test <proj> --no-restore --filter "FullyQualifiedName~<Class>"` or `--no-build` when already built); run the full `{{CMD_TEST}}` suite once at the final gate (and `{{CMD_LINT}}` if configured) confirming all new and existing tests pass.
    - Load `references/anti-theater-and-edge-matrix.md` for theater-test detection/replacement, determinism rules, and edge-case matrices.
+
+## Common Rationalizations
+
+| Excuse | Rebuttal |
+| :--- | :--- |
+| "Coverage is already 90%+, edge cases can wait." | Line coverage hides missing boundary, duplicate, and failure-path assertions. |
+| "Mocking the repository keeps the test simple." | Mocking away the query or state transition turns the test into theater that misses real contract bugs. |
+
+## Red Flags
+- Tests with no real behavioral assertion, or `try/catch` blocks that swallow failures.
+- Shared mutable temp files or hardcoded ports/timers that flake under parallel test runners.
+

@@ -326,5 +326,6 @@ const isMain = (() => {
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
 if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/verify-evidence.mjs <report-path> [--root <repo-root>]"); process.exit(0); }
   process.exit(main());
 }

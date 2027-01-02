@@ -153,5 +153,6 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: node scripts/extract-versions.mjs [--base origin/main] [--dir .]"); process.exit(0); }
   process.exit(main());
 }

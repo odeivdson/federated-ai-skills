@@ -93,4 +93,7 @@ function main(argv = process.argv.slice(2)) {
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) main();
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/diff-bpmn-summary.mjs <before.bpmn> <after.bpmn> [--json]"); process.exit(0); }
+  main();
+}

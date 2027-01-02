@@ -99,4 +99,7 @@ function main(argv = process.argv.slice(2)) {
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) main();
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/log-digest.mjs <log-file> [--max-errors 25] [--tail 15]"); process.exit(0); }
+  main();
+}

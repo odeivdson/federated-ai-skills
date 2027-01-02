@@ -171,4 +171,7 @@ const isMain = (() => {
   const arg = resolve(process.argv[1]);
   return process.platform === "win32" ? self.toLowerCase() === arg.toLowerCase() : self === arg;
 })();
-if (isMain) main();
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/check-deps.mjs --repo <dir> [--repo <dir2> ...] [--json] [--summary]"); process.exit(0); }
+  main();
+}
