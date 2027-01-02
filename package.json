@@ -1,6 +1,6 @@
 {
   "name": "federated-ai-skills",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Zero-dependency catalog of AI engineering skills, orchestration agents, deterministic helper scripts, guard hooks, and MCP servers.",
   "type": "module",
   "license": "MIT",
