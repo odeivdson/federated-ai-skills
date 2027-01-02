@@ -11,7 +11,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -20,13 +20,13 @@ export const ROOT = resolve(__dirname, "..");
 
 function collectFiles(dir, ext, results = []) {
   if (!existsSync(dir)) return results;
-  for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "dist" || entry === ".git") continue;
-    const full = resolve(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const name = entry.name;
+    if (name === "node_modules" || name === "dist" || name === ".git") continue;
+    const full = resolve(dir, name);
+    if (entry.isDirectory()) {
       collectFiles(full, ext, results);
-    } else if (full.endsWith(ext)) {
+    } else if (name.endsWith(ext)) {
       results.push(full);
     }
   }
@@ -35,7 +35,7 @@ function collectFiles(dir, ext, results = []) {
 
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 
-export function checkFileEncodings(files, root = ROOT) {
+export function checkFileEncodings(files, root = ROOT, decodedCache = null) {
   const errors = [];
   for (const filePath of files) {
     const rel = relative(root, filePath).replaceAll("\\", "/");
@@ -49,7 +49,8 @@ export function checkFileEncodings(files, root = ROOT) {
       continue;
     }
     try {
-      UTF8_DECODER.decode(buf);
+      const text = UTF8_DECODER.decode(buf);
+      if (decodedCache) decodedCache.set(filePath, text);
     } catch {
       errors.push(`encoding: non-UTF-8 (e.g. ANSI/Windows-1252) bytes detected in ${rel}; convert to UTF-8 without BOM.`);
     }
@@ -86,11 +87,11 @@ function isNullLiteral(ts, node) {
   return node.kind === ts.SyntaxKind.NullKeyword;
 }
 
-function checkAstRules(ts, filePath, root = ROOT) {
+function checkAstRules(ts, filePath, root = ROOT, preDecoded = undefined) {
   const errors = [];
   const rel = relative(root, filePath).replaceAll("\\", "/");
   const isMcpRuntime = /^mcps\/packages\/mcp-[^/]+\/src\//.test(rel) && !rel.endsWith(".test.ts");
-  const content = readFileSync(filePath, "utf8");
+  const content = preDecoded !== undefined ? preDecoded : readFileSync(filePath, "utf8");
   const kind = filePath.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, kind);
 
@@ -188,6 +189,22 @@ export function checkTokenBudgets(root = ROOT, limits = TOKEN_BUDGET_LIMITS) {
   return warnings;
 }
 
+export function checkScriptSizeBudgets(mjsFiles, root = ROOT, maxLines = 800, decodedCache = null) {
+  const warnings = [];
+  for (const filePath of mjsFiles) {
+    const rel = relative(root, filePath).replaceAll("\\", "/");
+    if (!rel.startsWith("scripts/") || rel.endsWith(".test.mjs") || rel.includes("fixtures")) continue;
+    const text = decodedCache?.has(filePath) ? decodedCache.get(filePath) : readFileSync(filePath, "utf8");
+    const lineCount = text.split(/\r?\n/).length;
+    if (lineCount > maxLines) {
+      warnings.push(
+        `script-size: ${rel} has ${lineCount} lines (recommended <= ${maxLines}; consider extracting a focused helper module).`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export async function lintRepo(root = ROOT) {
   const mjsFiles = [
     ...collectFiles(resolve(root, "scripts"), ".mjs"),
@@ -203,9 +220,10 @@ export async function lintRepo(root = ROOT) {
     ...collectFiles(resolve(root, "mcps"), ".md"),
     ...["README.md", "CONTRIBUTING.md"].map((f) => resolve(root, f)).filter((p) => existsSync(p)),
   ];
+  const decodedCache = new Map();
   const errors = [
     ...(await checkMjsSyntax(mjsFiles)),
-    ...checkFileEncodings([...mjsFiles, ...tsFiles, ...mdFiles], root),
+    ...checkFileEncodings([...mjsFiles, ...tsFiles, ...mdFiles], root, decodedCache),
   ];
 
   const tsEntry = resolve(root, "mcps", "node_modules", "typescript", "lib", "typescript.js");
@@ -213,11 +231,14 @@ export async function lintRepo(root = ROOT) {
     const tsMod = await import(pathToFileURL(tsEntry).href);
     const ts = tsMod.default ?? tsMod;
     for (const file of [...mjsFiles, ...tsFiles]) {
-      errors.push(...checkAstRules(ts, file, root));
+      errors.push(...checkAstRules(ts, file, root, decodedCache.get(file)));
     }
   }
 
-  const warnings = checkTokenBudgets(root);
+  const warnings = [
+    ...checkTokenBudgets(root),
+    ...checkScriptSizeBudgets(mjsFiles, root, 800, decodedCache),
+  ];
   return { errors, warnings, checkedFiles: mjsFiles.length };
 }
 
