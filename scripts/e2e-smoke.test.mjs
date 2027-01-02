@@ -145,5 +145,12 @@ describe("E2E smoke: standalone early-stage repo workflow (#112)", () => {
     const result = checkOrphanSkills({ skillsDir: fakeSkillsDir, catalogPath: join(ROOT, "catalog.json") });
     assert.equal(result.ok, false);
     assert.deepEqual(result.orphans, ["legacy-orphan-skill"]);
+
+    const fakeGlobalDir = join(repoDir, "fake-global");
+    mkdirSync(fakeGlobalDir, { recursive: true });
+    writeFileSync(join(fakeGlobalDir, "federated-catalog.json"), JSON.stringify({ skills: [{ name: "repo-bootstrap" }] }));
+    const globalResult = checkOrphanSkills({ skillsDir: fakeSkillsDir, catalogPath: join(fakeGlobalDir, "catalog.json") });
+    assert.equal(globalResult.ok, false);
+    assert.deepEqual(globalResult.orphans, ["legacy-orphan-skill"]);
   });
 });

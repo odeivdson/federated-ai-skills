@@ -224,12 +224,15 @@ export function checkOrphanSkills({
   skillsDir = join(homedir(), ".agents", "skills"),
   catalogPath = join(DEFAULT_ROOT, "catalog.json"),
 } = {}) {
-  if (!existsSync(skillsDir) || !existsSync(catalogPath)) {
+  const resolvedCatalogPath = existsSync(catalogPath)
+    ? catalogPath
+    : join(dirname(catalogPath), "federated-catalog.json");
+  if (!existsSync(skillsDir) || !existsSync(resolvedCatalogPath)) {
     return { ok: true, orphans: [], expectedCount: 0, installedCount: 0 };
   }
   let expected = new Set();
   try {
-    const parsed = JSON.parse(readFileSync(catalogPath, "utf8"));
+    const parsed = JSON.parse(readFileSync(resolvedCatalogPath, "utf8"));
     for (const s of parsed?.skills ?? []) {
       if (typeof s?.name === "string" && s.name.trim()) expected.add(s.name.trim());
     }
