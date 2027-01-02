@@ -188,3 +188,10 @@ export function formatInsights(report) {
 
   return lines.join("\n");
 }
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (isDirectRun) {
+  console.error("Internal helper module. Run: node scripts/doctor.mjs --insights");
+  process.exit(1);
+}
+

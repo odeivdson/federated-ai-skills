@@ -12,6 +12,7 @@
 ## Executive Summary
 - **Current State (1–2 sentences):** `<overall architectural and operational health based on observed evidence>`
 - **Top Critical Risks / Regressions:** `<highest-impact P0/P1 findings, or "None observed">`
+- **Severity Reconciliation (if applicable):** `<note any reclassification between security-auditor scoped counts and consolidated P0–P3 impact, or "None">`
 - **Top High-Impact Opportunities:** `<top 1–3 high-leverage improvements>`
 
 ---

@@ -66,7 +66,7 @@ Collect reproducible, strictly local verification evidence for a Jira Story or P
    - Map modified files and acceptance criteria to existing unit/integration tests and Xray test cases (`templates/xray-test-cases.md`).
    - Run `{{CMD_BUILD}}`, `{{CMD_LINT}}`, `{{CMD_TEST}}`, and local coverage/contract checks as applicable. Use `test-edge-cases` if critical regression paths lack tests.
    - **Real-Path Smoke Check:** When runnable locally without live staging dependencies, exercise the modified endpoint/CLI/handler once with one valid and one invalid input (recording observed output); otherwise explicitly tag it `UNVERIFIED (deferred: environment evidence)`.
-   - When JUnit XML or `.trx` test reports are generated, parse them deterministically via `node scripts/parse-test-results-xray.mjs --input <report>` instead of counting manually.
+   - When JUnit XML or `.trx` test reports are generated, parse them deterministically via `node scripts/parse-test-results-xray.mjs --input <report>` (or `~/.agents/scripts/parse-test-results-xray.mjs` outside this repo) instead of counting manually.
    - Keep raw logs concise by compacting verbose build/test/CI output via `node scripts/log-digest.mjs <log-file>` (falling back to `~/.agents/scripts/log-digest.mjs`), and **mask secrets, tokens, cookies, passwords, and raw PII** before writing any file under the evidence directory or pasting summaries into PRs/Jira.
 3. **Generate Local Evidence Artifacts:**
    - Write `<evidence-dir>/summary.md` containing:

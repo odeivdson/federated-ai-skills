@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getDefaultRuntimeModePath, resolveEffectiveHookMode, writeRuntimeMode } from "./hook-telemetry.mjs";
 
 function debugFailOpen(scope, err) {
@@ -383,3 +384,10 @@ export function formatDiagnoseHooks(report) {
   }
   return lines.join("\n");
 }
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (isDirectRun) {
+  console.error("Internal helper module. Run: node scripts/doctor.mjs --diagnose-hooks");
+  process.exit(1);
+}
+

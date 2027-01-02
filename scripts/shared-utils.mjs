@@ -36,3 +36,8 @@ export function collectFiles(target, predicate, { ignoreDirs = DEFAULT_IGNORE_DI
   }
   return out;
 }
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal library module (not meant to be executed directly).");
+  process.exit(1);
+}

@@ -75,3 +75,8 @@ export function formatReverseCallersSummary(report) {
   ];
   return lines.join("\n");
 }
+
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]).toLowerCase() === (await import("node:url")).fileURLToPath(import.meta.url).toLowerCase()) {
+  console.error("Internal helper module. Run: node scripts/analyze-sql-proc.mjs");
+  process.exit(1);
+}

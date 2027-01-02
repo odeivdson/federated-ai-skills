@@ -20,6 +20,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 import {
   checkInstallParity,
   checkMcpRegistration,
+  checkOrphanSkills,
   checkWeeklyUpdateNudge,
   computeSkillRoiReport,
 } from "./doctor-checks.mjs";
@@ -531,6 +532,20 @@ export function runDoctor({ root = ROOT, contextPath = null, policyPath = null, 
       ? `Configured (values hidden): ${configuredEnv.join(", ")}`
       : "No MCP credentials detected in environment (offline mode)",
   });
+
+  const orphanResult = checkOrphanSkills({
+    skillsDir: join(homeDir, ".agents", "skills"),
+    catalogPath: join(root, "catalog.json"),
+  });
+  if (orphanResult.installedCount > 0) {
+    checks.push({
+      name: "orphan-skills",
+      status: orphanResult.ok ? "OK" : "WARN",
+      detail: orphanResult.ok
+        ? `No orphan skill directories (${orphanResult.installedCount} matched catalog.json)`
+        : `Extra skill directory(ies) outside catalog.json: ${orphanResult.orphans.join(", ")}`,
+    });
+  }
 
   const hasFail = checks.some((c) => c.status === "FAIL");
   return { ok: !hasFail, checks };

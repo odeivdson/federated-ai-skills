@@ -79,13 +79,13 @@ Run `node scripts/spec-context.mjs --repo <dir> [--files a,b] [--business-rule] 
 
 ## Post-Approval Drift Check & Follow-up Bridge (Zero LLM Tokens)
 
-- **Spec Drift Check:** Before concluding Tier `M`/`G` work, run `node scripts/spec-drift.mjs --spec <plan.md> --repo <dir> --json` to compare approved `In Scope` files against `git diff --name-only`. Flag any extra files before finalizing.
-- **Optional `[ ] Follow-up` Bridge (only `severity >= MEDIUM`, grouped by module):**
+- **Spec Drift Check:** Before concluding Tier `M`/`G` work, run `node scripts/spec-drift.mjs --spec <plan.md> --repo <dir> --json` (or `~/.agents/scripts/spec-drift.mjs` outside this repo) to compare approved `In Scope` files against `git diff --name-only`. Flag any extra files before finalizing.
+- **Optional `[ ] Follow-up` Bridge (only `severity >= MEDIUM`, grouped by module; use `~/.agents/scripts/` outside this repo):**
   - Jira dry-run plan: `node scripts/spec-followup.mjs jira-plan --spec <plan.md> --parent <PROJ-123>`
   - Multi-provider dry-run preview: `node scripts/spec-followup.mjs issue-preview --spec <plan.md> --provider github|gitlab|ado`
   - GitHub Issue draft: `node scripts/spec-followup.mjs github-draft --spec <plan.md>`
   - Local project debt memory: `node scripts/spec-followup.mjs defer --spec <plan.md> --repo <dir>` (writes `<repo>/.ai/deferred-debt.md`; never copy into global catalogs)
-- **Spec Accuracy Metric (optional):** Record outcome in `_runs.jsonl` via `node scripts/run-log.mjs record --pipeline spec-to-plan --verdict APPROVE --spec-outcome approved_first_try|adjusted|expanded`.
+- **Spec Accuracy Metric (optional):** Record outcome in `_runs.jsonl` via `node scripts/run-log.mjs record --pipeline spec-to-plan --verdict APPROVE --spec-outcome approved_first_try|adjusted|expanded` (or `~/.agents/scripts/run-log.mjs` outside this repo).
 
 ## Common Rationalizations
 
