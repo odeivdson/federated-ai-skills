@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run harness unit tests (includes repo lint)
-        run: node --test --experimental-test-coverage scripts/*.test.mjs
+        run: node --test --test-concurrency=4 --experimental-test-coverage scripts/*.test.mjs
       - name: Run repository validator, catalog sync check, evals, and doctor
         env:
           FORBIDDEN_TERMS_REGEX: ${{ secrets.FORBIDDEN_TERMS_REGEX }}
@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Run unit tests
-        run: node --test scripts/*.test.mjs
+        run: node --test --test-concurrency=4 scripts/*.test.mjs
       - name: Validate repo, catalog, and golden evals
         shell: bash
         run: |

@@ -43,8 +43,8 @@
     "links": "node scripts/check-links.mjs",
     "contract:check": "node scripts/check-json-contract.mjs --strict-json",
     "doctor": "node scripts/doctor.mjs",
-    "test": "node --test scripts/*.test.mjs",
-    "check": "npm run validate && npm run lint && npm run catalog:check && npm run drift && npm run links && npm run contract:check && npm run evals && node --test --test-concurrency=4 scripts/*.test.mjs"
+    "test": "node --test --test-concurrency=4 scripts/*.test.mjs",
+    "check": "npm run validate && npm run lint && npm run catalog:check && npm run drift && npm run links && npm run contract:check && npm run evals && npm test"
   },
   "keywords": [
     "ai-agents",

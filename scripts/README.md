@@ -1,6 +1,6 @@
 # Deterministic Scripts & Lifecycle Hooks (`scripts/`)
 
-Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.agents/scripts/` and invoked by agents before reading raw bulk data.
+Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.agents/scripts/` and invoked by agents before reading raw bulk data. Set `FEDERATED_DEBUG=1` to emit opt-in `stderr` diagnostics from fail-open `catch {}` blocks (see [`docs/troubleshooting.md`](../docs/troubleshooting.md)).
 
 ## Analysis & Token-Saving Helpers
 
@@ -39,8 +39,9 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 
 | Script | Purpose |
 | :--- | :--- |
-| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|drift\|links\|contract\|export\|spec-context\|spec-drift\|spec-followup\|uninstall`) exposed via root `package.json` |
+| `cli.mjs` | Zero-dependency unified CLI (`federated-ai-skills install\|doctor\|upgrade\|evals\|validate\|lint\|drift\|links\|contract\|check\|export\|spec-context\|spec-drift\|spec-followup\|uninstall`) exposed via root `package.json` |
 | `install-global.mjs` | Discovers IDEs, installs skills/agents/scripts/hooks globally, merges MCP configs (`--sync-mcp --profile <name>`), and manages `.federated-ai-skills-manifest.json` |
+| `install-manifest.mjs` | Extracted manifest and nested hooks JSON merge/remove helpers for `install-global.mjs` |
 | `install-mcp.mjs` | Extracted bundled MCP installation, profile filtering, and cross-IDE MCP config sync helpers |
 | `install-renderers.mjs` | Shared IDE renderer helpers for frontmatter, hooks, and target path resolution |
 | `export-ide.mjs` | Exports repository-scoped instructions, agents, templates, hooks, and MCP configs for a target IDE |
@@ -55,7 +56,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `trace-service-flow-format.mjs` | Extracted cycle detection, OpenAPI/DTO parity, and Markdown summary formatters for `trace-service-flow.mjs` |
 | `trace-service-flow-scanners.mjs` | Extracted config, manifest, Compose, OpenAPI, DTO, and signal scanners for `trace-service-flow.mjs` |
 | `check-updates.mjs` | Checks installed catalog version drift and update guidance |
-| `check-context.mjs` | Validates `.ai/context.yaml` readiness against `schemas/context-contract.schema.json` |
+| `check-context.mjs` | Validates `.ai/context.yaml` readiness against `schemas/context-contract.schema.json`; supports non-blocking `--agents <path>` 6-area `AGENTS.md` check |
 | `validate-repo.mjs` | Validates skills, agents, placeholders, catalog sync, and sanitization invariants |
 | `lint-repo.mjs` | Lints all root `.mjs` scripts and `mcps/` TypeScript packages |
 | `sync-catalog.mjs` | Regenerates or checks (`--check`) `catalog.json` |

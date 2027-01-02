@@ -12,8 +12,8 @@ describe("check-json-contract.mjs", () => {
     assert.ok(bad.length >= 4);
   });
 
-  it("verifies all live contract probes pass with zero errors", () => {
-    const res = runJsonContractChecks();
+  it("verifies all live contract probes pass with zero errors", async () => {
+    const res = await runJsonContractChecks();
     assert.equal(res.ok, true, res.errors.join("\n"));
     assert.equal(res.exitCode, 0);
     assert.equal(res.checkedCount, 22);
