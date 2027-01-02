@@ -203,7 +203,7 @@ function main(argv = process.argv.slice(2)) {
   if (beforePath && afterPath) {
     if (!existsSync(resolve(beforePath)) || !existsSync(resolve(afterPath))) {
       console.error("Both --before and --after files must exist.");
-      process.exit(1);
+      return 1;
     }
     beforeRaw = readFileSync(resolve(beforePath), "utf8");
     afterRaw = readFileSync(resolve(afterPath), "utf8");
@@ -214,12 +214,12 @@ function main(argv = process.argv.slice(2)) {
       : readFileSync(resolve(file), "utf8");
   } else {
     console.error("Usage: node scripts/diff-contracts.mjs (--before <old> --after <new> | --file <path> --base <ref>) [--json] [--summary]");
-    process.exit(1);
+    return 1;
   }
 
   const result = diffContracts(parseJsonSafe(beforeRaw, "before"), parseJsonSafe(afterRaw, "after"));
   console.log(asJson ? JSON.stringify(result, null, 2) : formatSummary(result));
-  process.exit(result.ok ? 0 : 1);
+  return result.ok ? 0 : 1;
 }
 
 const isMain = (() => {
@@ -228,4 +228,4 @@ const isMain = (() => {
   const arg = resolve(process.argv[1]);
   return process.platform === "win32" ? self.toLowerCase() === arg.toLowerCase() : self === arg;
 })();
-if (isMain) main();
+if (isMain) process.exit(main());

@@ -14,12 +14,8 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
-function debugFailOpen(scope, err) {
-  if (process.env.FEDERATED_DEBUG === "1") {
-    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
-  }
-}
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
 const MAX_INDEXED_FILES = 15000;
@@ -279,23 +275,23 @@ function main(argv = process.argv.slice(2)) {
   if (argErrors.length > 0 || !reportPath) {
     if (asJson) {
       console.log(JSON.stringify({ ok: false, warnings: [], errors: argErrors.length ? argErrors : ["Missing <report-path>."], durationMs: Date.now() - start, exitCode: 2 }, null, 2));
-      process.exit(2);
+      return 2;
     }
     for (const err of argErrors) {
       console.error(`Argument error: ${err}`);
     }
     console.error("Usage: node scripts/verify-evidence.mjs <report-path> [--root <repo-root>] [--json]");
-    process.exit(2);
+    return 2;
   }
 
   if (!existsSync(reportPath) || !statSync(reportPath).isFile()) {
     const msg = `Report file not found or is not a file: ${reportPath}`;
     if (asJson) {
       console.log(JSON.stringify({ ok: false, warnings: [], errors: [msg], durationMs: Date.now() - start, exitCode: 2 }, null, 2));
-      process.exit(2);
+      return 2;
     }
     console.error(msg);
-    process.exit(2);
+    return 2;
   }
 
   const content = readFileSync(reportPath, "utf8");
@@ -304,7 +300,7 @@ function main(argv = process.argv.slice(2)) {
 
   if (asJson) {
     console.log(JSON.stringify({ ok: exitCode === 0, warnings, errors, durationMs: Date.now() - start, exitCode, checkedCitations }, null, 2));
-    process.exit(exitCode);
+    return exitCode;
   }
 
   for (const w of warnings) {
@@ -316,10 +312,11 @@ function main(argv = process.argv.slice(2)) {
     for (const err of errors) {
       console.error(`- ${err}`);
     }
-    process.exit(1);
+    return 1;
   }
 
   console.log(`EVIDENCE VERIFIED: ${checkedCitations} file:line citation(s) checked, 0 gate violations.`);
+  return 0;
 }
 
 const isMain = (() => {
@@ -329,5 +326,5 @@ const isMain = (() => {
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
 if (isMain) {
-  main();
+  process.exit(main());
 }

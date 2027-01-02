@@ -7,12 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
-function debugFailOpen(scope, err) {
-  if (process.env.FEDERATED_DEBUG === "1") {
-    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
-  }
-}
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

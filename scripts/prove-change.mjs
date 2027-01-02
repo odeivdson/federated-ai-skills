@@ -21,12 +21,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
-function debugFailOpen(scope, err) {
-  if (process.env.FEDERATED_DEBUG === "1") {
-    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
-  }
-}
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 

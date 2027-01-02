@@ -370,23 +370,23 @@ async function main(argv = process.argv.slice(2)) {
   if (cmd === "validate") {
     if (!filePath) {
       console.error("Usage: node scripts/jira-sync.mjs validate --file <plan.json> [--json]");
-      process.exit(1);
+      return 1;
     }
     const abs = resolve(filePath);
     if (!existsSync(abs)) {
       console.error(`Plan file not found: ${abs}`);
-      process.exit(1);
+      return 1;
     }
     const plan = JSON.parse(readFileSync(abs, "utf8"));
     const result = validateJiraPlan(plan);
     console.log(JSON.stringify(result, null, 2));
-    process.exit(result.ok ? 0 : 1);
+    return result.ok ? 0 : 1;
   }
 
   if (cmd === "meta") {
     if (!projectKey) {
       console.error("Usage: node scripts/jira-sync.mjs meta --project <KEY> [--json]");
-      process.exit(1);
+      return 1;
     }
     const cfg = getJiraConfig();
     const [fieldsList, projectData] = await Promise.all([
@@ -401,30 +401,30 @@ async function main(argv = process.argv.slice(2)) {
     }));
     const out = { projectKey, detectedFields: detected, issueTypes };
     console.log(JSON.stringify(out, null, 2));
-    return;
+    return 0;
   }
 
   if (cmd === "sync") {
     if (!filePath) {
       console.error("Usage: node scripts/jira-sync.mjs sync --file <plan.json> [--apply] [--json]");
-      process.exit(1);
+      return 1;
     }
     const abs = resolve(filePath);
     if (!existsSync(abs)) {
       console.error(`Plan file not found: ${abs}`);
-      process.exit(1);
+      return 1;
     }
     const plan = JSON.parse(readFileSync(abs, "utf8"));
     const res = await runJiraSync(plan, { apply });
     console.log(asJson ? JSON.stringify(res, null, 2) : formatSyncSummary(res));
-    process.exit(res.ok ? 0 : 1);
+    return res.ok ? 0 : 1;
   }
 
   if (cmd === "get") {
     const issueKey = getFlag(argv, "--issue");
     if (!issueKey) {
       console.error("Usage: node scripts/jira-sync.mjs get --issue <KEY> [--json]");
-      process.exit(1);
+      return 1;
     }
     const cfg = getJiraConfig();
     const issue = await jiraFetch(
@@ -450,11 +450,11 @@ async function main(argv = process.argv.slice(2)) {
       if (out.assignee) console.log(`- **Assignee:** ${out.assignee}`);
       if (out.labels.length > 0) console.log(`- **Labels:** ${out.labels.join(", ")}`);
     }
-    return;
+    return 0;
   }
 
   console.error("Usage: node scripts/jira-sync.mjs <meta|get|validate|sync> [options]");
-  process.exit(1);
+  return 1;
 }
 
 const isMain = (() => {
@@ -465,5 +465,5 @@ const isMain = (() => {
 })();
 
 if (isMain) {
-  await main();
+  process.exit(await main());
 }

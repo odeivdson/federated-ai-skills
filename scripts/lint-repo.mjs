@@ -14,24 +14,13 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { collectFiles as collectFilesShared } from "./shared-utils.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(__dirname, "..");
 
-function collectFiles(dir, ext, results = []) {
-  if (!existsSync(dir)) return results;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const name = entry.name;
-    if (name === "node_modules" || name === "dist" || name === ".git") continue;
-    const full = resolve(dir, name);
-    if (entry.isDirectory()) {
-      collectFiles(full, ext, results);
-    } else if (name.endsWith(ext)) {
-      results.push(full);
-    }
-  }
-  return results;
-}
+const LINT_IGNORE_DIRS = new Set(["node_modules", "dist", ".git"]);
+const collectFiles = (dir, ext) => collectFilesShared(dir, (_p, name) => name.endsWith(ext), { ignoreDirs: LINT_IGNORE_DIRS });
 
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 

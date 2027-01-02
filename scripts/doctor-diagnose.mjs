@@ -27,6 +27,7 @@ export const HOOK_GUARD_HELPERS = [
   "hook-stop.mjs",
   "hook-telemetry.mjs",
   "run-log.mjs",
+  "shared-utils.mjs",
   "verify-evidence.mjs",
 ];
 
