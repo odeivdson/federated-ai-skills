@@ -36,7 +36,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **`skills/`** | 46 lazy-loaded engineering skills (planning, implementation, testing, legacy/SQL, Camunda BPMN, SRE/DLQ, audits, RFCs) | [`skills/README.md`](skills/README.md) |
 | **`agents/`** | 4 specialized agents: [`engineering-orchestrator`](agents/engineering-orchestrator.md), [`pr-reviewer`](agents/pr-reviewer.md), [`security-auditor`](agents/security-auditor.md), [`context-curator`](agents/context-curator.md) | `agents/*.md` |
-| **`scripts/`** | 54 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
+| **`scripts/`** | 55 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
 | **`mcps/`** | 8 modular TypeScript MCP servers (Jira/Xray, Observability, MongoDB/Sybase, Freshservice, Git hosting, Confluence, Kafka/RabbitMQ, Postgres/Redis) | [`mcps/README.md`](mcps/README.md) |
 | **`templates/`** | 32 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
 | **`docs/`** | [Squad 5-min guide](docs/getting-started-squad.md), [on-demand guardrails §1–§16](docs/orchestrator-guardrails.md), [design & data trade-offs](docs/design-and-data-tradeoffs-guide.md), and [ADRs](docs/adr/README.md) | `docs/` |
@@ -109,7 +109,7 @@ node scripts/sync-catalog.mjs --check          # or --write --bump
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md), [`CHANGELOG.md`](CHANGELOG.md), and [`ROADMAP.md`](ROADMAP.md).
-Docs: [`docs/benchmarks.md`](docs/benchmarks.md) · [`docs/troubleshooting.md`](docs/troubleshooting.md) · [`docs/instruction-scoping.md`](docs/instruction-scoping.md) · [`docs/script-output-contract.md`](docs/script-output-contract.md).
+Docs: [`docs/benchmarks.md`](docs/benchmarks.md) · [`docs/troubleshooting.md`](docs/troubleshooting.md) · [`docs/instruction-scoping.md`](docs/instruction-scoping.md) · [`docs/script-output-contract.md`](docs/script-output-contract.md) · [`docs/data-flow-and-privacy.md`](docs/data-flow-and-privacy.md).
 
 ---
 

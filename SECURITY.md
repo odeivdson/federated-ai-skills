@@ -30,3 +30,4 @@ Please **do not** open a public GitHub issue for security vulnerabilities, crede
 
 - IDE lifecycle hooks are client-side guardrails; always pair them with non-bypassable server-side CI merge gates ([`templates/ci-hygiene-gate-github.yml.template`](templates/ci-hygiene-gate-github.yml.template), [`templates/ci-hygiene-gate-azure-devops.yml.template`](templates/ci-hygiene-gate-azure-devops.yml.template)).
 - Setting `FEDERATED_HOOK_MODE=fast` disables per-read `strategic-compact` writes, per-edit hygiene scans, and `large-read-guard` for Windows disk performance, **without** disabling `PreToolUse` secret protection or HITL gates.
+- For the complete local-first data flow and proxy/air-gapped deployment guide, see [`docs/data-flow-and-privacy.md`](docs/data-flow-and-privacy.md).
