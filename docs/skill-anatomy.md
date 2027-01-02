@@ -30,3 +30,12 @@ Every skill under `skills/<name>/SKILL.md` follows this compact contract so skil
 ## 4. Validation
 
 Run `npm run check` (covers `validate-repo.mjs`, `lint-repo.mjs`, `sync-catalog.mjs --check`, `check-drift.mjs`, `check-links.mjs`, `check-json-contract.mjs`, `run-evals.mjs`, and all unit tests).
+
+## 5. Rejected / Deferred Skill Proposals Ledger
+
+Record declined or overlapping skill proposals here to prevent duplicate work:
+
+| Date | Proposal | Overlap / Reason | Evidence / Link |
+| :--- | :--- | :--- | :--- |
+| _YYYY-MM-DD_ | _Short name_ | _Duplicate of existing skill / low ROI / vendor-specific_ | _Issue or PR link_ |
+

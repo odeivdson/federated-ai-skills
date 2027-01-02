@@ -31,3 +31,11 @@ Golden input/expectation scenarios for regression-testing `pr-reviewer` and core
 - [`orca-worktree-orchestration-eval.md`](orca-worktree-orchestration-eval.md) — Verifies Linux `orca-ide` detection, `ORCA_WORKTREE` → `GIT_WORKTREE_ISOLATED` → `SINGLE_WORKSPACE_FALLBACK` hierarchy, Visual Studio `.NET` cost guard, anti-drift discovery, and `verify-evidence.mjs` isolation mode separation.
 - [`spec-to-plan-first-eval.md`](spec-to-plan-first-eval.md) — Verifies the Plan-First Gate for non-trivial features (even without `contracts/` edits), Shift-Left Pre-Review Checklist, trivial single-file exception, and `pr-reviewer` self-review + test run before final delivery.
 - [`jira-story-alignment-eval.md`](jira-story-alignment-eval.md) — Verifies `jira-sync.mjs` `dry-run` default, acceptance criteria coverage, Story Points sum parity, and zero hardcoded tokens.
+
+## Transcript Review (Before Trusting a New or Updated Skill)
+
+Alongside `node scripts/run-evals.mjs --fixtures examples/evals/fixtures`, inspect the execution transcript:
+- **Spot shortcuts or tool avoidance** that synthetic pass/fail assertions miss.
+- **Verify evidence citations** (`file:line` / real command output) rather than guesses.
+- **Check instruction clarity** so the skill stays minimal and does not conflict with `AGENTS.md` or existing rules.
+

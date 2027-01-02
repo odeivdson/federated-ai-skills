@@ -1,4 +1,4 @@
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,6 +22,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 import { HOOK_SCRIPT, makeFixture } from "./hook-guard-fixtures.mjs";
 
 describe("hook-guard", () => {
+  let prevStateDir;
+  let stateTmpDir;
+  before(() => {
+    prevStateDir = process.env.FEDERATED_HOOK_STATE_DIR;
+    stateTmpDir = mkdtempSync(join(tmpdir(), "fais-hook-state-main-"));
+    process.env.FEDERATED_HOOK_STATE_DIR = stateTmpDir;
+  });
+  after(() => {
+    if (prevStateDir === undefined) delete process.env.FEDERATED_HOOK_STATE_DIR;
+    else process.env.FEDERATED_HOOK_STATE_DIR = prevStateDir;
+    if (stateTmpDir) rmSync(stateTmpDir, { recursive: true, force: true });
+  });
+
   it("PreToolUse denies audit/review reports written inside IDE internal artifact directory and suggests artifact-path", () => {
     const fx = makeFixture();
     try {
