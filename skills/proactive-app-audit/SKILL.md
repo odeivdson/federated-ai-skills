@@ -9,26 +9,26 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_NAME
-      description: Target service name
+      description: Service name
     - key: PROJECT_STACK
-      description: Language, framework, runtime
+      description: Stack/runtime
   optional:
     - key: PROJECT_ARCH_PATTERN
-      default: "Clean layering and conventions"
+      default: "Repo layering"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: CTX_DOMAIN_RULES
-      default: "Verify against domain models/tests"
+      default: "Models/tests"
     - key: POL_SECURITY_CHECKLIST
-      default: "Auth, validation, least-privilege IAM, no secrets"
+      default: "Auth, no secrets"
     - key: POL_OBSERVABILITY
-      default: "Structured logs, correlationId, no PII"
+      default: "No PII logs"
     - key: CMD_BUILD
-      default: "Run build/typecheck if configured"
+      default: "Build if set"
     - key: CMD_TEST
-      default: "Run repo test suite"
+      default: "Run tests"
 ---
 
 # Proactive Application Audit

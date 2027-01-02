@@ -13,8 +13,6 @@ context_contract:
     - key: CTX_INSTRUCTIONS_FILE
       description: Local rules file (AGENTS.md)
   optional:
-    - key: PROJECT_NAME
-      default: "Infer from repo root/manifest"
     - key: CMD_TEST
       default: "Run repo test suite"
     - key: CTX_CONTRACTS_DIR

@@ -66,6 +66,7 @@ Zero-dependency Node.js ESM helpers (`ADR-0001`) bundled automatically into `~/.
 | `verify-evidence.mjs` | Validates structured evidence reports against required sections |
 | `extract-versions.mjs` | Extracts package/service versions from manifests for release notes and Change Requests |
 | `parse-test-results-xray.mjs` | Parses test runner XML/JSON reports into Xray-ready result summaries |
+| `shared-utils.mjs` | Shared zero-dependency helpers (`debugFailOpen`, `collectFiles`, `DEFAULT_IGNORE_DIRS`) reused across utility scripts |
 
 ## Lifecycle Hooks Matrix
 
