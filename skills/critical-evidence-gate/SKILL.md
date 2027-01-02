@@ -9,14 +9,14 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime stack
+      description: Language, framework, runtime
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: CMD_TEST
-      default: "Run the repository's existing automated test suite"
+      default: "Run repo test suite"
 ---
 
 # Critical Evidence Gate

@@ -8,18 +8,18 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CMD_TEST
       description: Command to execute unit and integration tests
   optional:
     - key: PROJECT_NAME
-      default: "Infer service name from repository root or manifest"
+      default: "Infer from repo root/manifest"
     - key: CMD_LINT
       default: "Run repository formatter/linter if configured"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_DOMAIN_RULES
-      default: "Infer invariants from domain entities, validators, and existing tests"
+      default: "Infer invariants from entities/validators/tests"
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
 ---

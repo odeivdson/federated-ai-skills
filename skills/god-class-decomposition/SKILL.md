@@ -9,18 +9,18 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime of the repository
+      description: Language, framework, runtime
     - key: CMD_TEST
       description: Command to execute automated characterization and regression tests
   optional:
     - key: PROJECT_ARCH_PATTERN
       default: "Follow the repository's intended layering and dependency direction"
     - key: CMD_BUILD
-      default: "Run compilation or type-checking command"
+      default: "Run build/typecheck"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_DOMAIN_RULES
-      default: "Preserve all existing domain invariants and public entry-point behaviors"
+      default: "Preserve invariants and public behavior"
 ---
 
 # God Class & Patchwork Service Decomposition

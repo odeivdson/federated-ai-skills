@@ -9,10 +9,10 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime conventions
+      description: Language, framework, runtime conventions
   optional:
     - key: CMD_TEST
-      default: "Run the repository's existing automated test suite"
+      default: "Run repo test suite"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_ADR_DIR

@@ -9,18 +9,18 @@ compatible_with:
 context_contract:
   required:
     - key: CTX_CONTRACTS_DIR
-      description: Directory holding API/event contracts (OpenAPI, AsyncAPI, JSON Schema, Protobuf)
+      description: API/event contracts directory
     - key: CMD_TEST
       description: Command to run contract/unit tests
   optional:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: PROJECT_NAME
-      default: "Infer service name from repository root or manifest"
+      default: "Infer from repo root/manifest"
     - key: CTX_ADR_DIR
       default: "docs/adr/"
     - key: POL_PR_CHECKLIST
-      default: "Require additive-only changes within a major version or explicit v2 migration"
+      default: "Additive-only changes or v2 migration"
 ---
 
 # Contract Evolution Check

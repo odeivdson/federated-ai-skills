@@ -9,7 +9,7 @@ compatible_with:
 context_contract:
   required:
     - key: PROJECT_NAME
-      description: Logical name of the target service or repository
+      description: Target service/repo name
     - key: CMD_TEST
       description: Command to run automated unit/integration tests
   optional:
@@ -18,7 +18,7 @@ context_contract:
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: POL_PR_CHECKLIST
-      default: "Branch must satisfy all Story acceptance criteria and link/verify Xray tests"
+      default: "Match Story AC and link Xray tests"
 ---
 
 # Jira Story & Xray Alignment

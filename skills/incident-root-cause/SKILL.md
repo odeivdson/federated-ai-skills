@@ -11,7 +11,7 @@ context_contract:
     - key: PROJECT_NAME
       description: Logical name of the affected service
     - key: PROJECT_STACK
-      description: Primary language, framework, and runtime
+      description: Language, framework, runtime
     - key: POL_OBSERVABILITY
       description: Local structured logging, metrics, and tracing standards
   optional:
@@ -20,7 +20,7 @@ context_contract:
     - key: CTX_DOMAIN_RULES
       default: "Infer invariants from domain code and existing tests"
     - key: CMD_TEST
-      default: "Run the repository's existing test suite"
+      default: "Run repo test suite"
 ---
 
 # Incident Root Cause

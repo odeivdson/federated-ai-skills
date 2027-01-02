@@ -19,7 +19,7 @@ context_contract:
     - key: CTX_CONTRACTS_DIR
       default: "contracts/"
     - key: CMD_TEST
-      default: "Run the repository's existing test suite"
+      default: "Run repo test suite"
 ---
 
 # Change Request (GMUD) Preparation

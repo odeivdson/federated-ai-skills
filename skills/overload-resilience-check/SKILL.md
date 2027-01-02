@@ -12,11 +12,11 @@ context_contract:
       description: Primary language, runtime, transport, and topology (sync vs. async)
   optional:
     - key: CMD_TEST
-      default: "Run the repository's existing automated test suite"
+      default: "Run repo test suite"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_OBSERVABILITY
-      default: "Expose latency percentiles (p50/p95/p99), saturation, and rejection counters without PII"
+      default: "Latency percentiles, saturation, rejections; no PII"
 ---
 
 # Overload & Tail-Latency Resilience Check

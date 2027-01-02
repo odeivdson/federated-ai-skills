@@ -12,7 +12,7 @@ context_contract:
       description: Target repository name (inferred from root or manifest)
   optional:
     - key: PROJECT_STACK
-      default: "Infer from repository manifests (package.json, *.csproj, pom.xml, go.mod, pyproject.toml)"
+      default: "Infer from repo manifests"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_CONTRACTS_DIR

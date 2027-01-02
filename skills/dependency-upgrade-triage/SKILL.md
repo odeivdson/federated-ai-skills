@@ -14,7 +14,7 @@ context_contract:
       description: Command to verify tests after dependency update
   optional:
     - key: CMD_BUILD
-      default: "Run compilation or type-checking command"
+      default: "Run build/typecheck"
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: POL_SECURITY_CHECKLIST

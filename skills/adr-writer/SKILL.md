@@ -16,7 +16,7 @@ context_contract:
     - key: CTX_INSTRUCTIONS_FILE
       default: "AGENTS.md"
     - key: CTX_DOMAIN_RULES
-      default: "Ground architectural constraints in existing repository docs and code"
+      default: "Match existing repo docs/code constraints"
 ---
 
 # ADR Writer
