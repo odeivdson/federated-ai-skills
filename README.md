@@ -4,7 +4,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Layer](https://img.shields.io/badge/Layer-public--core-brightgreen)
 
-**46 skills · 4 agents · 8 MCP servers · 55 scripts · 32 templates · 29 golden evals · 207 automated tests**
+**46 skills · 4 agents · 8 MCP servers · 57 scripts · 33 templates · 29 golden evals · 226 automated tests**
 
 A **domain-agnostic, modular catalog of AI Skills, Agents, MCP Servers, and deterministic hooks** for software engineering workflows—usable **100% standalone** in any repository or composed with [`federated-ai-workspace`](https://github.com/odeivdson/federated-ai-workspace), with zero vendor lock-in or internal company leakage.
 
@@ -36,10 +36,10 @@ flowchart LR
 | :--- | :--- | :--- |
 | **`skills/`** | 46 lazy-loaded engineering skills (planning, implementation, testing, legacy/SQL, Camunda BPMN, SRE/DLQ, audits, RFCs) | [`skills/README.md`](skills/README.md) |
 | **`agents/`** | 4 specialized agents: [`engineering-orchestrator`](agents/engineering-orchestrator.md), [`pr-reviewer`](agents/pr-reviewer.md), [`security-auditor`](agents/security-auditor.md), [`context-curator`](agents/context-curator.md) | `agents/*.md` |
-| **`scripts/`** | 55 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
+| **`scripts/`** | 57 zero-dependency Node.js ESM scripts, cross-IDE Lifecycle Hooks Matrix, and opt-in anonymous feedback | [`scripts/README.md`](scripts/README.md) |
 | **`mcps/`** | 8 modular TypeScript MCP servers (Jira/Xray, Observability, MongoDB/Sybase, Freshservice, Git hosting, Confluence, Kafka/RabbitMQ, Postgres/Redis) | [`mcps/README.md`](mcps/README.md) |
-| **`templates/`** | 32 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
-| **`docs/`** | [Squad 5-min guide](docs/getting-started-squad.md), [on-demand guardrails §1–§16](docs/orchestrator-guardrails.md), [design & data trade-offs](docs/design-and-data-tradeoffs-guide.md), and [ADRs](docs/adr/README.md) | `docs/` |
+| **`templates/`** | 33 standardized templates (PR, Code Review, Audits, RFC, Jira/Xray, `jira-sync-plan.template.json`, interactive HTML report, CI gates) | [`templates/README.md`](templates/README.md) |
+| **`docs/`** | [Squad 5-min guide](docs/getting-started-squad.md), [on-demand guardrails §1–§19](docs/orchestrator-guardrails.md), [design & data trade-offs](docs/design-and-data-tradeoffs-guide.md), and [ADRs](docs/adr/README.md) | `docs/` |
 | **`examples/evals/`** | 29 golden behavioral regression evals (29/29 offline fixtures, CI-gated) | [`examples/evals/README.md`](examples/evals/README.md) |
 | **`schemas/`** | JSON Schemas for `context-contract` and privacy-safe `feedback-event` payloads | `schemas/` |
 
@@ -102,13 +102,12 @@ node ~/.agents/scripts/doctor.mjs --insights
 ## Local Validation
 
 ```bash
-node --test --experimental-test-coverage scripts/*.test.mjs
-node scripts/validate-repo.mjs
-node scripts/lint-repo.mjs
-node scripts/sync-catalog.mjs --check          # or --write --bump
+npm run check                                   # validate, lint, catalog, drift, links, 31 probes, 29 evals & 226 tests
+# or via unified CLI:
+node scripts/cli.mjs check
 ```
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md), [`CHANGELOG.md`](CHANGELOG.md), and [`ROADMAP.md`](ROADMAP.md).
+See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), [`SECURITY.md`](SECURITY.md), and [`CHANGELOG.md`](CHANGELOG.md) (roadmap tracked in GitHub Milestones).
 Docs: [`docs/architecture.md`](docs/architecture.md) · [`docs/skill-anatomy.md`](docs/skill-anatomy.md) · [`docs/benchmarks.md`](docs/benchmarks.md) · [`docs/troubleshooting.md`](docs/troubleshooting.md) · [`docs/instruction-scoping.md`](docs/instruction-scoping.md) · [`docs/script-output-contract.md`](docs/script-output-contract.md) · [`docs/data-flow-and-privacy.md`](docs/data-flow-and-privacy.md).
 
 ---
