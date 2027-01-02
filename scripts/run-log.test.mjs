@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   appendRunEntry,
+  formatSanitizedMetrics,
   getDefaultGlobalRunsPath,
   resolveDefaultRunLogPath,
   summarizeRunLog,
@@ -137,4 +138,51 @@ describe("run-log", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("exports strictly sanitized aggregate metrics in JSONL and CSV without notes or repo paths", () => {
+    const tmp = makeTempDir();
+    const logPath = path.join(tmp, "_runs.jsonl");
+    const outCsv = path.join(tmp, "metrics.csv");
+    try {
+      appendRunEntry(
+        {
+          pipeline: "pr-reviewer",
+          risk: "HIGH",
+          verdict: "REQUEST_CHANGES",
+          rounds: 2,
+          humanCatch: true,
+          repo: "private-repo-name",
+          note: "sensitive internal note",
+        },
+        logPath,
+      );
+      const summary = summarizeRunLog(logPath);
+      const jsonl = formatSanitizedMetrics(summary, "jsonl");
+      assert.ok(!jsonl.includes("sensitive internal note"));
+      assert.ok(!jsonl.includes("private-repo-name"));
+      const row = JSON.parse(jsonl.trim());
+      assert.deepEqual(row, {
+        pipeline: "pr-reviewer",
+        runs: 1,
+        avgRounds: 2,
+        requestChanges: 1,
+        aborted: 0,
+        humanCatches: 1,
+      });
+
+      const cli = spawnSync(
+        process.execPath,
+        [RUN_LOG_SCRIPT, "export", "--format", "csv", "--file", logPath, "--out", outCsv],
+        { encoding: "utf8" },
+      );
+      assert.equal(cli.status, 0, cli.stderr);
+      const csv = fs.readFileSync(outCsv, "utf8");
+      assert.match(csv, /^pipeline,runs,avgRounds,requestChanges,aborted,humanCatches\npr-reviewer,1,2,1,0,1\n$/);
+      assert.ok(!csv.includes("sensitive internal note"));
+      assert.throws(() => formatSanitizedMetrics(summary, "xml"), /Unsupported export format/i);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
+
