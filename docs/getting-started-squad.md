@@ -38,6 +38,7 @@ For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider*
    > Act as `engineering-orchestrator`. Plan and implement `<describe feature/fix>` anchored on `contracts/` with unit/edge-case tests (`>=90%` real coverage, zero theater tests) and summarize the diff for `pull_request_template.md`.
 2. **PR Review (Evidence-Only):**
    > Act as `engineering-orchestrator` and review `<PR URL or branch>`. Run `pr-reviewer` (and `security-auditor` if auth/contracts change) with blind context isolation, reporting each subagent's isolation mode and `file:line` evidence.
+   - **Optional PR Visual Walkthrough (Tiers `M` / `G`):** for complex diffs, ask for a **disposable, self-contained HTML walkthrough** focused strictly on the changed execution flow (saved outside the Git repo via `node scripts/artifact-path.mjs <slug>-pr-walkthrough.html --mkdir` and checked with `node scripts/validate-repo.mjs --scan-file <path>`). It is a **comprehension aid only** — never a replacement for review or automated tests.
 3. **Local Evidence Pack + Jira/Xray:**
    > Act as `engineering-orchestrator` using `local-evidence-pack` for `<JIRA-KEY or current branch>`. Save artifacts under `<SystemDrive>\temp\federated-ai-skills\<repo>\evidences\<JIRA-KEY>\local\` (Linux/macOS: `/tmp/...`), ask before creating missing Jira cards or missing/partial Xray tests (full-Story scope), and mark remote checks `UNVERIFIED (deferred: environment evidence)`.
 4. **Camunda BPMN/DMN Audit:**

@@ -180,3 +180,39 @@ export function computeSkillRoiReport({ skills = [], usageBySkill = {}, minBasel
     entries,
   };
 }
+
+/**
+ * Offline, CI-safe weekly update nudge reading only a local cache timestamp (#71).
+ */
+export function checkWeeklyUpdateNudge({
+  cachePath = join(homedir(), ".agents", ".last-update-check"),
+  nowMs = Date.now(),
+  maxAgeMs = 7 * 24 * 60 * 60 * 1000,
+  env = process.env,
+} = {}) {
+  if (env.CI === "true" || env.CI === "1") {
+    return { shouldNudge: false, reason: "ci", message: null };
+  }
+  if (!existsSync(cachePath)) {
+    return {
+      shouldNudge: true,
+      reason: "never_checked",
+      message: "Tip: run `node ~/.agents/federated-update.mjs --check-only` to check for skill/script updates.",
+    };
+  }
+  try {
+    const raw = readFileSync(cachePath, "utf8").trim();
+    const lastMs = Date.parse(raw) || Number(raw);
+    if (Number.isFinite(lastMs) && nowMs - lastMs < maxAgeMs) {
+      return { shouldNudge: false, reason: "recent", message: null };
+    }
+  } catch (err) {
+    debugFailOpen("doctor-checks:weeklyUpdateNudge", err);
+  }
+  return {
+    shouldNudge: true,
+    reason: "stale",
+    message: "Tip: it has been >7 days since the last update check — run `node ~/.agents/federated-update.mjs --check-only`.",
+  };
+}
+
