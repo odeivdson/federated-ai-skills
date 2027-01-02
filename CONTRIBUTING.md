@@ -8,10 +8,8 @@ Thank you for contributing to `federated-ai-skills`. Keep changes minimal, domai
 2. **Keep Prompts Lean:** Put deep playbooks in `skills/<name>/references/*.md` and link them explicitly from `SKILL.md` (the validator flags orphan references and oversized files).
 3. **Sync Versions & Validate Locally:**
    ```bash
-   node scripts/sync-catalog.mjs --write --bump
-   node scripts/validate-repo.mjs
-   node scripts/lint-repo.mjs
-   node --test scripts/*.test.mjs
+   node scripts/sync-catalog.mjs --write --bump   # when bumping catalog versions
+   npm run check                                   # validate, lint, catalog, drift, links, contract, evals, tests
    ```
 4. **Atomic Conventional Commits:** One logical change per commit; never commit secrets, internal company URLs, or raw PII.
 

@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { discoverInstalledTools, formatLogTimestamp, getInstallStatus, installForTool, installMcps, syncMcpConfigs, uninstallForTool } from "./install-global.mjs";
 import { buildCopilotHooksConfig, buildYamlFrontmatter } from "./install-renderers.mjs";
@@ -456,5 +457,42 @@ describe("install-global", () => {
     } finally {
       rmSync(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  it("keeps UTILITY_SCRIPTS and HOOK_GUARD_HELPERS closed under relative ./*.mjs imports", () => {
+    const scriptsDir = join(dirname(fileURLToPath(import.meta.url)));
+    const readRelImports = (fileName) => {
+      const src = readFileSync(join(scriptsDir, fileName), "utf8");
+      const deps = [];
+      for (const m of src.matchAll(/\bfrom\s+["']\.\/([^"']+\.mjs)["']/g)) {
+        deps.push(m[1]);
+      }
+      return deps;
+    };
+
+    const installSrc = readFileSync(join(scriptsDir, "install-global.mjs"), "utf8");
+    const utilMatch = installSrc.match(/const UTILITY_SCRIPTS = \[([\s\S]*?)\];/);
+    assert.ok(utilMatch, "UTILITY_SCRIPTS array not found in install-global.mjs");
+    const utilitySet = new Set([...utilMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+    const missingUtil = [];
+    for (const s of utilitySet) {
+      for (const dep of readRelImports(s)) {
+        if (!utilitySet.has(dep)) missingUtil.push(`${s} -> ${dep}`);
+      }
+    }
+    assert.deepEqual(missingUtil, [], `Missing transitive UTILITY_SCRIPTS helpers: ${missingUtil.join(", ")}`);
+
+    const diagSrc = readFileSync(join(scriptsDir, "doctor-diagnose.mjs"), "utf8");
+    const hookMatch = diagSrc.match(/export const HOOK_GUARD_HELPERS = \[([\s\S]*?)\];/);
+    assert.ok(hookMatch, "HOOK_GUARD_HELPERS array not found in doctor-diagnose.mjs");
+    const hookHelpers = new Set([...hookMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+    const hookClosure = new Set(["hook-guard.mjs", ...hookHelpers]);
+    const missingHook = [];
+    for (const s of hookClosure) {
+      for (const dep of readRelImports(s)) {
+        if (!hookClosure.has(dep)) missingHook.push(`${s} -> ${dep}`);
+      }
+    }
+    assert.deepEqual(missingHook, [], `Missing transitive HOOK_GUARD_HELPERS entries: ${missingHook.join(", ")}`);
   });
 });

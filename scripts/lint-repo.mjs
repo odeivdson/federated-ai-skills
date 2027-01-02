@@ -10,7 +10,7 @@
  *    - `no-console` (stdout methods blocked in `mcps/packages/mcp-<name>/src/` stdio servers)
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -57,17 +57,29 @@ export function checkFileEncodings(files, root = ROOT) {
   return errors;
 }
 
-function checkMjsSyntax(files) {
-  const errors = [];
-  for (const file of files) {
-    try {
-      execFileSync(process.execPath, ["--check", file], { stdio: ["ignore", "ignore", "pipe"] });
-    } catch (err) {
-      const stderr = err?.stderr ? String(err.stderr).trim() : String(err);
-      errors.push(`Syntax error in ${relative(ROOT, file).replaceAll("\\", "/")}: ${stderr}`);
+async function checkMjsSyntax(files, concurrency = 8) {
+  const results = new Array(files.length);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < files.length) {
+      const idx = nextIdx++;
+      const file = files[idx];
+      await new Promise((res) => {
+        execFile(process.execPath, ["--check", file], { stdio: ["ignore", "ignore", "pipe"] }, (err, _stdout, stderr) => {
+          if (err) {
+            const msg = stderr ? String(stderr).trim() : String(err);
+            results[idx] = `Syntax error in ${relative(ROOT, file).replaceAll("\\", "/")}: ${msg}`;
+          }
+          res();
+        });
+      });
     }
   }
-  return errors;
+
+  const workers = Array.from({ length: Math.min(concurrency, files.length) }, () => worker());
+  await Promise.all(workers);
+  return results.filter(Boolean);
 }
 
 function isNullLiteral(ts, node) {
@@ -192,7 +204,7 @@ export async function lintRepo(root = ROOT) {
     ...["README.md", "CONTRIBUTING.md"].map((f) => resolve(root, f)).filter((p) => existsSync(p)),
   ];
   const errors = [
-    ...checkMjsSyntax(mjsFiles),
+    ...(await checkMjsSyntax(mjsFiles)),
     ...checkFileEncodings([...mjsFiles, ...tsFiles, ...mdFiles], root),
   ];
 

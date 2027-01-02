@@ -54,10 +54,11 @@ export function formatHelp() {
     "  drift                 Audit docs/catalog parity drift",
     "  links                 Verify relative markdown links across the repo",
     "  contract [args...]    Validate JSON output contract envelopes",
+    "  check                 Run full local quality gate suite (mirrors CI)",
     "  export [args...]      Export skills and configs for a target IDE",
-    "  spec-context [args..] Classify P/M/G tier and collect repo context/gaps",
+    "  spec-context [args...] Classify P/M/G tier and collect repo context/gaps",
     "  spec-drift [args...]  Check approved In Scope files vs git diff",
-    "  spec-followup [args.] Generate Jira/GitHub drafts and local deferred debt",
+    "  spec-followup [args...] Generate Jira/GitHub drafts and local deferred debt",
     "  uninstall [options]   Remove files tracked by .federated-ai-skills-manifest.json",
     "                        Options: --dir <path>  --dry-run",
     "  --version, -v         Print CLI version",
@@ -158,6 +159,34 @@ export function runCli(argv = process.argv.slice(2)) {
       console.error(result.message);
     }
     return result.exitCode;
+  }
+
+  if (command === "check") {
+    const steps = [
+      ["validate-repo.mjs"],
+      ["lint-repo.mjs"],
+      ["sync-catalog.mjs", "--check"],
+      ["check-drift.mjs"],
+      ["check-links.mjs"],
+      ["check-json-contract.mjs", "--strict-json"],
+      ["run-evals.mjs", "--fixtures", path.join(REPO_ROOT, "examples", "evals", "fixtures")],
+    ];
+    for (const [script, ...args] of steps) {
+      const r = spawnSync(process.execPath, [path.join(__dirname, script), ...args], {
+        stdio: "inherit",
+        cwd: REPO_ROOT,
+      });
+      if ((r.status ?? 1) !== 0) return r.status ?? 1;
+    }
+    const testFiles = fs
+      .readdirSync(__dirname)
+      .filter((f) => f.endsWith(".test.mjs"))
+      .map((f) => path.join(__dirname, f));
+    const testRun = spawnSync(process.execPath, ["--test", "--test-concurrency=4", ...testFiles], {
+      stdio: "inherit",
+      cwd: REPO_ROOT,
+    });
+    return testRun.status ?? 1;
   }
 
   const scriptName = SCRIPT_MAP[command];
