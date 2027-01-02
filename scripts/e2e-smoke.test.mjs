@@ -154,3 +154,53 @@ describe("E2E smoke: standalone early-stage repo workflow (#112)", () => {
     assert.deepEqual(globalResult.orphans, ["legacy-orphan-skill"]);
   });
 });
+
+describe("E2E smoke: install-global -> doctor in temp HOME", () => {
+  let fakeHome;
+
+  before(() => {
+    fakeHome = mkdtempSync(join(tmpdir(), "fed-e2e-home-"));
+  });
+
+  after(() => {
+    if (fakeHome) rmSync(fakeHome, { recursive: true, force: true });
+  });
+
+  it("installs universal target, validates orphan-skills against federated-catalog.json, detects orphan, and uninstalls cleanly", () => {
+    const env = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, CI: "true" };
+    const installRes = spawnSync(
+      process.execPath,
+      [join(SCRIPTS_DIR, "install-global.mjs"), "--targets", "universal", "--no-mcps", "--home", fakeHome],
+      { cwd: ROOT, env, encoding: "utf8" },
+    );
+    assert.equal(installRes.status, 0, installRes.stderr || installRes.stdout);
+
+    const installedRoot = join(fakeHome, ".agents");
+    const doctorPath = join(installedRoot, "scripts", "doctor.mjs");
+    const policyArgs = ["--policy", join(ROOT, "mcps", "mcp-policy.example.json")];
+    const cleanDoc = spawnSync(process.execPath, [doctorPath, ...policyArgs, "--json"], { cwd: installedRoot, env, encoding: "utf8" });
+    assert.equal(cleanDoc.status, 0, cleanDoc.stderr || cleanDoc.stdout);
+    const cleanReport = JSON.parse(cleanDoc.stdout);
+    const cleanOrphan = cleanReport.checks.find((c) => c.name === "orphan-skills");
+    assert.ok(cleanOrphan, "orphan-skills check must run on global install with federated-catalog.json");
+    assert.equal(cleanOrphan.status, "OK");
+
+    const orphanDir = join(installedRoot, "skills", "stale-orphan-skill");
+    mkdirSync(orphanDir, { recursive: true });
+    const warnDoc = spawnSync(process.execPath, [doctorPath, ...policyArgs, "--json"], { cwd: installedRoot, env, encoding: "utf8" });
+    assert.equal(warnDoc.status, 0, warnDoc.stderr || warnDoc.stdout);
+    const warnReport = JSON.parse(warnDoc.stdout);
+    const warnOrphan = warnReport.checks.find((c) => c.name === "orphan-skills");
+    assert.ok(warnOrphan, "orphan-skills check must report WARN when orphan directory exists");
+    assert.equal(warnOrphan.status, "WARN");
+    assert.match(warnOrphan.detail, /stale-orphan-skill/);
+
+    const uninstallRes = spawnSync(
+      process.execPath,
+      [join(SCRIPTS_DIR, "install-global.mjs"), "--targets", "universal", "--uninstall", "--home", fakeHome],
+      { cwd: ROOT, env, encoding: "utf8" },
+    );
+    assert.equal(uninstallRes.status, 0, uninstallRes.stderr || uninstallRes.stdout);
+  });
+});
+
