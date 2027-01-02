@@ -311,6 +311,7 @@ export function installForTool(
     "doctor.mjs",
     "doctor-checks.mjs",
     "doctor-diagnose.mjs",
+    "doctor-insights.mjs",
     "hook-guard.mjs",
     "hook-input.mjs",
     "hook-large-read.mjs",

@@ -32,35 +32,20 @@ import {
   scanLaunchSettings,
   scanOpenApi,
   scanPackageJson,
+  FLOW_MAX_FILE_BYTES as MAX_FILE_BYTES,
+  FLOW_SKIP_DIRS as SKIP_DIRS,
+  FLOW_SOURCE_EXTS as SOURCE_EXTS,
+  getLineNumber,
+  parseHttpTarget,
   scanSignals,
+  stripCommentsPreserveLines,
+  toPosix,
 } from "./trace-service-flow-scanners.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
-function debugFailOpen(scope, err) {
-  if (process.env.FEDERATED_DEBUG === "1") {
-    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
-  }
-}
 
 export { formatServiceFlowSummary };
 
-const SKIP_DIRS = new Set([
-  "node_modules",
-  ".git",
-  "bin",
-  "obj",
-  "dist",
-  "build",
-  "coverage",
-  ".next",
-  ".vs",
-  "out",
-  "target",
-  "packages",
-  "__pycache__",
-]);
-
-const SOURCE_EXTS = new Set([".ts", ".js", ".mts", ".mjs", ".cts", ".cjs", ".cs", ".vb"]);
-const MAX_FILE_BYTES = 512 * 1024;
 
 function compileExternalConfigRegex(pattern) {
   const raw = String(pattern ?? process.env.TRACE_EXTERNAL_CONFIG_PATTERN ?? "").trim();
@@ -71,26 +56,6 @@ function compileExternalConfigRegex(pattern) {
     debugFailOpen("trace-service-flow:64", err);
     return new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   }
-}
-
-function toPosix(p) {
-  return p.replaceAll("\\", "/");
-}
-
-function getLineNumber(text, index) {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i += 1) {
-    if (text.charCodeAt(i) === 10) line += 1;
-  }
-  return line;
-}
-
-function stripCommentsPreserveLines(code) {
-  // Replace block comments with newlines to preserve line numbers, and strip line comments
-  // without breaking http:// or https:// inside strings.
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
-    .replace(/(^|[^:])\/\/[^\n]*/g, "$1");
 }
 
 function walkRepo(rootDir) {
@@ -137,26 +102,6 @@ function walkRepo(rootDir) {
   };
   visit(rootDir);
   return files;
-}
-
-function parseHttpTarget(rawArg) {
-  const trimmed = rawArg.trim();
-  const lit = trimmed.match(/^(['"`])([^'"`]+)\1/);
-  if (!lit) {
-    return { target: trimmed.slice(0, 100), isLiteral: false, dynamicPrefix: "" };
-  }
-  const value = lit[2];
-  // Handle JS/TS template literals like `${this.billingUrl}/v2/invoices`
-  const dynMatch = value.match(/^(\$\{[^}]+\})+(.*)$/);
-  if (lit[1] === "`" && dynMatch) {
-    return {
-      target: value,
-      isLiteral: Boolean(dynMatch[2] && dynMatch[2].startsWith("/")),
-      dynamicPrefix: value.slice(0, value.length - (dynMatch[2]?.length || 0)),
-      pathHint: dynMatch[2] || "",
-    };
-  }
-  return { target: value, isLiteral: true, dynamicPrefix: "", pathHint: "" };
 }
 
 function scanTypeScriptOrJs(rawText, rel, result, externalConfigRe = null) {

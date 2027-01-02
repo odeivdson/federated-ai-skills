@@ -261,3 +261,29 @@ export function extractTsDtoFields(text, rel, result) {
     }
   }
 }
+
+
+// Extracted shared flow-tracer helpers (#93)
+export const FLOW_SKIP_DIRS = new Set(["node_modules",".git","bin","obj","dist","build","coverage",".next",".vs","out","target","packages","__pycache__"]);
+export const FLOW_SOURCE_EXTS = new Set([".ts",".js",".mts",".mjs",".cts",".cjs",".cs",".vb"]);
+export const FLOW_MAX_FILE_BYTES = 512 * 1024;
+export function toPosix(p) { return p.replaceAll("\\", "/"); }
+export function getLineNumber(text, index) {
+  let line = 1;
+  for (let i = 0; i < index && i < text.length; i += 1) { if (text.charCodeAt(i) === 10) line += 1; }
+  return line;
+}
+export function stripCommentsPreserveLines(code) {
+  return code.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+}
+export function parseHttpTarget(rawArg) {
+  const trimmed = rawArg.trim();
+  const lit = trimmed.match(/^(['"`])([^'"`]+)\1/);
+  if (!lit) return { target: trimmed.slice(0, 100), isLiteral: false, dynamicPrefix: "" };
+  const value = lit[2];
+  const dynMatch = value.match(/^(\$\{[^}]+\})+(.*)$/);
+  if (lit[1] === "`" && dynMatch) {
+    return { target: value, isLiteral: Boolean(dynMatch[2] && dynMatch[2].startsWith("/")), dynamicPrefix: value.slice(0, value.length - (dynMatch[2]?.length || 0)), pathHint: dynMatch[2] || "" };
+  }
+  return { target: value, isLiteral: true, dynamicPrefix: "", pathHint: "" };
+}
