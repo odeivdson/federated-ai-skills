@@ -29,6 +29,12 @@ import {
   scanCopilotLogs,
 } from "./doctor-diagnose.mjs";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export { HOOK_GUARD_HELPERS, checkInstallParity, checkMcpRegistration, formatDiagnoseHooks };
 
 async function loadTelemetryModules() {
@@ -114,7 +120,8 @@ function getGitHooksPath(root) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-  } catch {
+  } catch (err) {
+    debugFailOpen("doctor:catch1", err);
     return "";
   }
 }
@@ -159,7 +166,8 @@ function detectPwsh() {
   try {
     const res = spawnSync("pwsh", ["--version"], { stdio: "ignore", timeout: 3000 });
     return !res.error && res.status === 0;
-  } catch {
+  } catch (err) {
+    debugFailOpen("doctor:catch2", err);
     return false;
   }
 }
@@ -174,7 +182,8 @@ function detectWindowsPowerShell() {
     try {
       const res = spawnSync(bin, ["-NoProfile", "-Command", "1"], { stdio: "ignore", timeout: 3000 });
       if (!res.error && res.status === 0) return bin;
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor:catch3", err);
       // Try next candidate
     }
   }
@@ -343,7 +352,8 @@ export function checkIdeHooksHealth({
             );
           }
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("doctor:catch4", err);
         // Unreadable script is already caught by smoke test above.
       }
     }

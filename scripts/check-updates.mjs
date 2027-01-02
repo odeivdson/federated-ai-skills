@@ -14,6 +14,12 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const DEFAULT_REMOTE = process.env.FEDERATED_SKILLS_REMOTE?.trim() || "https://github.com/odeivdson/federated-ai-skills.git";
 const DEFAULT_BRANCH = "main";
 const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
@@ -118,7 +124,8 @@ export function findInstalledManifest(homeDir = homedir()) {
     if (!existsSync(path)) continue;
     try {
       return { path, data: JSON.parse(readFileSync(path, "utf8")) };
-    } catch {
+    } catch (err) {
+      debugFailOpen("check-updates:catch1", err);
       // Skip corrupted manifest and keep checking remaining candidates.
     }
   }
@@ -155,7 +162,8 @@ export function fetchRemoteHeadCommit({
       },
     ).trim();
     return out.split(/\s+/)[0] || null;
-  } catch {
+  } catch (err) {
+    debugFailOpen("check-updates:catch2", err);
     return null;
   }
 }
@@ -172,7 +180,8 @@ export async function fetchRemoteCatalog({
       if (res.ok) {
         return { source: rawUrl, catalog: await res.json() };
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("check-updates:catch3", err);
       // Fallback to git ls-remote below
     }
   }
