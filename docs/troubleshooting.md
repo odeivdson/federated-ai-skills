@@ -4,7 +4,7 @@
 - **Cause:** PowerShell (`pwsh` / `powershell.exe`) startup combined with real-time antivirus/EDR scanning adds `2–3 s` per invocation.
 - **Fix:**
   1. Run `node scripts/doctor.mjs --diagnose-hooks` to measure `pwsh` vs direct `node`.
-  2. Set `FEDERATED_HOOK_MODE=fast` in your environment to skip non-critical `PostToolUse` scans and `large-read-guard` when working on large legacy repos.
+  2. Latency auto-tuning automatically writes `~/.federated-runtime.json` (editable; malformed JSON falls back safely to defaults). Delete it to reset, or override explicitly with `FEDERATED_HOOK_MODE=fast` / `full`.
 
 ## 2. `large-read-guard` blocked a file read
 - **Cause:** Unranged reads above `FEDERATED_READ_MAX_LINES` (default `500` lines) waste context tokens.
