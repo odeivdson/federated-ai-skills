@@ -32,8 +32,11 @@ jobs:
           node scripts/validate-repo.mjs
           node scripts/lint-repo.mjs
           node scripts/sync-catalog.mjs --check
-          node scripts/run-evals.mjs
-          node --test scripts/*.test.mjs
+          node scripts/check-drift.mjs
+          node scripts/check-links.mjs
+          node scripts/check-json-contract.mjs --strict-json
+          node scripts/run-evals.mjs --fixtures examples/evals/fixtures
+          node --test --test-concurrency=4 scripts/*.test.mjs
       - name: Build MCP servers bundle
         working-directory: mcps
         run: |
@@ -42,9 +45,17 @@ jobs:
       - name: Package catalog and MCP metadata
         run: |
           tar -czf federated-ai-skills-release.tar.gz \
+            --exclude='*.test.mjs' \
+            --exclude='scripts/hook-guard-fixtures.mjs' \
             catalog.json CHANGELOG.md README.md LICENSE SECURITY.md \
             agents skills scripts templates schemas docs \
             mcps/package.json mcps/packages/*/package.json mcps/packages/*/dist
+          if tar -tzf federated-ai-skills-release.tar.gz | grep -qE '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'; then
+            echo "ERROR: test or fixture file leaked into release tarball!"
+            tar -tzf federated-ai-skills-release.tar.gz | grep -E '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'
+            exit 1
+          fi
+          echo "RELEASE TARBALL HYGIENE OK"
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
