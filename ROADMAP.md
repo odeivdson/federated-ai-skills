@@ -41,10 +41,11 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 
 - [x] **v2.3.0 — Release Hardening, 22 Contract Probes, Debug Logging & Spec Refinements**
   - Published GitHub Release [`v2.3.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.3.0); added `SHA256SUMS.txt`, MCP `typecheck`/`test`/`audit` in `release.yml`, checksum-verified `actionlint v1.7.12`, `22` JSON contract probes, `FEDERATED_DEBUG=1` across 36 fail-open `catch {}` blocks, `install-manifest.mjs` extraction (`install-global.mjs`: 851 → 764 lines), 6-area `AGENTS.md` check, three-tier boundaries, and `MUST` criteria.
+- [x] **v2.4.0 — Performance, Supply-Chain Compliance, Token Budgets & Zero-Warning Baseline**
+  - **70** milestone issues delivered across 18 focused PRs (`#74`–`#100`); `3.4×` faster `lint-repo` & `check-json-contract`, CycloneDX SBOM + SLSA provenance + CodeQL, `31/31` JSON contract probes, `--help/-h` on all 26 CLIs, `engineering-orchestrator.md` `-51.4%`, frontmatter `-562` tok, `shared-utils.mjs` + `doctor-insights.mjs`, `compatibility` tags across 50 catalog entries, parallel flake eliminated, `0` bare catches in production scripts, `226/226` tests, **`0` warnings**.
 
 ## Next Milestones
 
 > Day-to-day execution and checklists live in **GitHub Milestones & Issues**; this file stays macro and release-focused.
 
-- **Now (`v2.4.0` milestone):** Performance (`lint-repo.mjs` parallel pool, `check-json-contract.mjs` parallel probes), supply-chain compliance (`persist-credentials: false`, CycloneDX SBOM, SLSA provenance, CodeQL, `data-flow-and-privacy.md`), DevX (`npm run check`, Quick Card), skill anatomy & token budget trimming, and cross-CLI catalog tags.
 - **External Follow-Ups (`v2.3.0`):** Registry publishing via OIDC (`#8`) and real-world squad adoption review (`#9`).
