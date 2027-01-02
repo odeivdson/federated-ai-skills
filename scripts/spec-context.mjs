@@ -13,6 +13,7 @@ import { scanMigrationContent } from "./check-db-migration.mjs";
 import { checkDeps } from "./check-deps.mjs";
 import { buildRepoSnapshot } from "./repo-snapshot.mjs";
 import { analyzeSourceHotspot } from "./scan-god-classes.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const HIGH_RISK_PATH_RE =
   /(?:^|\/)(?:contracts?|migrations?|auth|security|infra|terraform|helm|k8s)\/|\.(?:sql|bpmn|dmn|proto|avsc|tf)$|(?:openapi|swagger|asyncapi|values[.-]prod)[^/]*\.(?:ya?ml|json)$/i;
@@ -151,7 +152,8 @@ export function buildSpecContext({
     let content;
     try {
       content = readFileSync(abs, "utf8");
-    } catch {
+    } catch (err) {
+      debugFailOpen("spec-context:catch1", err);
       continue;
     }
     const hotspot = analyzeSourceHotspot(content, relPath, { minLines: 400 });
@@ -199,7 +201,8 @@ export function buildSpecContext({
           message: `${depRes.driftCount} dependency version drift(s) found across manifests.`,
         });
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("spec-context:catch2", err);
       // Non-blocking enrichment
     }
   } else if (isExpired() && !timedOut) {

@@ -37,6 +37,7 @@ import {
   formatReverseCallersSummary,
   formatTraceSummary,
 } from "./analyze-sql-proc-format.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export {
   formatReverseCallersBatchSummary,
@@ -171,7 +172,8 @@ function walkRepoFiles(dir, { sqlFiles = [], appFiles = [] } = {}) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
+  } catch (err) {
+    debugFailOpen("analyze-sql-proc:catch1", err);
     return { sqlFiles, appFiles };
   }
   for (const entry of entries) {
@@ -214,7 +216,8 @@ export function findSiblingVariants(filePath) {
         );
       })
       .sort();
-  } catch {
+  } catch (err) {
+    debugFailOpen("analyze-sql-proc:catch2", err);
     return [];
   }
 }

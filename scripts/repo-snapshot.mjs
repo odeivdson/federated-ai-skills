@@ -11,6 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__"]);
 const SOURCE_EXTS = new Set([".cs", ".vb", ".frm", ".bas", ".cls", ".ctl", ".dsr", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".kt", ".kts", ".scala", ".go", ".rs", ".rb", ".php", ".swift", ".dart", ".c", ".cpp", ".cc", ".h", ".hpp"]);
@@ -66,7 +67,8 @@ export function buildRepoSnapshot(targetDir = ".", { hotspotLines = 500, top = 1
   if (existsSync(pkgJson)) {
     try {
       packageScripts = JSON.parse(readFileSync(pkgJson, "utf8")).scripts ?? {};
-    } catch {
+    } catch (err) {
+      debugFailOpen("repo-snapshot:catch1", err);
       packageScripts = {};
     }
   }

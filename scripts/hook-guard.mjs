@@ -76,6 +76,7 @@ import {
   isReadTool,
   isSecretFilePath,
 } from "./hook-safety.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export { detectHookDialect };
 
@@ -98,7 +99,8 @@ const isMain = (() => {
 async function loadOptionalHelper(specifier) {
   try {
     return await import(specifier);
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-guard:catch1", err);
     return null;
   }
 }
@@ -681,7 +683,8 @@ async function main() {
       ...(options.event ? { event: options.event } : {}),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-guard:catch2", err);
     process.stdout.write("{}\n");
   }
 }

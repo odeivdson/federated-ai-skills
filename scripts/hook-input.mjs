@@ -4,6 +4,7 @@
  */
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { COPILOT_EVENTS, CURSOR_EVENTS, GEMINI_CLI_EVENTS } from "./hook-protocols.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const REPORT_FILENAME_RE =
   /(?:^|[-_.])(?:audit|auditoria|app-audit|security-audit|frontend-audit|concurrency-audit|code-review|review-report|impact-map|implementation-plan|postmortem|release-briefing|shift-handoff|threat-model|bluf-star|relatorio)(?=[-_.])(?:.*)\.(?:md|html)$/i;
@@ -60,7 +61,8 @@ export function parseMaybeJsonObject(value) {
     try {
       const parsed = JSON.parse(value);
       return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-    } catch {
+    } catch (err) {
+      debugFailOpen("hook-input:catch1", err);
       return null;
     }
   }

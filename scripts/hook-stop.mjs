@@ -8,6 +8,7 @@ import { normalizeInput } from "./hook-input.mjs";
 import { formatStopContinue } from "./hook-protocols.mjs";
 import { getStateFilePath, readHookState, writeHookState } from "./hook-state.mjs";
 import { getDefaultArtifactsBaseDir, getDefaultTelemetryPath, recordHookEvent } from "./hook-telemetry.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export const MAX_REPORT_STOP_ROUNDS = 2;
 
@@ -75,7 +76,8 @@ function recordAutoStopRun({
       },
       runsLogPath,
     );
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-stop:catch1", err);
     // Never block Stop hook on run-log I/O errors.
   }
 }

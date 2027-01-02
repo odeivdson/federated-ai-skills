@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { getDefaultTelemetryPath, NON_BLOCKING_TELEMETRY_GUARDS, summarizeHookEvents } from "./hook-guard.mjs";
 import { resolveDefaultRunLogPath, summarizeRunLog } from "./run-log.mjs";
 import { ROOT } from "./validate-repo.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export const SCHEMA_VERSION = "1.0.0";
 export const DEFAULT_GITHUB_REPO = "odeivdson/federated-ai-skills";
@@ -321,7 +322,8 @@ export function assertSafeRelayEndpoint(endpoint) {
   let parsed;
   try {
     parsed = new URL(String(endpoint ?? ""));
-  } catch {
+  } catch (err) {
+    debugFailOpen("feedback-reporter:catch1", err);
     throw new Error("Invalid feedback relay endpoint URL.");
   }
   const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";

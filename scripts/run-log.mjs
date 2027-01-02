@@ -14,6 +14,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const VALID_RISKS = new Set(["LOW", "MEDIUM", "HIGH"]);
 const VALID_VERDICTS = new Set(["APPROVE", "COMMENT", "REQUEST_CHANGES", "PASS", "FAIL", "ABORTED"]);
@@ -111,7 +112,8 @@ export function summarizeRunLog(logPath, { repo = null, since = null, strictSinc
     let row;
     try {
       row = JSON.parse(line);
-    } catch {
+    } catch (err) {
+      debugFailOpen("run-log:catch1", err);
       continue;
     }
     if (!row?.pipeline) continue;

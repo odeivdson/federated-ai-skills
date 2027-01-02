@@ -8,6 +8,12 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -32,7 +38,8 @@ function readVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
     return pkg.version || "0.0.0";
-  } catch {
+  } catch (err) {
+    debugFailOpen("cli:catch1", err);
     return "0.0.0";
   }
 }
@@ -99,7 +106,8 @@ export function runUninstall(args) {
   let manifest;
   try {
     manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  } catch {
+  } catch (err) {
+    debugFailOpen("cli:catch2", err);
     return {
       ok: false,
       exitCode: 1,

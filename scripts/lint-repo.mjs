@@ -14,7 +14,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { collectFiles as collectFilesShared } from "./shared-utils.mjs";
+import { collectFiles as collectFilesShared, debugFailOpen } from "./shared-utils.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(__dirname, "..");
@@ -40,7 +40,8 @@ export function checkFileEncodings(files, root = ROOT, decodedCache = null) {
     try {
       const text = UTF8_DECODER.decode(buf);
       if (decodedCache) decodedCache.set(filePath, text);
-    } catch {
+    } catch (err) {
+      debugFailOpen("lint-repo:catch1", err);
       errors.push(`encoding: non-UTF-8 (e.g. ANSI/Windows-1252) bytes detected in ${rel}; convert to UTF-8 without BOM.`);
     }
   }
@@ -156,7 +157,8 @@ export function checkTokenBudgets(root = ROOT, limits = TOKEN_BUDGET_LIMITS) {
           }
         }
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("lint-repo:catch2", err);
       // Syntax/schema errors are handled by validate-repo.mjs
     }
   }

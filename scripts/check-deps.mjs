@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const IGNORE_DIRS = new Set(["node_modules", ".git", "bin", "obj", "dist", "coverage"]);
 
@@ -21,7 +22,8 @@ export function parsePackageJsonDeps(content, source) {
   let pkg;
   try {
     pkg = JSON.parse(content);
-  } catch {
+  } catch (err) {
+    debugFailOpen("check-deps:catch1", err);
     return deps;
   }
   for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {

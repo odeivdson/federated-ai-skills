@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { formatPostToolWarning } from "./hook-protocols.mjs";
 import { recordHookEvent, resolveEffectiveHookMode } from "./hook-telemetry.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export const DEFAULT_COMPACT_THRESHOLD = 50;
 export const DEFAULT_COMPACT_INTERVAL = 50;
@@ -26,7 +27,8 @@ export function readHookState(statePath) {
   try {
     const parsed = JSON.parse(readFileSync(statePath, "utf8"));
     return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-state:catch1", err);
     return {};
   }
 }
@@ -36,7 +38,8 @@ export function writeHookState(statePath, state) {
   try {
     mkdirSync(dirname(statePath), { recursive: true });
     writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-state:catch2", err);
     // Non-fatal: hooks must remain resilient if scratch dir is unavailable.
   }
 }

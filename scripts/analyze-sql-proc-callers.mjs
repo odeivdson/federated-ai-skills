@@ -3,6 +3,7 @@
  * (zero external dependencies).
  */
 import { basename, extname } from "node:path";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export function buildTargetMatcher(target, { prefix = false, bareProcNameFn, escapeRegexFn }) {
   const query = bareProcNameFn(target);
@@ -122,7 +123,8 @@ export function scanReverseCallersSinglePass(
     let text;
     try {
       text = readSqlTextWithFallbackFn(entry.absPath);
-    } catch {
+    } catch (err) {
+      debugFailOpen("analyze-sql-proc-callers:catch1", err);
       continue;
     }
     const lines = text.split(/\r?\n/);
