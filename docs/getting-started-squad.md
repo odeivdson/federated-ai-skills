@@ -17,7 +17,16 @@ For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider*
 
 > **Vibe Coding vs. AI-Assisted Engineering (Why Tiers `P` / `M` / `G` Exist):** AI agents introduce a *lethal trifecta*: **speed** (code arrives faster than humans can review), **non-determinism** (same prompt, different output), and **cost** (pressure to skip verification). Trivial single-file tweaks (Tier **`P`**) run directly; multi-file or risky changes (Tiers **`M`** / **`G`**) route through `spec-to-plan`, explicit boundaries (`Always` / `Ask first` / `Never`), automated tests, and `spec-drift.mjs` before merging. After approval, implement **one slice at a time in a fresh session** (keeping context focused on the approved spec and target files), and **update the spec first** whenever behavior changes.
 
-## 2. Eight Daily Copy-Paste Prompts
+## Quick Card (One-Line Daily Prompts)
+
+- **Post-Install Smoke Prompt (10s IDE check):** *"Confirm which orchestrator/agent rules you loaded and which hook mode is active."*
+- **Plan feature:** *"Act as `engineering-orchestrator` and draft a `spec-to-plan` spec for `<feature>` before editing code."*
+- **Review branch:** *"Act as `pr-reviewer` and review the current branch against `main` for production readiness with `file:line` evidence."*
+- **Debug bug:** *"Investigate `<symptom>` systematically, reproduce with a failing test first, then propose the minimal fix."*
+- **Audit service:** *"Run a read-only `proactive-app-audit` on this repo and summarize the top prioritized risks."*
+- **Check health:** *"Run `doctor.mjs --insights` and summarize hook health, latency, and any action items."*
+
+## 2. Eight Daily Copy-Paste Prompts (Advanced Reference)
 
 1. **Feature / Bugfix (Contract-First):**
    > Act as `engineering-orchestrator`. Plan and implement `<describe feature/fix>` anchored on `contracts/` with unit/edge-case tests (`>=90%` real coverage, zero theater tests) and summarize the diff for `pull_request_template.md`.
