@@ -35,3 +35,10 @@ node scripts/cli.mjs uninstall --dir <target-dir> --dry-run
 node scripts/cli.mjs uninstall --dir <target-dir>
 ```
 Only files recorded in `.federated-ai-skills-manifest.json` are removed; user configs are untouched.
+
+## 7. Debugging silent fail-open errors (`FEDERATED_DEBUG=1`)
+Several scripts catch non-fatal I/O or JSON parse errors silently to stay fail-open (keeping `--json` `stdout` clean). Set `FEDERATED_DEBUG=1` to emit `[federated:debug] <script>:<line>: <message>` diagnostics strictly on `stderr`:
+```bash
+FEDERATED_DEBUG=1 node scripts/doctor.mjs --json
+```
+*(PowerShell: `$env:FEDERATED_DEBUG = "1"; node scripts\doctor.mjs --json`)*

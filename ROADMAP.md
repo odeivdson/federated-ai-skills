@@ -39,9 +39,12 @@ Tracks productization milestones across the **36 identified gaps + Verification 
 - [x] **v2.2.0 — Expanded Contract Probes, CI Tarball Hygiene & Hook Stability**
   - Published GitHub Release [`v2.2.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.2.0); expanded `scripts/check-json-contract.mjs` from 5 → **12 probes** (10 scripts: `spec-context`, `spec-drift`, `spec-followup`, `check-drift`, `pr-triage`, `repo-snapshot`, `doctor`, `analyze-sql-proc`, `trace-service-flow`, `jira-sync validate`), added automated `npm pack --dry-run` tarball hygiene gate to `.github/workflows/ci-validate.yml`, and stabilized `.githooks/pre-commit` with `--test-concurrency=4`.
 
+- [x] **v2.3.0 — Release Hardening, 22 Contract Probes, Debug Logging & Spec Refinements**
+  - Published GitHub Release [`v2.3.0`](https://github.com/odeivdson/federated-ai-skills/releases/tag/v2.3.0); added `SHA256SUMS.txt`, MCP `typecheck`/`test`/`audit` in `release.yml`, checksum-verified `actionlint v1.7.12`, `22` JSON contract probes, `FEDERATED_DEBUG=1` across 36 fail-open `catch {}` blocks, `install-manifest.mjs` extraction (`install-global.mjs`: 851 → 764 lines), 6-area `AGENTS.md` check, three-tier boundaries, and `MUST` criteria.
+
 ## Next Milestones
 
 > Day-to-day execution and checklists live in **GitHub Milestones & Issues**; this file stays macro and release-focused.
 
-- **Now (`v2.3.0` milestone):** Collect real-world squad adoption metrics (`doctor.mjs --insights`, `run-log.mjs summary`) and prepare **Registry Publishing (`npm` / GitHub Packages)** via trusted publishing / OIDC.
-- **Later:** Additional probes or workflow tweaks prioritized strictly from observed usage and open Issues.
+- **Now (`v2.4.0` milestone):** Performance (`lint-repo.mjs` parallel pool, `check-json-contract.mjs` parallel probes), supply-chain compliance (`persist-credentials: false`, CycloneDX SBOM, SLSA provenance, CodeQL, `data-flow-and-privacy.md`), DevX (`npm run check`, Quick Card), skill anatomy & token budget trimming, and cross-CLI catalog tags.
+- **External Follow-Ups (`v2.3.0`):** Registry publishing via OIDC (`#8`) and real-world squad adoption review (`#9`).

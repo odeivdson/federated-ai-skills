@@ -7,7 +7,7 @@
  * Usage:
  *   node scripts/check-json-contract.mjs [--strict-json] [--json]
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -35,7 +35,43 @@ export function validateJsonContractEnvelope(payload) {
   return errors;
 }
 
-export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
+function runProbeAsync(probe) {
+  return new Promise((res) => {
+    const child = spawn(process.execPath, probe.args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        child.kill();
+        res({ status: 124, stdout, stderr: `${stderr}\n[timed out after 10000ms]` });
+      }
+    }, 10000);
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        res({ status: 1, stdout, stderr: err.message });
+      }
+    });
+    child.on("close", (code) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        res({ status: code ?? 1, stdout, stderr });
+      }
+    });
+  });
+}
+
+export async function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR, concurrency = 6 } = {}) {
   const start = Date.now();
   const tmp = mkdtempSync(join(tmpdir(), "fais-contract-"));
   const results = [];
@@ -199,41 +235,52 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
       },
     ];
 
-    for (const probe of probes) {
-      const proc = spawnSync(process.execPath, probe.args, {
-        encoding: "utf8",
-        timeout: 10000,
-      });
-      const rawOut = probe.expectExitCode === 1 ? proc.stderr || proc.stdout : proc.stdout;
-      let parsed = null;
-      let probeErrors = [];
-      try {
-        parsed = JSON.parse(String(rawOut || "").trim());
-        if (probe.skipEnvelope) {
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            probeErrors.push("Output must be a JSON object.");
-          } else {
-            for (const key of probe.requiredKeys || []) {
-              if (!(key in parsed)) {
-                probeErrors.push(`Missing required domain key: ${key}`);
+    const probeResults = new Array(probes.length);
+    let nextIdx = 0;
+
+    async function worker() {
+      while (nextIdx < probes.length) {
+        const idx = nextIdx++;
+        const probe = probes[idx];
+        const proc = await runProbeAsync(probe);
+        const rawOut = probe.expectExitCode === 1 ? proc.stderr || proc.stdout : proc.stdout;
+        let parsed = null;
+        let probeErrors = [];
+        try {
+          parsed = JSON.parse(String(rawOut || "").trim());
+          if (probe.skipEnvelope) {
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              probeErrors.push("Output must be a JSON object.");
+            } else {
+              for (const key of probe.requiredKeys || []) {
+                if (!(key in parsed)) {
+                  probeErrors.push(`Missing required domain key: ${key}`);
+                }
               }
             }
+          } else {
+            probeErrors = validateJsonContractEnvelope(parsed);
           }
-        } else {
-          probeErrors = validateJsonContractEnvelope(parsed);
+        } catch (err) {
+          probeErrors = [`Invalid JSON output: ${err instanceof Error ? err.message : String(err)}`];
         }
-      } catch (err) {
-        probeErrors = [`Invalid JSON output: ${err instanceof Error ? err.message : String(err)}`];
-      }
-      if (!probe.allowNonZeroExit) {
-        if (probe.expectExitCode !== undefined && proc.status !== probe.expectExitCode) {
-          probeErrors.push(`Expected exit code ${probe.expectExitCode}, got ${proc.status}`);
-        } else if (probe.expectExitCode === undefined && proc.status !== 0) {
-          probeErrors.push(`Expected exit code 0, got ${proc.status}`);
+        if (!probe.allowNonZeroExit) {
+          if (probe.expectExitCode !== undefined && proc.status !== probe.expectExitCode) {
+            probeErrors.push(`Expected exit code ${probe.expectExitCode}, got ${proc.status}`);
+          } else if (probe.expectExitCode === undefined && proc.status !== 0) {
+            probeErrors.push(`Expected exit code 0, got ${proc.status}`);
+          }
         }
+        probeResults[idx] = { name: probe.name, ok: probeErrors.length === 0, errors: probeErrors };
       }
-      results.push({ name: probe.name, ok: probeErrors.length === 0, errors: probeErrors });
-      for (const e of probeErrors) allErrors.push(`${probe.name}: ${e}`);
+    }
+
+    const workers = Array.from({ length: Math.min(concurrency, probes.length) }, () => worker());
+    await Promise.all(workers);
+
+    for (const r of probeResults) {
+      results.push(r);
+      for (const e of r.errors) allErrors.push(`${r.name}: ${e}`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -250,8 +297,8 @@ export function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR } = {}) {
   };
 }
 
-function main(argv = process.argv.slice(2)) {
-  const res = runJsonContractChecks();
+async function main(argv = process.argv.slice(2)) {
+  const res = await runJsonContractChecks();
   if (argv.includes("--json")) {
     console.log(JSON.stringify(res, null, 2));
   } else if (res.ok) {
@@ -264,5 +311,5 @@ function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(main());
+  process.exit(await main());
 }
