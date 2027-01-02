@@ -737,7 +737,7 @@ function main(argv = process.argv.slice(2)) {
   if (findCallersTargets.length > 0) {
     if (repoDirs.length === 0) {
       console.error("Usage: node scripts/analyze-sql-proc.mjs --find-callers <proc-or-prefix[,p2...]> --repo <dir> [--repo <dir2>...] [--prefix] [--summary] [--json]");
-      process.exit(1);
+      return 1;
     }
     if (findCallersTargets.length === 1) {
       const report = findReverseCallers(findCallersTargets[0], repoDirs, { prefix: prefixMode });
@@ -746,7 +746,7 @@ function main(argv = process.argv.slice(2)) {
       const batch = findReverseCallersBatch(findCallersTargets, repoDirs, { prefix: prefixMode });
       console.log(summaryMode ? formatReverseCallersBatchSummary(batch) : JSON.stringify(batch, null, 2));
     }
-    return;
+    return 0;
   }
 
   let target = null;
@@ -762,22 +762,23 @@ function main(argv = process.argv.slice(2)) {
   }
   if (!target) {
     console.error("Usage: node scripts/analyze-sql-proc.mjs <file.sql> [--repo <dir>... --trace [--max-depth 12] [--summary]] [--json]");
-    process.exit(1);
+    return 1;
   }
   const abs = resolve(target);
   if (!existsSync(abs)) {
     console.error(`SQL file not found: ${abs}`);
-    process.exit(1);
+    return 1;
   }
   if (traceMode) {
     const traceRepos = repoDirs.length > 0 ? repoDirs : [dirname(abs)];
     const report = traceProcTree(abs, traceRepos, { maxDepth });
     console.log(summaryMode ? formatTraceSummary(report) : JSON.stringify(report, null, 2));
-    return;
+    return 0;
   }
   const sqlText = readSqlTextWithFallback(abs);
   const report = analyzeSqlProc(sqlText, abs);
   console.log(JSON.stringify(report, null, 2));
+  return 0;
 }
 
 const isMain = (() => {
@@ -786,4 +787,4 @@ const isMain = (() => {
   const self = fileURLToPath(import.meta.url);
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
-if (isMain) main();
+if (isMain) process.exit(main());

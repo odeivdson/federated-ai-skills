@@ -149,12 +149,12 @@ function main(argv = process.argv.slice(2)) {
   const target = argv.find((a) => !a.startsWith("-"));
   if (!target) {
     console.error("Usage: node scripts/check-bpmn.mjs <path-to-file.bpmn> [--json]");
-    process.exit(1);
+    return 1;
   }
   const absPath = resolve(target);
   if (!existsSync(absPath)) {
     console.error(`BPMN file not found: ${absPath}`);
-    process.exit(1);
+    return 1;
   }
   const report = analyzeBpmnXml(readFileSync(absPath, "utf8"), target);
   if (jsonMode) {
@@ -166,8 +166,8 @@ function main(argv = process.argv.slice(2)) {
     for (const err of report.errors) console.error(`ERROR: ${err}`);
     for (const warn of report.warnings) console.warn(`WARNING: ${warn}`);
   }
-  if (report.errors.length > 0) process.exit(1);
+  return report.errors.length > 0 ? 1 : 0;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) main();
+if (isMain) process.exit(main());

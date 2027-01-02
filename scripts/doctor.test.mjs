@@ -234,6 +234,7 @@ describe("checkIdeHooksHealth", () => {
         "hook-stop.mjs",
         "hook-telemetry.mjs",
         "run-log.mjs",
+        "shared-utils.mjs",
         "verify-evidence.mjs",
       ]) {
         writeFile(fakeHome, `.copilot/scripts/${h}`, "// ok\n");
@@ -343,7 +344,7 @@ describe("diagnoseHooks", () => {
       assert.equal(copilot.state, "ACTIVE");
       assert.equal(copilot.directTest.status, 0);
       assert.equal(copilot.directTest.stdout, "{}");
-      assert.equal(copilot.missingHelpers.length, 13);
+      assert.equal(copilot.missingHelpers.length, 14);
       assert.ok(copilot.missingHelpers.includes("hook-input.mjs"));
       assert.ok(copilot.missingHelpers.includes("hook-protocols.mjs"));
       assert.ok(copilot.missingHelpers.includes("hook-remediation.mjs"));

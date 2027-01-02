@@ -28,12 +28,8 @@ import {
   formatDiagnoseHooks,
   scanCopilotLogs,
 } from "./doctor-diagnose.mjs";
+import { debugFailOpen } from "./shared-utils.mjs";
 
-function debugFailOpen(scope, err) {
-  if (process.env.FEDERATED_DEBUG === "1") {
-    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
-  }
-}
 
 export { HOOK_GUARD_HELPERS, checkInstallParity, checkMcpRegistration, formatDiagnoseHooks };
 

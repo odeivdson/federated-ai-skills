@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectFiles } from "./shared-utils.mjs";
 
 const IGNORE_DIRS = new Set(["node_modules", ".git", "bin", "obj", "dist", "coverage", ".terraform"]);
 
@@ -87,25 +88,10 @@ export function scanIacContent(content, filePath) {
   return findings;
 }
 
-function collectFiles(target, out = []) {
-  if (!existsSync(target)) return out;
-  const st = statSync(target);
-  if (st.isFile()) {
-    if (isIacFile(target)) out.push(target);
-    return out;
-  }
-  for (const entry of readdirSync(target, { withFileTypes: true })) {
-    if (IGNORE_DIRS.has(entry.name)) continue;
-    const full = join(target, entry.name);
-    if (entry.isDirectory()) collectFiles(full, out);
-    else if (isIacFile(full)) out.push(full);
-  }
-  return out;
-}
 
 export function checkIac(targets) {
   const files = [];
-  for (const t of targets) collectFiles(resolve(t), files);
+  for (const t of targets) collectFiles(resolve(t), (p) => isIacFile(p), { ignoreDirs: IGNORE_DIRS }, files);
   const findings = [];
   for (const f of files) findings.push(...scanIacContent(readFileSync(f, "utf8"), f));
   const highCount = findings.filter((f) => f.severity === "HIGH").length;
