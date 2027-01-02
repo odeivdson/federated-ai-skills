@@ -16,7 +16,9 @@ export function getStateFilePath(input) {
   if (input.artifactDirectoryPath) {
     return join(resolve(input.artifactDirectoryPath), "scratch", ".federated-hook-state.json");
   }
-  return join(tmpdir(), "federated-ai-skills-hooks", ".federated-hook-state.json");
+  const envStateDir = process.env.FEDERATED_HOOK_STATE_DIR?.trim();
+  const stateDir = envStateDir ? resolve(envStateDir) : join(tmpdir(), "federated-ai-skills-hooks");
+  return join(stateDir, ".federated-hook-state.json");
 }
 
 export function readHookState(statePath) {
