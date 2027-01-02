@@ -3,7 +3,7 @@
  * Deterministic entropy/drift audit ("autoDream" without LLM).
  * Checks version parity, catalog integrity, duplicate entries, and MCP profile alignment.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -69,6 +69,18 @@ export function runDriftAudit(rootDir = ROOT) {
     for (const srv of Object.keys(profiles.requiredEnvByServer ?? {})) {
       if (!allServers.has(srv)) {
         warnings.push(`requiredEnvByServer entry '${srv}' is not referenced in any MCP profile.`);
+      }
+    }
+  }
+
+  const scriptsDir = resolve(rootDir, "scripts");
+  const scriptsReadmePath = resolve(scriptsDir, "README.md");
+  if (existsSync(scriptsDir) && existsSync(scriptsReadmePath)) {
+    const readmeContent = readFileSync(scriptsReadmePath, "utf8");
+    for (const file of readdirSync(scriptsDir)) {
+      if (!file.endsWith(".mjs") || file.endsWith(".test.mjs") || file.includes("fixtures")) continue;
+      if (!readmeContent.includes(file)) {
+        warnings.push(`Unindexed production script missing from scripts/README.md: ${file}`);
       }
     }
   }

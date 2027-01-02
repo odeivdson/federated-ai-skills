@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  estimateSkillTokenBudgets,
   parseFrontmatter,
   validateArtifacts,
   validateCatalog,
@@ -323,6 +324,28 @@ describe("validateDocsAndLinks", () => {
       assert.ok(errors.some((e) => e.includes("Broken relative link in agents/sample-agent.md:") && e.includes("../docs/missing-agent-doc.md")));
       assert.ok(errors.some((e) => e.includes("Broken relative link in docs/overview.md:") && e.includes("missing-doc.md")));
       assert.ok(!errors.some((e) => e.includes("../README.md")));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("estimateSkillTokenBudgets", () => {
+  it("computes total frontmatter baseline and warns only when thresholds are exceeded", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fais-tok-"));
+    try {
+      writeFile(tmp, "skills/lean/SKILL.md", "---\nname: lean\ndescription: Short.\n---\n# Body\nOK.\n");
+      writeFile(
+        tmp,
+        "skills/heavy/SKILL.md",
+        `---\nname: heavy\ndescription: ${"word ".repeat(60)}\n---\n# Body\n${"text ".repeat(200)}\n`,
+      );
+      const res = estimateSkillTokenBudgets(tmp, { maxFrontmatterTokens: 40, maxBodyTokens: 100 });
+      assert.equal(res.skillCount, 2);
+      assert.ok(res.totalFrontmatterTokens > 40);
+      assert.equal(res.warnings.length, 2);
+      assert.ok(res.warnings.some((w) => w.includes("skills/heavy/SKILL.md frontmatter")));
+      assert.ok(res.warnings.some((w) => w.includes("skills/heavy/SKILL.md body")));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

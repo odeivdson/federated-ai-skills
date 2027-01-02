@@ -588,6 +588,47 @@ export function validateDocsAndLinks(root = ROOT, catalogPath = CATALOG_PATH) {
   return errors;
 }
 
+/**
+ * Estimate progressive-disclosure token budgets (~4 chars/token) for all skills.
+ * Returns per-skill metrics, aggregate always-on frontmatter baseline, and advisory warnings.
+ */
+export function estimateSkillTokenBudgets(root = ROOT, { maxFrontmatterTokens = 200, maxBodyTokens = 5000 } = {}) {
+  const skills = [];
+  let totalFrontmatterTokens = 0;
+  const warnings = [];
+
+  for (const { path, kind } of findSkillAndAgentFiles(root)) {
+    if (kind !== "skill") continue;
+    const raw = readFileSync(path, "utf8");
+    const rel = relative(root, path).replaceAll("\\", "/");
+    const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    const fmChars = fmMatch ? fmMatch[1].length : 0;
+    const bodyChars = fmMatch ? raw.slice(fmMatch[0].length).length : raw.length;
+    const frontmatterTokens = Math.round(fmChars / 4);
+    const bodyTokens = Math.round(bodyChars / 4);
+    totalFrontmatterTokens += frontmatterTokens;
+    skills.push({ file: rel, frontmatterTokens, bodyTokens });
+
+    if (frontmatterTokens > maxFrontmatterTokens) {
+      warnings.push(
+        `token-budget: ${rel} frontmatter is ~${frontmatterTokens} tokens (recommended <= ${maxFrontmatterTokens}; always loaded in every session).`,
+      );
+    }
+    if (bodyTokens > maxBodyTokens) {
+      warnings.push(
+        `token-budget: ${rel} body is ~${bodyTokens} tokens (recommended <= ${maxBodyTokens}; consider moving deep guides to references/).`,
+      );
+    }
+  }
+
+  return {
+    skillCount: skills.length,
+    totalFrontmatterTokens,
+    skills,
+    warnings,
+  };
+}
+
 export function main() {
   const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8"));
   const officialKeys = new Set(schema.$defs.officialPlaceholderKey.enum);
@@ -608,7 +649,7 @@ export function main() {
     return 1;
   }
 
-  // Non-blocking prompt-size budget & unused optional placeholder warnings
+  // Non-blocking prompt-size budget, token baseline & unused optional placeholder warnings
   const warnings = [];
   for (const { path, kind } of findSkillAndAgentFiles(ROOT)) {
     const raw = readFileSync(path, "utf8");
@@ -625,12 +666,18 @@ export function main() {
       }
     }
   }
+
+  const tokenBudget = estimateSkillTokenBudgets(ROOT);
+  warnings.push(...tokenBudget.warnings);
+
   if (warnings.length > 0) {
     console.warn(`VALIDATION WARNINGS (${warnings.length}):`);
     for (const w of warnings) console.warn(`  - ${w}`);
   }
 
-  console.log(`VALIDATION PASSED: ${Object.keys(discovered).length} artifacts verified (schema, placeholders, catalog, sanitization).`);
+  console.log(
+    `VALIDATION PASSED: ${Object.keys(discovered).length} artifacts verified (schema, placeholders, catalog, sanitization; skills frontmatter baseline: ~${tokenBudget.totalFrontmatterTokens} tokens across ${tokenBudget.skillCount} skills).`,
+  );
   return 0;
 }
 
