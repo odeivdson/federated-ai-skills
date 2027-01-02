@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +48,7 @@ jobs:
           npm run typecheck
           npm test
           npm audit --omit=dev
+          npm sbom --omit=dev --sbom-format=cyclonedx > ../sbom-mcps.cdx.json
       - name: Package catalog and MCP metadata
         run: |
           tar -czf federated-ai-skills-release.tar.gz \
@@ -59,9 +62,15 @@ jobs:
             tar -tzf federated-ai-skills-release.tar.gz | grep -E '(\.test\.mjs$|hook-guard-fixtures\.mjs$)'
             exit 1
           fi
-          sha256sum federated-ai-skills-release.tar.gz > SHA256SUMS.txt
+          sha256sum federated-ai-skills-release.tar.gz sbom-mcps.cdx.json > SHA256SUMS.txt
           cat SHA256SUMS.txt
           echo "RELEASE TARBALL HYGIENE OK"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            federated-ai-skills-release.tar.gz
+            sbom-mcps.cdx.json
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,7 +86,7 @@ jobs:
           if [ ! -s "$NOTES_FILE" ]; then
             echo "Release ${RELEASE_TAG} — see CHANGELOG.md for full history." > "$NOTES_FILE"
           fi
-          gh release create "$RELEASE_TAG" federated-ai-skills-release.tar.gz SHA256SUMS.txt \
+          gh release create "$RELEASE_TAG" federated-ai-skills-release.tar.gz sbom-mcps.cdx.json SHA256SUMS.txt \
             --title "$RELEASE_TAG" \
             --notes-file "$NOTES_FILE" \
             --generate-notes
