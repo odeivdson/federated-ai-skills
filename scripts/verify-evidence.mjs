@@ -15,6 +15,12 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__", ".vs", ".idea"]);
 const MAX_INDEXED_FILES = 15000;
 const BACKTICK_FILE_LINE_RE = /`([^`\r\n]+?\.[A-Za-z][A-Za-z0-9]*):(\d+)(?:-(\d+))?`/g;
@@ -74,7 +80,8 @@ function buildBasenameIndex(realRoot) {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      debugFailOpen("verify-evidence:catch1", err);
       return;
     }
     for (const entry of entries) {
@@ -105,7 +112,8 @@ export function verifyReport(reportText, rootDir) {
   let realRoot;
   try {
     realRoot = realpathSync(rootDir);
-  } catch {
+  } catch (err) {
+    debugFailOpen("verify-evidence:catch2", err);
     errors.push(`Root directory not found: ${rootDir}`);
     return { errors, warnings, checkedCitations: 0 };
   }
@@ -163,7 +171,8 @@ export function verifyReport(reportText, rootDir) {
     let realTarget;
     try {
       realTarget = realpathSync(fullPath);
-    } catch {
+    } catch (err) {
+      debugFailOpen("verify-evidence:catch3", err);
       errors.push(`Cited file cannot be resolved: ${relPath}:${startLine}`);
       continue;
     }

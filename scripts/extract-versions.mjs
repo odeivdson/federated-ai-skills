@@ -9,6 +9,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export function extractVersionFromContent(filePath, content) {
   const lower = filePath.toLowerCase();
   const base = basename(filePath);
@@ -17,7 +23,8 @@ export function extractVersionFromContent(filePath, content) {
     try {
       const pkg = JSON.parse(content);
       if (pkg.version) return { name: pkg.name || basename(resolve(filePath, "..")), version: String(pkg.version) };
-    } catch {
+    } catch (err) {
+      debugFailOpen("extract-versions:catch1", err);
       return null;
     }
   }
@@ -89,7 +96,8 @@ export function extractVersionFromContent(filePath, content) {
 function readGitFile(repoDir, ref, relPath) {
   try {
     return execFileSync("git", ["show", `${ref}:${relPath}`], { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  } catch {
+  } catch (err) {
+    debugFailOpen("extract-versions:catch2", err);
     return null;
   }
 }
@@ -110,7 +118,8 @@ export function extractChangedVersions(baseRef = "origin/main", repoDir = proces
       .split(/\r?\n/)
       .map((s) => s.trim())
       .filter(Boolean);
-  } catch {
+  } catch (err) {
+    debugFailOpen("extract-versions:catch3", err);
     changedFiles = [];
   }
 

@@ -93,9 +93,31 @@ function resolveMergeBase(cwd, baseRef) {
   throw new Error("Could not resolve a base commit (supply --base <ref>).");
 }
 
+function killProcessTree(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  try {
+    if (process.platform === "win32") {
+      execFileSync("taskkill", ["/T", "/F", "/PID", String(pid)], { stdio: "ignore" });
+    } else {
+      process.kill(-pid, "SIGKILL");
+    }
+  } catch (err) {
+    debugFailOpen("prove-change:killProcessTree", err);
+  }
+}
+
 function runTestCmd(cmd, cwd, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  const res = spawnSync(cmd, { cwd, shell: true, encoding: "utf8", timeout: timeoutMs });
+  const res = spawnSync(cmd, {
+    cwd,
+    shell: true,
+    encoding: "utf8",
+    timeout: timeoutMs,
+    detached: process.platform !== "win32",
+  });
   const timedOut = res.error?.code === "ETIMEDOUT";
+  if (timedOut) {
+    killProcessTree(res.pid);
+  }
   const tail = `${res.stdout ?? ""}\n${res.stderr ?? ""}`
     .trim()
     .split(/\r?\n/)
@@ -164,7 +186,8 @@ export function proveChange({ cwd = process.cwd(), testFile, cmd, baseRef = null
     }
     try {
       rmSync(oldDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
-    } catch {
+    } catch (err) {
+      debugFailOpen("prove-change:catch1", err);
       // Best-effort cleanup when a timed-out child process briefly holds the directory handle on Windows.
     }
   }

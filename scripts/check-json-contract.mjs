@@ -37,7 +37,10 @@ export function validateJsonContractEnvelope(payload) {
 
 function runProbeAsync(probe) {
   return new Promise((res) => {
-    const child = spawn(process.execPath, probe.args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, probe.args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      ...(probe.env ? { env: probe.env } : {}),
+    });
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -231,6 +234,32 @@ export async function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR, concurre
         name: "scan-god-classes.mjs (domain JSON)",
         args: [join(scriptsDir, "scan-god-classes.mjs"), "--repo", tmp, "--json"],
         requiredKeys: ["filesScanned", "minLines", "hotspotCount", "hotspots"],
+        skipEnvelope: true,
+      },
+      {
+        name: "check-updates.mjs (offline domain JSON)",
+        args: [join(scriptsDir, "check-updates.mjs"), "--check-only", "--json"],
+        env: { ...process.env, FEDERATED_SKILLS_REMOTE: "https://127.0.0.1:1/repo.git" },
+        requiredKeys: ["status"],
+        skipEnvelope: true,
+      },
+      {
+        name: "diff-bpmn-summary.mjs (domain JSON)",
+        args: [join(scriptsDir, "diff-bpmn-summary.mjs"), bpmnPath, bpmnPath, "--json"],
+        requiredKeys: ["visualOnly", "executionChanges", "visualChangeCount"],
+        skipEnvelope: true,
+      },
+      {
+        name: "feedback-reporter.mjs preview (domain JSON)",
+        args: [join(scriptsDir, "feedback-reporter.mjs"), "preview", "--json"],
+        requiredKeys: ["catalogVersion", "candidates"],
+        skipEnvelope: true,
+      },
+      {
+        name: "prove-change.mjs (error domain JSON)",
+        args: [join(scriptsDir, "prove-change.mjs"), "--test", "nonexistent.test.mjs", "--cmd", "node -e 0", "--json"],
+        expectExitCode: 1,
+        requiredKeys: ["ok", "status", "message"],
         skipEnvelope: true,
       },
     ];
