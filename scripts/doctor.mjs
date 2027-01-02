@@ -20,6 +20,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 import {
   checkInstallParity,
   checkMcpRegistration,
+  checkWeeklyUpdateNudge,
+  computeSkillRoiReport,
 } from "./doctor-checks.mjs";
 import {
   HOOK_GUARD_HELPERS,
@@ -633,24 +635,13 @@ function buildInsightsRecommendations({ scope, actionableGuards, advisoryGuards,
     timeoutCount,
   });
 
-  return {
-    scope: repo || "all",
-    catalogVersion,
-    acknowledgedAt,
-    sources: {
-      telemetryPath,
-      runsLogPath,
-    },
-    hooks: {
-      ...hookSummary,
-      actionableGuards,
-      advisoryGuards,
-    },
-    runs: runSummary,
-    feedbackCandidates,
-    parity,
-    recommendations,
-  };
+  const usageBySkill = Object.fromEntries(Object.entries(runSummary.byPipeline ?? {}).map(([k, v]) => [k, v.runs]));
+  let catSkills = [];
+  if (runSummary.totalRuns > 0 && existsSync(join(root, "catalog.json"))) {
+    try { catSkills = JSON.parse(readFileSync(join(root, "catalog.json"), "utf8"))?.skills ?? []; } catch (err) { debugFailOpen("doctor:roi", err); }
+  }
+  const roi = catSkills.length > 0 ? computeSkillRoiReport({ skills: catSkills.map((s) => ({ name: s.name, frontmatterTokens: Math.ceil((s.summary?.length ?? 80) / 4) })), usageBySkill, minBaselineTokens: 15 }) : null;
+  return { scope: repo || "all", catalogVersion, acknowledgedAt, sources: { telemetryPath, runsLogPath }, hooks: { ...hookSummary, actionableGuards, advisoryGuards }, runs: runSummary, feedbackCandidates, parity, recommendations, ...(roi ? { roi } : {}) };
 }
 
 export function formatInsights(report) {
@@ -713,6 +704,11 @@ export function formatInsights(report) {
     lines.push(`--- Actionable Recommendations (${recommendations.length}) ---`);
     for (const rec of recommendations) lines.push(`- ${rec}`);
   }
+  const prune = report.roi?.pruneCandidates ?? [];
+  if (prune.length > 0) {
+    lines.push(`--- Skill ROI Prune Candidates (${prune.length}) ---`);
+    for (const c of prune.slice(0, 5)) lines.push(`- ${c.skill} (~${c.estimatedFrontmatterTokens} tok, 0 recent runs)`);
+  }
 
   return lines.join("\n");
 }
@@ -771,6 +767,8 @@ async function main() {
     if (!result.ok && result.checks.some((c) => c.name === "ide-hooks" && c.status === "FAIL")) {
       console.log("\nTip: run `node ~/.agents/scripts/doctor.mjs --diagnose-hooks` for full hook debug output.");
     }
+    const nudge = checkWeeklyUpdateNudge();
+    if (nudge.shouldNudge && nudge.message) console.log(`\n${nudge.message}`);
   }
   return result.ok ? 0 : 1;
 }

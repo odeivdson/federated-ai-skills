@@ -581,6 +581,21 @@ describe("checkInstallParity and collectInsights", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("renders Skill ROI Prune Candidates inside formatInsights when present", () => {
+    const out = formatInsights({
+      scope: "all",
+      catalogVersion: "2.3.0",
+      sources: { telemetryPath: "h.jsonl", runsLogPath: "r.jsonl" },
+      hooks: { totalInterventions: 0, actionableGuards: {}, advisoryGuards: {} },
+      runs: { totalRuns: 1, byPipeline: {} },
+      feedbackCandidates: [],
+      parity: { installations: [], drifted: false },
+      roi: { pruneCandidates: [{ skill: "legacy-unused", estimatedFrontmatterTokens: 180, recentInvocations: 0 }] },
+    });
+    assert.match(out, /Skill ROI Prune Candidates \(1\)/);
+    assert.match(out, /legacy-unused \(~180 tok, 0 recent runs\)/);
+  });
 });
 
 
