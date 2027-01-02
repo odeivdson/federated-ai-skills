@@ -7,6 +7,7 @@
 
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, relative, resolve } from "node:path";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 export const DEFAULT_READ_MAX_LINES = 500;
 
@@ -70,13 +71,15 @@ export function exceedsLineThreshold(filePath, maxLines) {
       totalBytes += read;
     }
     return newlines > maxLines;
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-large-read:catch1", err);
     return false;
   } finally {
     if (fd !== undefined) {
       try {
         closeSync(fd);
-      } catch {
+      } catch (err) {
+        debugFailOpen("hook-large-read:catch2", err);
         // Ignore close errors on non-critical guard.
       }
     }

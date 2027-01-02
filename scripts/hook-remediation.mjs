@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PERMISSIONS_PATH = resolve(__dirname, "..", "schemas", "hook-permissions.json");
@@ -58,7 +59,8 @@ export function detectPurposeBuiltToolHint(command, policy = null) {
           }),
         };
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("hook-remediation:catch1", err);
       // Ignore malformed pattern entries
     }
   }

@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 function pad(n) {
   return String(n).padStart(2, "0");
@@ -61,7 +62,8 @@ export function detectRepoName(cwd = process.cwd()) {
       }
       return base.replace(/\.git$/i, "") || basename(cwd);
     }
-  } catch {
+  } catch (err) {
+    debugFailOpen("artifact-path:catch1", err);
     // Not inside a git repository or git unavailable; fall back to directory name.
   }
   return basename(cwd);
@@ -102,7 +104,8 @@ export function listArtifacts({ repo = detectRepoName(), baseDir = defaultBaseDi
     let stat;
     try {
       stat = statSync(fullPath);
-    } catch {
+    } catch (err) {
+      debugFailOpen("artifact-path:catch2", err);
       continue;
     }
     if (!stat.isFile()) continue;

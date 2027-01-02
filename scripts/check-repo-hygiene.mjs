@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const IGNORE_DIRS = new Set([".git", "node_modules", "dist", "bin", "obj", "coverage", ".venv", "__pycache__"]);
 const TEXT_EXTS = new Set([".cs", ".vb", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".java", ".go", ".json", ".yaml", ".yml"]);
@@ -108,7 +109,8 @@ export function getDiffFiles(root, baseRef = null) {
     if (!existsSync(abs)) continue;
     try {
       if (!statSync(abs).isFile()) continue;
-    } catch {
+    } catch (err) {
+      debugFailOpen("check-repo-hygiene:catch1", err);
       continue;
     }
     if (TEXT_EXTS.has(extname(basename(abs)).toLowerCase())) {
@@ -279,7 +281,8 @@ export function scanRepository(targetDir, { diff = false, baseRef = null, strict
             siblingCandidates.add(relative(root, join(dirname(file), entry.name)).replaceAll("\\", "/"));
           }
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("check-repo-hygiene:catch2", err);
         // Ignore unreadable sibling dir
       }
     }

@@ -8,6 +8,12 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function cleanStaleMcpsFiles(srcDir, destDir) {
@@ -104,7 +110,8 @@ export function loadMcpProfile(profileName, root = DEFAULT_ROOT) {
     const parsed = JSON.parse(readFileSync(profilesPath, "utf8"));
     const allowed = parsed?.profiles?.[profileName];
     return Array.isArray(allowed) ? new Set(allowed) : null;
-  } catch {
+  } catch (err) {
+    debugFailOpen("install-mcp:catch1", err);
     return null;
   }
 }
@@ -159,7 +166,8 @@ export function syncMcpConfigs(
     if (existsSync(file)) {
       try {
         existing = JSON.parse(readFileSync(file, "utf8"));
-      } catch {
+      } catch (err) {
+        debugFailOpen("install-mcp:catch2", err);
         skipped.push({ id, file, reason: "invalid-json" });
         continue;
       }

@@ -21,6 +21,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const STORY_POINTS_NAME_RE = /^(?:story\s*points?|pontos?\s*de\s*hist[oó]ria|estimativa)$/i;
 const TECH_SPECS_NAME_RE = /(?:technical\s*specs?|technical\s*specifications?|especifica[cç][oõ]es\s*t[eé]cnicas?)/i;
@@ -198,7 +199,8 @@ async function jiraFetch(config, apiPath, { method = "GET", body = undefined, fe
   if (raw) {
     try {
       data = JSON.parse(raw);
-    } catch {
+    } catch (err) {
+      debugFailOpen("jira-sync:catch1", err);
       data = raw;
     }
   }

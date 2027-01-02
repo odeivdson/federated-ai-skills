@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugFailOpen } from "./shared-utils.mjs";
 
 const PLACEHOLDER_RE = /^<[^>]+>$/;
 const TABLE_SEP_RE = /^\s*:?-+:?\s*$/;
@@ -110,7 +111,8 @@ function readGitChangedFiles(repoDir, baseRef = null) {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
-  } catch {
+  } catch (err) {
+    debugFailOpen("spec-drift:catch1", err);
     if (!baseRef) {
       const out = execFileSync("git", ["diff", "--name-only"], {
         cwd: repoDir,
@@ -143,7 +145,8 @@ function readGitChangedFiles(repoDir, baseRef = null) {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
-  } catch {
+  } catch (err) {
+    debugFailOpen("spec-drift:catch2", err);
     untracked = [];
   }
 

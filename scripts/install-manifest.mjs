@@ -5,6 +5,12 @@
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export const MANIFEST_FILENAME = ".federated-ai-skills-manifest.json";
 
 export function readManifestData(manifestPath) {
@@ -26,7 +32,8 @@ export function readManifestData(manifestPath) {
       managedClaudeHooks: Boolean(parsed.managedClaudeHooks),
       managedHooksFormat: typeof parsed.managedHooksFormat === "string" ? parsed.managedHooksFormat : null,
     };
-  } catch {
+  } catch (err) {
+    debugFailOpen("install-manifest:catch1", err);
     return {
       managedFiles: [],
       managedExtraFiles: [],
@@ -42,7 +49,8 @@ export function readJsonObject(filePath) {
   try {
     const parsed = JSON.parse(readFileSync(filePath, "utf8"));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
+  } catch (err) {
+    debugFailOpen("install-manifest:catch2", err);
     return {};
   }
 }

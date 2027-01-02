@@ -44,6 +44,12 @@ import {
 } from "./install-renderers.mjs";
 import { findSkillAndAgentFiles, parseFrontmatter, ROOT } from "./validate-repo.mjs";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const DEFAULT_REMOTE = "https://github.com/odeivdson/federated-ai-skills.git";
 const DEFAULT_BRANCH = "main";
 
@@ -121,7 +127,8 @@ function readGitMetadata(root = ROOT) {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
       }).trim();
-    } catch {
+    } catch (err) {
+      debugFailOpen("install-global:catch1", err);
       return "";
     }
   };
@@ -746,7 +753,8 @@ function main() {
             `Runtime auto-tuned: saved fast/single mode to ${diag.runtime.runtimeModePath} (${diag.runtime.hookModeReason}; edit file or set FEDERATED_HOOK_MODE=normal to override).`,
           );
         }
-      } catch {
+      } catch (err) {
+        debugFailOpen("install-global:catch2", err);
         // Non-fatal: never fail installation on optional latency auto-tuning.
       }
     }
