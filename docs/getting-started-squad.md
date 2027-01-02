@@ -17,6 +17,12 @@ For team repositories (including **Visual Studio 2022/2026**, **JetBrains Rider*
 
 > **Vibe Coding vs. AI-Assisted Engineering (Why Tiers `P` / `M` / `G` Exist):** AI agents introduce a *lethal trifecta*: **speed** (code arrives faster than humans can review), **non-determinism** (same prompt, different output), and **cost** (pressure to skip verification). Trivial single-file tweaks (Tier **`P`**) run directly; multi-file or risky changes (Tiers **`M`** / **`G`**) route through `spec-to-plan`, explicit boundaries (`Always` / `Ask first` / `Never`), automated tests, and `spec-drift.mjs` before merging. After approval, implement **one slice at a time in a fresh session** (keeping context focused on the approved spec and target files), and **update the spec first** whenever behavior changes.
 
+| Spec Tier | Recommended Post-Plan Execution Mode | Trade-off |
+| :--- | :--- | :--- |
+| **`P` (small)** | Direct inline edit + targeted check | Fastest & lowest token cost |
+| **`M` (medium)** | Inline slice execution from approved plan + one fresh-context review of the branch | Balanced rigor vs. speed |
+| **`G` (large/high-risk)** | Fresh subagent/session per approved slice + review after each slice | Highest rigor & isolation |
+
 ## Quick Card (One-Line Daily Prompts)
 
 - **Post-Install Smoke Prompt (10s IDE check):** *"Confirm which orchestrator/agent rules you loaded and which hook mode is active."*
