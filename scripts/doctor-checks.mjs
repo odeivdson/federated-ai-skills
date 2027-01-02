@@ -154,3 +154,33 @@ export function checkMcpRegistration({ homeDir = homedir(), root = DEFAULT_ROOT 
     missingEnvVars,
   };
 }
+
+/**
+ * Advisory Skill ROI / Pruning report combining always-on frontmatter token cost
+ * (#28) with observed invocation counts (#9).
+ */
+export function computeSkillRoiReport({ skills = [], usageBySkill = {}, minBaselineTokens = 100 } = {}) {
+  const entries = [];
+  const pruneCandidates = [];
+  let totalFrontmatterTokens = 0;
+
+  for (const s of skills) {
+    const name = String(s?.name || s?.file || "").trim();
+    if (!name) continue;
+    const estimatedFrontmatterTokens = Number.isFinite(s?.frontmatterTokens) ? s.frontmatterTokens : 0;
+    const recentInvocations = Number.isFinite(usageBySkill[name]) ? usageBySkill[name] : 0;
+    totalFrontmatterTokens += estimatedFrontmatterTokens;
+    const candidate = recentInvocations === 0 && estimatedFrontmatterTokens >= minBaselineTokens;
+    const row = { skill: name, estimatedFrontmatterTokens, recentInvocations, pruneCandidate: candidate };
+    entries.push(row);
+    if (candidate) pruneCandidates.push(row);
+  }
+
+  pruneCandidates.sort((a, b) => b.estimatedFrontmatterTokens - a.estimatedFrontmatterTokens);
+  return {
+    totalSkills: entries.length,
+    totalFrontmatterTokens,
+    pruneCandidates,
+    entries,
+  };
+}

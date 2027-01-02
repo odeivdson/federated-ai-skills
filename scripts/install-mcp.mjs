@@ -24,6 +24,15 @@ function cleanStaleMcpsFiles(srcDir, destDir) {
   }
 }
 
+export function checkMcpNodeVersionWarning(nodeVersion = process.versions.node) {
+  const clean = String(nodeVersion).replace(/^v/i, "");
+  const major = Number.parseInt(clean.split(".")[0], 10);
+  if (Number.isFinite(major) && major < 22) {
+    return `WARN: Bundled MCP servers require Node.js >=22 (detected v${clean}); core scripts/CLI still work on Node >=20.`;
+  }
+  return null;
+}
+
 export function installMcps(homeDir = homedir(), { root = DEFAULT_ROOT, dryRun = false, buildMcps = false } = {}) {
   const srcMcpsDir = resolve(root, "mcps");
   const destMcpsDir = join(homeDir, ".agents", "mcps");
@@ -32,6 +41,9 @@ export function installMcps(homeDir = homedir(), { root = DEFAULT_ROOT, dryRun =
   if (!existsSync(srcMcpsDir)) {
     return { targetDir: destMcpsDir, configPath: null, copied: false };
   }
+
+  const nodeWarn = checkMcpNodeVersionWarning();
+  if (nodeWarn) console.warn(nodeWarn);
 
   if (!dryRun) {
     mkdirSync(destMcpsDir, { recursive: true });

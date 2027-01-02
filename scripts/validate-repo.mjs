@@ -416,6 +416,38 @@ function walkFiles(dir) {
   return files;
 }
 
+export function scanTextForLeaks(text, labelPath, extraRe = null) {
+  const errors = [];
+  const lines = String(text ?? "").split(/\r?\n/);
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+    if (line.includes("sanitize-ignore")) continue;
+    for (const [label, pattern] of LEAK_PATTERNS) {
+      if (pattern.test(line)) {
+        if (label === "email address" && /@(?:example\.(?:com|org)|your-org\.com)\b/i.test(line)) {
+          continue;
+        }
+        errors.push(`Sanitization failure (${label}) in ${labelPath}:${idx + 1}`);
+      }
+    }
+    if (extraRe && extraRe.test(line)) {
+      errors.push(`Sanitization failure (FORBIDDEN_TERMS_REGEX match) in ${labelPath}:${idx + 1}`);
+    }
+  }
+  return errors;
+}
+
+export function validateSingleFileSanitization(filePath) {
+  const abs = resolve(filePath);
+  if (!existsSync(abs)) {
+    return [`File not found: ${abs}`];
+  }
+  const extraRaw = (process.env.FORBIDDEN_TERMS_REGEX ?? "").trim();
+  const extraRe = extraRaw ? new RegExp(extraRaw, "i") : null;
+  const text = readFileSync(abs, "utf8");
+  return scanTextForLeaks(text, abs.replaceAll("\\", "/"), extraRe);
+}
+
 export function validateSanitization(root = ROOT) {
   const errors = [];
   const extraRaw = (process.env.FORBIDDEN_TERMS_REGEX ?? "").trim();
@@ -426,22 +458,7 @@ export function validateSanitization(root = ROOT) {
     if (rel.endsWith("package-lock.json")) continue;
     if (!TEXT_EXTENSIONS.has(extname(fullPath).toLowerCase())) continue;
 
-    const lines = readFileSync(fullPath, "utf8").split(/\r?\n/);
-    for (let idx = 0; idx < lines.length; idx++) {
-      const line = lines[idx];
-      if (line.includes("sanitize-ignore")) continue;
-      for (const [label, pattern] of LEAK_PATTERNS) {
-        if (pattern.test(line)) {
-          if (label === "email address" && /@(?:example\.(?:com|org)|your-org\.com)\b/i.test(line)) {
-            continue;
-          }
-          errors.push(`Sanitization failure (${label}) in ${rel}:${idx + 1}`);
-        }
-      }
-      if (extraRe && extraRe.test(line)) {
-        errors.push(`Sanitization failure (FORBIDDEN_TERMS_REGEX match) in ${rel}:${idx + 1}`);
-      }
-    }
+    errors.push(...scanTextForLeaks(readFileSync(fullPath, "utf8"), rel, extraRe));
   }
 
   return errors;
@@ -629,7 +646,20 @@ export function estimateSkillTokenBudgets(root = ROOT, { maxFrontmatterTokens = 
   };
 }
 
-export function main() {
+export function main(argv = process.argv.slice(2)) {
+  const scanIdx = argv.indexOf("--scan-file");
+  if (scanIdx !== -1 && argv[scanIdx + 1]) {
+    const filePath = argv[scanIdx + 1];
+    const scanErrors = validateSingleFileSanitization(filePath);
+    if (scanErrors.length > 0) {
+      console.error("SANITIZATION FAILED:");
+      for (const err of scanErrors) console.error(`  - ${err}`);
+      return 1;
+    }
+    console.log(`SANITIZATION PASSED: ${filePath}`);
+    return 0;
+  }
+
   const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8"));
   const officialKeys = new Set(schema.$defs.officialPlaceholderKey.enum);
   const validStatuses = new Set(schema.properties.status.enum);
