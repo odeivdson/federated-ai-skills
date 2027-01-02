@@ -42,3 +42,7 @@ Several scripts catch non-fatal I/O or JSON parse errors silently to stay fail-o
 FEDERATED_DEBUG=1 node scripts/doctor.mjs --json
 ```
 *(PowerShell: `$env:FEDERATED_DEBUG = "1"; node scripts\doctor.mjs --json`)*
+
+## 8. Node.js version requirements (`>=20` core vs. `>=22` MCPs)
+- Core zero-dependency scripts and CLI (`scripts/*.mjs`) support **Node.js `>=20`**.
+- Optional bundled MCP servers (`mcps/`) require **Node.js `>=22`**. On Node 20, run `node scripts/install-global.mjs --all --no-mcps` or upgrade to Node 22 before building MCPs.

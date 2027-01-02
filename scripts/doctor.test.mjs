@@ -15,6 +15,7 @@ import {
   runDoctor,
   validateMcpPolicy,
 } from "./doctor.mjs";
+import { computeSkillRoiReport } from "./doctor-checks.mjs";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "doctor-test-"));
@@ -537,4 +538,27 @@ describe("checkInstallParity and collectInsights", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("computes advisory skill ROI report with unused high-cost prune candidates sorted descending", () => {
+    const report = computeSkillRoiReport({
+      skills: [
+        { name: "small-unused", frontmatterTokens: 60 },
+        { name: "used-heavy", frontmatterTokens: 250 },
+        { name: "unused-mid", frontmatterTokens: 140 },
+        { name: "unused-heavy", frontmatterTokens: 220 },
+      ],
+      usageBySkill: { "used-heavy": 3 },
+      minBaselineTokens: 100,
+    });
+
+    assert.equal(report.totalSkills, 4);
+    assert.equal(report.totalFrontmatterTokens, 670);
+    assert.deepEqual(
+      report.pruneCandidates.map((c) => c.skill),
+      ["unused-heavy", "unused-mid"],
+    );
+    assert.equal(report.pruneCandidates[0].estimatedFrontmatterTokens, 220);
+    assert.equal(report.pruneCandidates[1].recentInvocations, 0);
+  });
 });
+

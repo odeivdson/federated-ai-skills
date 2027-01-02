@@ -11,6 +11,7 @@ import {
   validateCatalog,
   validateDocsAndLinks,
   validateSanitization,
+  validateSingleFileSanitization,
 } from "./validate-repo.mjs";
 
 const OFFICIAL_KEYS = new Set(["BROKER_TYPE", "OBSERVABILITY_TOOL", "ISSUE_TRACKER"]);
@@ -347,6 +348,30 @@ describe("estimateSkillTokenBudgets", () => {
       assert.ok(res.warnings.some((w) => w.includes("skills/heavy/SKILL.md frontmatter")));
       assert.ok(res.warnings.some((w) => w.includes("skills/heavy/SKILL.md body")));
     } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("validateSingleFileSanitization", () => {
+  it("passes clean disposable HTML and flags leaked local path or forbidden term", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fais-html-scan-"));
+    const prev = process.env.FORBIDDEN_TERMS_REGEX;
+    try {
+      const leakedPath = ["/", "Users", "/alice/secret"].join("");
+      const leakedTerm = ["ACME", "INTERNAL", "TOKEN"].join("_");
+      process.env.FORBIDDEN_TERMS_REGEX = leakedTerm;
+      const cleanHtml = path.join(tmp, "clean.html");
+      const dirtyHtml = path.join(tmp, "dirty.html");
+      fs.writeFileSync(cleanHtml, "<html><body><h1>PR Walkthrough</h1></body></html>\n", "utf8");
+      fs.writeFileSync(dirtyHtml, `<html><body>path=${leakedPath} ${leakedTerm}</body></html>\n`, "utf8");
+
+      assert.deepEqual(validateSingleFileSanitization(cleanHtml), []);
+      const findings = validateSingleFileSanitization(dirtyHtml);
+      assert.ok(findings.length >= 2, `expected >= 2 findings, got ${findings.join("; ")}`);
+    } finally {
+      if (prev === undefined) delete process.env.FORBIDDEN_TERMS_REGEX;
+      else process.env.FORBIDDEN_TERMS_REGEX = prev;
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });

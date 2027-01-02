@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { discoverInstalledTools, formatLogTimestamp, getInstallStatus, installForTool, installMcps, syncMcpConfigs, uninstallForTool } from "./install-global.mjs";
+import { checkMcpNodeVersionWarning } from "./install-mcp.mjs";
 import { buildCopilotHooksConfig, buildYamlFrontmatter } from "./install-renderers.mjs";
 
 describe("install-global", () => {
@@ -495,4 +496,11 @@ describe("install-global", () => {
     }
     assert.deepEqual(missingHook, [], `Missing transitive HOOK_GUARD_HELPERS entries: ${missingHook.join(", ")}`);
   });
+
+  it("warns when Node < 22 is used with mcps/ and stays quiet on Node >= 22", () => {
+    const warn = checkMcpNodeVersionWarning("v20.11.0");
+    assert.ok(warn && warn.includes(">=22"));
+    assert.equal(checkMcpNodeVersionWarning("v22.5.0"), null);
+  });
 });
+
