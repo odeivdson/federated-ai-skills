@@ -6,6 +6,12 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export const NON_BLOCKING_TELEMETRY_GUARDS = new Set(["strategic-compact", "pre-compact"]);
 export const DEFAULT_SIGNAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const DEFAULT_RUNTIME_MODE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,7 +47,8 @@ export function recordHookEvent(
       repo: String(repo || "unknown").slice(0, 64),
     };
     appendFileSync(telemetryPath, `${JSON.stringify(entry)}\n`, "utf8");
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-telemetry:44", err);
     // Never break a hook call on telemetry I/O errors.
   }
 }
@@ -62,7 +69,8 @@ export function readSignalAckTimestamp(baseDir = getDefaultArtifactsBaseDir(), r
       return Date.parse(repoIso) >= Date.parse(globalIso) ? repoIso : globalIso;
     }
     return repoIso || globalIso || null;
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-telemetry:65", err);
     return null;
   }
 }
@@ -83,7 +91,8 @@ export function acknowledgeSignals({
           repos: parsed.repos && typeof parsed.repos === "object" ? { ...parsed.repos } : {},
         };
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("hook-telemetry:86", err);
       state = { repos: {} };
     }
   }
@@ -121,7 +130,8 @@ export function summarizeHookEvents(
     let row;
     try {
       row = JSON.parse(line);
-    } catch {
+    } catch (err) {
+      debugFailOpen("hook-telemetry:124", err);
       continue;
     }
     if (!row?.guard) continue;
@@ -171,7 +181,8 @@ export function readRuntimeMode({ filePath = getDefaultRuntimeModePath(), nowMs 
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(filePath, "utf8"));
-  } catch {
+  } catch (err) {
+    debugFailOpen("hook-telemetry:174", err);
     return defaultRuntimeMode("default-invalid-file", "Malformed JSON; fell back to defaults", false);
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {

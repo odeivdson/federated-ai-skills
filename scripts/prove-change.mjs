@@ -17,6 +17,12 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 function isSafeRef(ref) {
@@ -31,7 +37,8 @@ function hasTrackedChanges(cwd) {
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     return out.length > 0;
-  } catch {
+  } catch (err) {
+    debugFailOpen("prove-change:34", err);
     return false;
   }
 }
@@ -44,7 +51,8 @@ function resolveMergeBase(cwd, baseRef) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-  } catch {
+  } catch (err) {
+    debugFailOpen("prove-change:47", err);
     // Ignore if HEAD cannot be resolved yet
   }
   const dirty = hasTrackedChanges(cwd);
@@ -59,14 +67,16 @@ function resolveMergeBase(cwd, baseRef) {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       }).trim();
-    } catch {
+    } catch (err) {
+      debugFailOpen("prove-change:62", err);
       try {
         sha = execFileSync("git", ["rev-parse", "--verify", ref], {
           cwd,
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
         }).trim();
-      } catch {
+      } catch (err) {
+        debugFailOpen("prove-change:69", err);
         // Try next candidate
       }
     }
@@ -142,7 +152,8 @@ export function proveChange({ cwd = process.cwd(), testFile, cmd, baseRef = null
           cwd: repoRoot,
           stdio: "ignore",
         });
-      } catch {
+      } catch (err) {
+        debugFailOpen("prove-change:145", err);
         // Fallback cleanup below
       }
     }

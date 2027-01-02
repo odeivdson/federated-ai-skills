@@ -33,7 +33,8 @@ export function extractConfigUrls(jsonObj, prefix = "", out = [], stubKeys = nul
         try {
           const parsed = new URL(trimmed);
           out.push({ key: keyPath, origin: parsed.origin, host: parsed.host.toLowerCase() });
-        } catch {
+        } catch (err) {
+          debugFailOpen("trace-service-flow-scanners:36", err);
           // Ignore malformed URLs
         }
       } else if (stubKeys && ENDPOINT_KEY_RE.test(k) && STUB_VALUE_RE.test(trimmed)) {
@@ -50,7 +51,8 @@ export function scanPackageJson(text, info) {
   let pkg;
   try {
     pkg = JSON.parse(text);
-  } catch {
+  } catch (err) {
+    debugFailOpen("trace-service-flow-scanners:53", err);
     return;
   }
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
@@ -107,7 +109,8 @@ export function extractYamlConfigUrls(text, rel, service, externalConfigRe = nul
     try {
       const parsed = new URL(m[2]);
       service.configUrls.push({ key: `${rel}:${m[1]}`, origin: parsed.origin, host: parsed.host.toLowerCase() });
-    } catch {
+    } catch (err) {
+      debugFailOpen("trace-service-flow-scanners:110", err);
       // Ignore malformed URLs
     }
   }
@@ -127,7 +130,8 @@ export function extractEnvTemplateUrls(text, rel, service, externalConfigRe = nu
     try {
       const parsed = new URL(m[2]);
       service.configUrls.push({ key: `${rel}:${m[1]}`, origin: parsed.origin, host: parsed.host.toLowerCase() });
-    } catch {
+    } catch (err) {
+      debugFailOpen("trace-service-flow-scanners:130", err);
       // Ignore malformed URLs
     }
   }
@@ -143,7 +147,8 @@ export function scanLaunchSettings(jsonObj, service) {
       try {
         const parsed = new URL(trimmed);
         if (parsed.port) service.ports.add(parsed.port);
-      } catch {
+      } catch (err) {
+        debugFailOpen("trace-service-flow-scanners:146", err);
         // Ignore malformed applicationUrl entries
       }
     }

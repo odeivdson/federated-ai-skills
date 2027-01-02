@@ -8,6 +8,12 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function hashNormalizedFile(filePath) {
@@ -15,7 +21,8 @@ export function hashNormalizedFile(filePath) {
   try {
     const normalized = readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
     return createHash("sha256").update(normalized).digest("hex").slice(0, 12);
-  } catch {
+  } catch (err) {
+    debugFailOpen("doctor-checks:18", err);
     return null;
   }
 }
@@ -29,7 +36,8 @@ export function readInstalledCatalogVersion(installDir) {
       if (typeof parsed?.catalogVersion === "string" && parsed.catalogVersion.trim()) {
         return parsed.catalogVersion.trim();
       }
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor-checks:32", err);
       // Ignore malformed candidate and continue fallback chain.
     }
   }
@@ -82,7 +90,8 @@ export function checkMcpRegistration({ homeDir = homedir(), root = DEFAULT_ROOT 
     try {
       const parsed = JSON.parse(readFileSync(sourcePath, "utf8"));
       expectedServers = Object.keys(parsed?.mcpServers ?? {});
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor-checks:85", err);
       expectedServers = [];
     }
   }
@@ -104,7 +113,8 @@ export function checkMcpRegistration({ homeDir = homedir(), root = DEFAULT_ROOT 
       const servers = Object.keys(parsed?.[c.key] ?? {});
       for (const s of servers) registeredSet.add(s);
       byTarget.push({ id: c.id, file: c.file, servers });
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor-checks:107", err);
       byTarget.push({ id: c.id, file: c.file, servers: [], invalidJson: true });
     }
   }
@@ -116,7 +126,8 @@ export function checkMcpRegistration({ homeDir = homedir(), root = DEFAULT_ROOT 
     try {
       const parsed = JSON.parse(readFileSync(profilesPath, "utf8"));
       requiredEnvByServer = parsed?.requiredEnvByServer ?? {};
-    } catch {
+    } catch (err) {
+      debugFailOpen("doctor-checks:119", err);
       requiredEnvByServer = {};
     }
   }

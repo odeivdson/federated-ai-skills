@@ -35,6 +35,12 @@ import {
   scanSignals,
 } from "./trace-service-flow-scanners.mjs";
 
+function debugFailOpen(scope, err) {
+  if (process.env.FEDERATED_DEBUG === "1") {
+    process.stderr.write(`[federated:debug] ${scope}: ${err?.message ?? err}\n`);
+  }
+}
+
 export { formatServiceFlowSummary };
 
 const SKIP_DIRS = new Set([
@@ -61,7 +67,8 @@ function compileExternalConfigRegex(pattern) {
   if (!raw) return null;
   try {
     return new RegExp(raw, "i");
-  } catch {
+  } catch (err) {
+    debugFailOpen("trace-service-flow:64", err);
     return new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   }
 }
@@ -92,7 +99,8 @@ function walkRepo(rootDir) {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      debugFailOpen("trace-service-flow:95", err);
       return;
     }
     for (const entry of entries) {
@@ -120,7 +128,8 @@ function walkRepo(rootDir) {
       if (!isInteresting) continue;
       try {
         if (statSync(full).size > MAX_FILE_BYTES) continue;
-      } catch {
+      } catch (err) {
+        debugFailOpen("trace-service-flow:123", err);
         continue;
       }
       files.push({ full, rel: toPosix(relative(rootDir, full)), name: lower, ext });
@@ -422,7 +431,8 @@ function scanRepository(repoDir, externalConfigRe = null) {
     let text;
     try {
       text = readFileSync(f.full, "utf8");
-    } catch {
+    } catch (err) {
+      debugFailOpen("trace-service-flow:425", err);
       continue;
     }
     if (f.name === "package.json") {
@@ -440,7 +450,8 @@ function scanRepository(repoDir, externalConfigRe = null) {
     } else if (f.name === "launchsettings.json") {
       try {
         scanLaunchSettings(JSON.parse(text), service);
-      } catch {
+      } catch (err) {
+        debugFailOpen("trace-service-flow:443", err);
         // Ignore non-strict JSON
       }
     } else if (/^(?:docker-)?compose(?:\.[\w-]+)?\.ya?ml$/i.test(f.name)) {
@@ -452,13 +463,15 @@ function scanRepository(repoDir, externalConfigRe = null) {
     } else if (f.name.startsWith("appsettings") && f.name.endsWith(".json")) {
       try {
         extractConfigUrls(JSON.parse(text), "", service.configUrls, service.stubConfigKeys);
-      } catch {
+      } catch (err) {
+        debugFailOpen("trace-service-flow:455", err);
         // Ignore non-strict JSON with comments
       }
     } else if ((f.name.includes("openapi") || f.name.includes("swagger")) && f.name.endsWith(".json")) {
       try {
         scanOpenApi(JSON.parse(text), f.rel, service);
-      } catch {
+      } catch (err) {
+        debugFailOpen("trace-service-flow:461", err);
         // Ignore invalid JSON
       }
     } else if (f.ext === ".cs" || f.ext === ".vb") {
@@ -507,7 +520,8 @@ function resolveHttpTargetService(call, sourceService, allServices) {
       const parsed = new URL(call.target);
       urlHost = parsed.hostname.toLowerCase();
       urlPort = parsed.port || "";
-    } catch {
+    } catch (err) {
+      debugFailOpen("trace-service-flow:510", err);
       // Ignore malformed URLs
     }
   }
