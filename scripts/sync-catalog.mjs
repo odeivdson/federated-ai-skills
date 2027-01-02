@@ -90,5 +90,6 @@ function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: node scripts/sync-catalog.mjs [--check | --write]"); process.exit(0); }
   process.exit(main());
 }

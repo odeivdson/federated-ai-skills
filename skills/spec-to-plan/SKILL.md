@@ -87,3 +87,15 @@ Run `node scripts/spec-context.mjs --repo <dir> [--files a,b] [--business-rule] 
   - Local project debt memory: `node scripts/spec-followup.mjs defer --spec <plan.md> --repo <dir>` (writes `<repo>/.ai/deferred-debt.md`; never copy into global catalogs)
 - **Spec Accuracy Metric (optional):** Record outcome in `_runs.jsonl` via `node scripts/run-log.mjs record --pipeline spec-to-plan --verdict APPROVE --spec-outcome approved_first_try|adjusted|expanded`.
 
+## Common Rationalizations
+
+| Excuse | Rebuttal |
+| :--- | :--- |
+| "It's just one small change, no plan needed." | If it touches `>= 2` files or a business rule, Tier `M`/`G` applies — a 5-line Mini-Spec takes seconds and prevents rework. |
+| "I'll update the spec after coding." | Update the approved spec first so `spec-drift.mjs` and reviewers measure against the real contract. |
+
+## Red Flags
+- Editing source files before receiving explicit approval on a Tier `M`/`G` spec.
+- Pre-checking `[x] Fix Now` for unrelated tech debt outside the changed path.
+
+

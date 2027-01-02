@@ -272,4 +272,7 @@ function main(argv = process.argv.slice(2)) {
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) process.exit(main());
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/prove-change.mjs --test <relative-test-file> --cmd \"<test-command>\" [--base <ref>] [--timeout <ms>] [--verbose] [--json]"); process.exit(0); }
+  process.exit(main());
+}

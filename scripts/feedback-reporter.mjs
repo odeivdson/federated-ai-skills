@@ -489,6 +489,7 @@ const isMain = (() => {
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
 if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/feedback-reporter.mjs preview [--json] [--runs-file <path>] [--telemetry-file <path>] [--ide <ide>]"); process.exit(0); }
   const code = await main();
   process.exit(code);
 }

@@ -133,5 +133,6 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: node scripts/parse-test-results-xray.mjs --input <file> [--format junit|trx] [--test-plan PROJ-50]"); process.exit(0); }
   process.exit(main());
 }

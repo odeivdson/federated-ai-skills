@@ -787,4 +787,7 @@ const isMain = (() => {
   const self = fileURLToPath(import.meta.url);
   return process.platform === "win32" ? entry.toLowerCase() === self.toLowerCase() : entry === self;
 })();
-if (isMain) process.exit(main());
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/analyze-sql-proc.mjs <file.sql> [--json]"); process.exit(0); }
+  process.exit(main());
+}

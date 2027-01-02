@@ -64,3 +64,15 @@ Apply depth-first forward and reverse tracing proportional to the stack — **ne
 - **Camunda BPMN/DMN:** Trace `callActivity`, embedded subprocesses, message/signal correlations, and delegates alongside `check-bpmn.mjs` / `diff-bpmn-summary.mjs`.
 - **Events / Queues / APIs:** Run `trace-service-flow.mjs --repo <dir>... --summary` (formatted via `templates/service-flow-report-template.md` when generating a report) to catch cross-service HTTP edges, Kafka topics, RabbitMQ exchanges/queues, orphan producers/consumers, batch/cron jobs, and ping-pong cycles; then trace `producer -> topic/queue/endpoint -> consumer -> DLQ / retry / idempotency`.
 - **Existing Report Re-Evaluation (`.md`/`.html`):** Explicitly probe every listed `UNVERIFIED` or blind-spot item in the repository before updating the verdict, recording newly proven paths or remaining unknowns.
+
+## Common Rationalizations
+
+| Excuse | Rebuttal |
+| :--- | :--- |
+| "The bug pattern is obvious, no need to trace callers." | Shallow 1-hop reads miss dynamic callers, sibling variants, and fallback paths; run the full sweep first. |
+| "It's probably broken in prod even without running it." | Unexecuted claims stay `OBSERVED_INFERENCE` or `UNVERIFIED` and cannot justify `CRITICAL`/`P0`/`FAIL`. |
+
+## Red Flags
+- High-severity findings missing `Epistemic Status` or `Falsification Check`.
+- Reports saved inside the target Git repo instead of via `artifact-path.mjs`.
+

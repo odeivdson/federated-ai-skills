@@ -776,4 +776,7 @@ const isMain = (() => {
   return process.platform === "win32" ? self.toLowerCase() === arg.toLowerCase() : self === arg;
 })();
 
-if (isMain) main();
+if (isMain) {
+  if (process.argv.slice(2).some((a) => a === "--help" || a === "-h")) { console.log("Usage: *   node scripts/trace-service-flow.mjs --repo <dir> [--repo <dir2>...] [--entry <name>] [--detail] [--summary] [--json]"); process.exit(0); }
+  main();
+}
