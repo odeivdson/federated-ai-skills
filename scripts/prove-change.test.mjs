@@ -140,7 +140,7 @@ describe("prove-change", () => {
       const res = proveChange({
         cwd: root,
         testFile: "src/calc.test.mjs",
-        cmd: `"${process.execPath}" -e "setTimeout(() => {}, 5000)"`,
+        cmd: `"${process.execPath}" -e "setTimeout(() => {}, 1000)"`,
         baseRef: "main",
         timeoutMs: 250,
       });
@@ -149,7 +149,11 @@ describe("prove-change", () => {
       assert.equal(res.beforeExitCode, 124);
       assert.match(res.beforeTail || "", /timed out/i);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      try {
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+      } catch {
+        // Best-effort cleanup on Windows when a timed-out child process still holds the dir handle.
+      }
     }
   });
 });
