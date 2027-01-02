@@ -8,9 +8,10 @@
  * Usage:
  *   node scripts/run-log.mjs record --pipeline pr-reviewer --risk HIGH --verdict REQUEST_CHANGES --rounds 2 --human-catch true [--spec-outcome approved_first_try|adjusted|expanded] [--repo <name>] [--file <path>]
  *   node scripts/run-log.mjs summary [--json] [--repo <name>] [--file <path>]
+ *   node scripts/run-log.mjs export --format jsonl|csv [--out <path>] [--repo <name>] [--file <path>]
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -159,6 +160,36 @@ export function summarizeRunLog(logPath, { repo = null, since = null, strictSinc
   return { totalRuns, byPipeline, byRepo };
 }
 
+export function formatSanitizedMetrics(summary, format = "jsonl") {
+  const fmt = String(format || "jsonl").toLowerCase();
+  const rows = Object.entries(summary?.byPipeline ?? {})
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([pipeline, s]) => ({
+      pipeline,
+      runs: Number(s.runs) || 0,
+      avgRounds: Number(s.avgRounds) || 0,
+      requestChanges: Number(s.requestChanges) || 0,
+      aborted: Number(s.aborted) || 0,
+      humanCatches: Number(s.humanCatches) || 0,
+    }));
+
+  if (fmt === "csv") {
+    const csvCell = (val) => {
+      const str = String(val ?? "");
+      return /[",\r\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
+    };
+    const header = "pipeline,runs,avgRounds,requestChanges,aborted,humanCatches";
+    const body = rows.map((r) => [r.pipeline, r.runs, r.avgRounds, r.requestChanges, r.aborted, r.humanCatches].map(csvCell).join(","));
+    return [header, ...body].join("\n") + "\n";
+  }
+
+  if (fmt === "jsonl") {
+    return rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : "");
+  }
+
+  throw new Error(`Unsupported export format '${format}'. Use 'jsonl' or 'csv'.`);
+}
+
 function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "summary";
@@ -182,6 +213,23 @@ function main() {
     );
     const outcomeSuffix = rec.specOutcome ? `, specOutcome=${rec.specOutcome}` : "";
     console.log(`RECORDED: ${rec.pipeline} (${rec.risk}, ${rec.verdict}, rounds=${rec.rounds}${outcomeSuffix}) -> ${logPath}`);
+    return 0;
+  }
+
+  if (cmd === "export") {
+    const repoFilter = getFlag(args, "--repo");
+    const format = getFlag(args, "--format") ?? "jsonl";
+    const outPath = getFlag(args, "--out");
+    const summary = summarizeRunLog(logPath, { repo: repoFilter });
+    const content = formatSanitizedMetrics(summary, format);
+    if (outPath) {
+      const absOut = resolve(outPath);
+      mkdirSync(dirname(absOut), { recursive: true });
+      writeFileSync(absOut, content, "utf8");
+      console.log(`EXPORTED (${format}): ${absOut}`);
+    } else {
+      process.stdout.write(content);
+    }
     return 0;
   }
 
@@ -211,7 +259,7 @@ function main() {
     return 0;
   }
 
-  console.error(`Unknown command '${cmd}'. Use 'record' or 'summary'.`);
+  console.error(`Unknown command '${cmd}'. Use 'record', 'summary', or 'export'.`);
   return 1;
 }
 

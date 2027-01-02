@@ -39,3 +39,9 @@ Record declined or overlapping skill proposals here to prevent duplicate work:
 | :--- | :--- | :--- | :--- |
 | _YYYY-MM-DD_ | _Short name_ | _Duplicate of existing skill / low ROI / vendor-specific_ | _Issue or PR link_ |
 
+## 6. Vendor / Stack Skill Overlays & Doc-to-Skill Workflow
+
+- **Core catalog vs. optional overlays:** keep this repository focused on portable, high-trust engineering workflows. Layer vendor- or framework-specific skills (e.g., official framework docs converted to `SKILL.md`) in a separate local or squad repository alongside `~/.agents/skills/` rather than bloating the core catalog.
+- **Doc-to-skill conflict check:** before adopting a skill generated from internal runbooks/ADRs, verify: (1) no overlapping trigger with existing skills, (2) zero contradiction with `AGENTS.md` or safety guardrails, (3) sanitized paths/secrets (`node scripts/validate-repo.mjs --scan-file <path>`), and (4) `description` fits the routing budget (`~100` tokens).
+
+

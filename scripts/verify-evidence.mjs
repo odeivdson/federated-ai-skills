@@ -271,23 +271,41 @@ export function verifyReport(reportText, rootDir) {
   return { errors, warnings, checkedCitations };
 }
 
-function main() {
-  const { reportPath, rootDir, errors: argErrors } = parseArgs(process.argv.slice(2));
+function main(argv = process.argv.slice(2)) {
+  const start = Date.now();
+  const asJson = argv.includes("--json");
+  const filtered = argv.filter((a) => a !== "--json");
+  const { reportPath, rootDir, errors: argErrors } = parseArgs(filtered);
   if (argErrors.length > 0 || !reportPath) {
+    if (asJson) {
+      console.log(JSON.stringify({ ok: false, warnings: [], errors: argErrors.length ? argErrors : ["Missing <report-path>."], durationMs: Date.now() - start, exitCode: 2 }, null, 2));
+      process.exit(2);
+    }
     for (const err of argErrors) {
       console.error(`Argument error: ${err}`);
     }
-    console.error("Usage: node scripts/verify-evidence.mjs <report-path> [--root <repo-root>]");
+    console.error("Usage: node scripts/verify-evidence.mjs <report-path> [--root <repo-root>] [--json]");
     process.exit(2);
   }
 
   if (!existsSync(reportPath) || !statSync(reportPath).isFile()) {
-    console.error(`Report file not found or is not a file: ${reportPath}`);
+    const msg = `Report file not found or is not a file: ${reportPath}`;
+    if (asJson) {
+      console.log(JSON.stringify({ ok: false, warnings: [], errors: [msg], durationMs: Date.now() - start, exitCode: 2 }, null, 2));
+      process.exit(2);
+    }
+    console.error(msg);
     process.exit(2);
   }
 
   const content = readFileSync(reportPath, "utf8");
   const { errors, warnings, checkedCitations } = verifyReport(content, rootDir);
+  const exitCode = errors.length > 0 ? 1 : 0;
+
+  if (asJson) {
+    console.log(JSON.stringify({ ok: exitCode === 0, warnings, errors, durationMs: Date.now() - start, exitCode, checkedCitations }, null, 2));
+    process.exit(exitCode);
+  }
 
   for (const w of warnings) {
     console.warn(`WARN: ${w}`);

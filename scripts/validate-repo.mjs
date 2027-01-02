@@ -647,10 +647,17 @@ export function estimateSkillTokenBudgets(root = ROOT, { maxFrontmatterTokens = 
 }
 
 export function main(argv = process.argv.slice(2)) {
+  const start = Date.now();
+  const asJson = argv.includes("--json");
   const scanIdx = argv.indexOf("--scan-file");
   if (scanIdx !== -1 && argv[scanIdx + 1]) {
     const filePath = argv[scanIdx + 1];
     const scanErrors = validateSingleFileSanitization(filePath);
+    const exitCode = scanErrors.length > 0 ? 1 : 0;
+    if (asJson) {
+      console.log(JSON.stringify({ ok: exitCode === 0, warnings: [], errors: scanErrors, durationMs: Date.now() - start, exitCode, filePath }, null, 2));
+      return exitCode;
+    }
     if (scanErrors.length > 0) {
       console.error("SANITIZATION FAILED:");
       for (const err of scanErrors) console.error(`  - ${err}`);
@@ -673,32 +680,55 @@ export function main(argv = process.argv.slice(2)) {
     ...validateDocsAndLinks(ROOT, CATALOG_PATH),
   ];
 
+  // Non-blocking prompt-size budget, token baseline & unused optional placeholder warnings
+  const warnings = [];
+  if (errors.length === 0) {
+    for (const { path, kind } of findSkillAndAgentFiles(ROOT)) {
+      const raw = readFileSync(path, "utf8");
+      const lineCount = raw.split(/\r?\n/).length;
+      const budget = kind === "skill" ? 150 : 180;
+      const rel = relative(ROOT, path).replaceAll("\\", "/");
+      if (lineCount > budget) {
+        warnings.push(`${rel} has ${lineCount} lines (recommended budget <= ${budget}; consider extracting to references/).`);
+      }
+      const { fm, body } = parseFrontmatter(raw);
+      for (const opt of fm.context_contract?.optional ?? []) {
+        if (!body.includes(`{{${opt.key}}}`)) {
+          warnings.push(`${rel} declares optional placeholder '${opt.key}' not referenced in body.`);
+        }
+      }
+    }
+  }
+
+  const tokenBudget = errors.length === 0 ? estimateSkillTokenBudgets(ROOT) : { totalFrontmatterTokens: 0, skillCount: 0, warnings: [] };
+  warnings.push(...tokenBudget.warnings);
+  const exitCode = errors.length > 0 ? 1 : 0;
+
+  if (asJson) {
+    console.log(
+      JSON.stringify(
+        {
+          ok: exitCode === 0,
+          warnings,
+          errors,
+          durationMs: Date.now() - start,
+          exitCode,
+          artifactCount: Object.keys(discovered).length,
+          totalFrontmatterTokens: tokenBudget.totalFrontmatterTokens,
+          skillCount: tokenBudget.skillCount,
+        },
+        null,
+        2,
+      ),
+    );
+    return exitCode;
+  }
+
   if (errors.length > 0) {
     console.error("VALIDATION FAILED:");
     for (const err of errors) console.error(`  - ${err}`);
     return 1;
   }
-
-  // Non-blocking prompt-size budget, token baseline & unused optional placeholder warnings
-  const warnings = [];
-  for (const { path, kind } of findSkillAndAgentFiles(ROOT)) {
-    const raw = readFileSync(path, "utf8");
-    const lineCount = raw.split(/\r?\n/).length;
-    const budget = kind === "skill" ? 150 : 180;
-    const rel = relative(ROOT, path).replaceAll("\\", "/");
-    if (lineCount > budget) {
-      warnings.push(`${rel} has ${lineCount} lines (recommended budget <= ${budget}; consider extracting to references/).`);
-    }
-    const { fm, body } = parseFrontmatter(raw);
-    for (const opt of fm.context_contract?.optional ?? []) {
-      if (!body.includes(`{{${opt.key}}}`)) {
-        warnings.push(`${rel} declares optional placeholder '${opt.key}' not referenced in body.`);
-      }
-    }
-  }
-
-  const tokenBudget = estimateSkillTokenBudgets(ROOT);
-  warnings.push(...tokenBudget.warnings);
 
   if (warnings.length > 0) {
     console.warn(`VALIDATION WARNINGS (${warnings.length}):`);

@@ -242,8 +242,15 @@ export async function lintRepo(root = ROOT) {
   return { errors, warnings, checkedFiles: mjsFiles.length };
 }
 
-async function main() {
+async function main(argv = process.argv.slice(2)) {
+  const start = Date.now();
+  const asJson = argv.includes("--json");
   const { errors, warnings, checkedFiles } = await lintRepo(ROOT);
+  const exitCode = errors.length > 0 ? 1 : 0;
+  if (asJson) {
+    console.log(JSON.stringify({ ok: exitCode === 0, warnings, errors, durationMs: Date.now() - start, exitCode, checkedFiles }, null, 2));
+    process.exit(exitCode);
+  }
   if (warnings.length > 0) {
     console.warn(`LINT WARNINGS (${warnings.length}):`);
     for (const warn of warnings) {

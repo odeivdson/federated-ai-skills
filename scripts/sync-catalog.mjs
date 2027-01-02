@@ -59,12 +59,20 @@ export function syncCatalog({ root = ROOT, catalogPath = CATALOG_PATH, write = f
   return { inSync: updates.length === 0, updates, catalogVersion: nextCatalogVersion };
 }
 
-function main() {
-  const args = process.argv.slice(2);
-  const write = args.includes("--write");
-  const bump = args.includes("--bump");
-  const check = args.includes("--check") || !write;
+function main(argv = process.argv.slice(2)) {
+  const start = Date.now();
+  const asJson = argv.includes("--json");
+  const write = argv.includes("--write");
+  const bump = argv.includes("--bump");
+  const check = argv.includes("--check") || !write;
   const res = syncCatalog({ write, bump });
+  const exitCode = res.inSync || write || !check ? 0 : 1;
+
+  if (asJson) {
+    const errors = exitCode === 0 ? [] : res.updates.map((u) => `[${u.section}] ${u.name}: ${u.from} -> ${u.to}`);
+    console.log(JSON.stringify({ ok: exitCode === 0, warnings: [], errors, durationMs: Date.now() - start, exitCode, ...res }, null, 2));
+    return exitCode;
+  }
 
   if (res.inSync) {
     console.log("catalog.json is already in sync.");

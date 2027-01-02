@@ -262,6 +262,29 @@ export async function runJsonContractChecks({ scriptsDir = SCRIPTS_DIR, concurre
         requiredKeys: ["ok", "status", "message"],
         skipEnvelope: true,
       },
+      {
+        name: "validate-repo.mjs",
+        args: [join(scriptsDir, "validate-repo.mjs"), "--json"],
+      },
+      {
+        name: "lint-repo.mjs",
+        args: [join(scriptsDir, "lint-repo.mjs"), "--json"],
+      },
+      {
+        name: "sync-catalog.mjs",
+        args: [join(scriptsDir, "sync-catalog.mjs"), "--check", "--json"],
+      },
+      {
+        name: "verify-evidence.mjs (missing file envelope)",
+        args: [join(scriptsDir, "verify-evidence.mjs"), join(tmp, "missing-report.md"), "--json"],
+        expectExitCode: 2,
+        allowNonZeroExit: true,
+      },
+      {
+        name: "check-context.mjs",
+        args: [join(scriptsDir, "check-context.mjs"), "--json"],
+        allowNonZeroExit: true,
+      },
     ];
 
     const probeResults = new Array(probes.length);

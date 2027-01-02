@@ -91,34 +91,69 @@ export function checkAgentsInstructions(markdown = "") {
   };
 }
 
-function main() {
-  const args = process.argv.slice(2);
+function main(argv = process.argv.slice(2)) {
+  const start = Date.now();
+  const asJson = argv.includes("--json");
   let ctxRel = "examples/federated-workspace/workspace.context.example.yaml";
-  const idx = args.indexOf("--context");
-  if (idx !== -1 && args[idx + 1]) ctxRel = args[idx + 1];
+  const idx = argv.indexOf("--context");
+  if (idx !== -1 && argv[idx + 1]) ctxRel = argv[idx + 1];
 
-  const agentsIdx = args.indexOf("--agents");
-  if (agentsIdx !== -1 && args[agentsIdx + 1]) {
-    const agentsPath = isAbsolute(args[agentsIdx + 1]) ? args[agentsIdx + 1] : resolve(ROOT, args[agentsIdx + 1]);
+  const warnings = [];
+  const errors = [];
+  let agentsResult = null;
+  const agentsIdx = argv.indexOf("--agents");
+  if (agentsIdx !== -1 && argv[agentsIdx + 1]) {
+    const agentsPath = isAbsolute(argv[agentsIdx + 1]) ? argv[agentsIdx + 1] : resolve(ROOT, argv[agentsIdx + 1]);
     if (!existsSync(agentsPath)) {
-      console.error(`ERROR: Agents file not found: ${agentsPath}`);
+      const msg = `Agents file not found: ${agentsPath}`;
+      if (asJson) {
+        console.log(JSON.stringify({ ok: false, warnings, errors: [msg], durationMs: Date.now() - start, exitCode: 1 }, null, 2));
+        return 1;
+      }
+      console.error(`ERROR: ${msg}`);
       return 1;
     }
-    const res = checkAgentsInstructions(readFileSync(agentsPath, "utf8"));
-    console.log(`[AGENTS] ${res.present.length}/${CORE_AGENT_AREAS.length} core areas detected (${res.present.join(", ") || "none"}).`);
-    for (const w of res.warnings) console.log(`[WARN]   ${w}`);
+    agentsResult = checkAgentsInstructions(readFileSync(agentsPath, "utf8"));
+    warnings.push(...agentsResult.warnings);
+    if (!asJson) {
+      console.log(`[AGENTS] ${agentsResult.present.length}/${CORE_AGENT_AREAS.length} core areas detected (${agentsResult.present.join(", ") || "none"}).`);
+      for (const w of agentsResult.warnings) console.log(`[WARN]   ${w}`);
+    }
   }
 
   const ctxPath = isAbsolute(ctxRel) ? ctxRel : resolve(ROOT, ctxRel);
   if (!existsSync(ctxPath)) {
-    console.error(`ERROR: Context file not found: ${ctxPath}`);
+    const msg = `Context file not found: ${ctxPath}`;
+    if (asJson) {
+      console.log(JSON.stringify({ ok: false, warnings, errors: [msg], durationMs: Date.now() - start, exitCode: 1 }, null, 2));
+      return 1;
+    }
+    console.error(`ERROR: ${msg}`);
     return 1;
   }
 
   const values = parseContextYaml(ctxPath);
   const { allReady, lines } = checkAll(values, ROOT);
+  const exitCode = allReady ? 0 : 1;
+  if (asJson) {
+    console.log(
+      JSON.stringify(
+        {
+          ok: allReady,
+          warnings,
+          errors: allReady ? errors : lines.filter((l) => l.includes("[MISSING]") || l.includes("[FAIL]")),
+          durationMs: Date.now() - start,
+          exitCode,
+          ...(agentsResult ? { agents: agentsResult } : {}),
+        },
+        null,
+        2,
+      ),
+    );
+    return exitCode;
+  }
   for (const line of lines) console.log(line);
-  return allReady ? 0 : 1;
+  return exitCode;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
